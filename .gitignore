@@ -31,3 +31,4 @@ modules/video-factory-member/unified-app-context.json
 .native-full-bundle.*.tar.gz
 .openclaw-member-*/
 build/unix-preview-*/
+demo-output/

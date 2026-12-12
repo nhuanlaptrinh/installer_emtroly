@@ -290,7 +290,7 @@ class MakeReelEnvTests(unittest.TestCase):
     def test_hyperframes_version_upgraded_to_0_9_106_and_bin_prefers_mjs(self):
         pkg = json.loads((VIDEO_FACTORY_DIR / "package.json").read_text(encoding="utf-8"))
         self.assertEqual(pkg["dependencies"]["hyperframes"], "0.9.106")
-        self.assertEqual(pkg["dependencies"]["gsap"], "^3.15.1")
+        self.assertEqual(pkg["dependencies"]["gsap"], "3.15.1")
         self.assertEqual(pkg["scripts"]["check"], "hyperframes check")
         self.assertEqual(pkg["scripts"]["dev"], "hyperframes preview")
 

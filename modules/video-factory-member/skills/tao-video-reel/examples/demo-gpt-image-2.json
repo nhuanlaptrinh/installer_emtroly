@@ -1,0 +1,28 @@
+{
+  "job_id": "demo-gpt-image-2-emtroly-20261212",
+  "version": "v1",
+  "title": "GPT Image 2 Demo — EmTroLy",
+  "caption": "Demo Video Factory với ảnh tạo bằng gpt-image-2.",
+  "target_duration": 8,
+  "voice": "piper-quang-huy",
+  "rate": "+5%",
+  "aspect_ratio": "9:16",
+  "engine": "fast",
+  "bgm": false,
+  "sfx": false,
+  "scenes": [
+    {
+      "voice": "Khi người dùng yêu cầu tạo hình, EmTroLy dùng gpt-image-2.",
+      "image_prompt": "Vertical cinematic editorial photo of the same young Vietnamese creator in a clean white shirt working at a modern desk with a laptop, warm daylight, teal monitor glow, realistic photography, no text, no logos, no watermark",
+      "motion": "zoom_in",
+      "show_image_credit": true
+    },
+    {
+      "voice": "Ảnh minh họa được ghi rõ model trong CREDITS.md của video.",
+      "image_prompt": "Vertical cinematic editorial photo of the same young Vietnamese creator in the same white shirt confidently presenting an AI visual on a large monitor in a modern studio, warm daylight, teal monitor glow, realistic photography, no text, no logos, no watermark",
+      "motion": "pan_right",
+      "show_image_credit": true
+    }
+  ],
+  "approved": true
+}

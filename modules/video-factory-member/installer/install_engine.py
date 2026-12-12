@@ -1158,6 +1158,7 @@ def run_install(
             if opts.install_video_core:
                 for rel in (
                     "make_reel.py",
+                    "video_library.py",
                     "fast_renderer.py",
                     "runtime.py",
                     "job_queue.py",
@@ -1403,6 +1404,8 @@ def run_install(
 
         def s4():
             venv_py = _venv_python_path(vf_dir)
+            npm_lock = vf_dir / "package-lock.json"
+            npm_subcommand = "ci" if npm_lock.is_file() else "install"
             can_fast_update = bool(opts.update_only and venv_py.is_file())
             if can_fast_update:
                 r_core = _run([str(venv_py), "-c", "import requests, dotenv"], cwd=vf_dir, timeout=20)
@@ -1419,8 +1422,8 @@ def run_install(
                     npm_cmd = shutil.which("npm.cmd") or shutil.which("npm")
                     if not npm_cmd:
                         raise RuntimeError("Không tìm thấy npm trên PATH.")
-                    on_log("  Đang nâng cấp HyperFrames & GSAP lên phiên bản mới nhất (npm install)...")
-                    r = _run([npm_cmd, "install", "--no-audit", "--no-fund"], cwd=vf_dir, timeout=420)
+                    on_log(f"  Đang đồng bộ HyperFrames & GSAP bằng npm {npm_subcommand}...")
+                    r = _run([npm_cmd, npm_subcommand, "--no-audit", "--no-fund"], cwd=vf_dir, timeout=420)
                     if r.returncode != 0:
                         raise RuntimeError("npm install thất bại: " + (r.stderr or r.stdout)[-300:])
                 else:
@@ -1469,8 +1472,8 @@ def run_install(
                 npm_cmd = shutil.which("npm.cmd") or shutil.which("npm")
                 if not npm_cmd:
                     raise RuntimeError("Không tìm thấy npm trên PATH.")
-                on_log("  Đang cài hyperframes & gsap (npm install)...")
-                r = _run([npm_cmd, "install", "--no-audit", "--no-fund"], cwd=vf_dir, timeout=420)
+                on_log(f"  Đang cài hyperframes & gsap bằng npm {npm_subcommand}...")
+                r = _run([npm_cmd, npm_subcommand, "--no-audit", "--no-fund"], cwd=vf_dir, timeout=420)
                 if r.returncode != 0:
                     raise RuntimeError("npm install thất bại: " + (r.stderr or r.stdout)[-300:])
                 _ensure_hyperframes_browser(vf_dir, on_log)

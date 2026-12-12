@@ -1,0 +1,28 @@
+{
+  "job_id": "demo-pexels-emtroly-20261212",
+  "version": "v1",
+  "title": "Pexels Demo — EmTroLy",
+  "caption": "Demo Video Factory với footage Pexels và credit nguồn tự động.",
+  "target_duration": 8,
+  "voice": "piper-quang-huy",
+  "rate": "+5%",
+  "aspect_ratio": "9:16",
+  "engine": "fast",
+  "bgm": false,
+  "sfx": false,
+  "scenes": [
+    {
+      "voice": "Footage stock từ Pexels giúp EmTroLy minh họa nhanh một ý tưởng video.",
+      "pexels_query": "developer typing laptop office",
+      "motion": "zoom_in",
+      "show_image_credit": true
+    },
+    {
+      "voice": "Nguồn tác giả, đường dẫn và giấy phép được ghi lại trong CREDITS.md.",
+      "pexels_query": "creative team working modern office",
+      "motion": "pan_right",
+      "show_image_credit": true
+    }
+  ],
+  "approved": true
+}

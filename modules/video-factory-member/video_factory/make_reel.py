@@ -15,7 +15,7 @@ Pipeline:
    BeVietnamPro typography, GSAP progress bar — never ffmpeg drawtext/subtitle burn-in).
 5. Run HyperFrames lint -> validate -> render (--quality looks --fps 30 --no-browser-gpu --sdr).
 6. Verify MP4 with ffprobe (1080x1920, audio present, duration match, full decode check).
-7. Stage canonical MP4 into C:\\Users\\Giang\\openclaw\\media\\outbound\\ for Telegram delivery.
+7. Stage canonical MP4 into the active OpenClaw state's `media/outbound` folder for Telegram delivery.
 
 Usage:
   python make_reel.py --script path/to/script.json
@@ -71,6 +71,8 @@ IMAGE_URL = "https://codex.anhlaptrinh.vn/v1/images/generations"
 IMAGE_MODEL = "gpt-image-2"
 IMAGE_API_MODEL = "cx/" + IMAGE_MODEL
 AI_CREDIT = "Ảnh minh họa tạo bằng AI"
+PEXELS_LICENSE_URL = "https://www.pexels.com/license/"
+PIXABAY_LICENSE_URL = "https://pixabay.com/service/license-summary/"
 
 ASPECT_PRESETS = {
     "9:16": {"width": 1080, "height": 1920, "img_size": "1024x1536", "pixabay_orient": "vertical", "pexels_orient": "portrait", "comp_desc": "vertical 9:16 composition"},
@@ -187,6 +189,65 @@ def ffprobe_info(path: Path) -> dict:
 
 def media_duration(path: Path) -> float:
     return float(ffprobe_info(path)["format"]["duration"])
+
+
+def _source_credit(record: dict) -> str:
+    """Format the short credit shown in a composition when requested."""
+    provider = str(record.get("provider") or "").strip()
+    creator = str(record.get("creator") or "").strip()
+    title = str(record.get("title") or "").strip()
+    if provider == "Pexels":
+        return f'{creator or "Pexels"}, "{title or "Stock video"}" via Pexels'
+    if provider == "Pixabay":
+        return f'{creator or "Pixabay"}, "{title or "Stock media"}" via Pixabay'
+    if provider == "gpt-image-2":
+        return AI_CREDIT
+    if provider == "Self-recorded library":
+        title = title or Path(str(record.get("library_path") or "")).name
+        return f'Video tự quay của kênh: "{title}"'
+    if provider == "Provided" and record.get("source_url"):
+        return str(record["source_url"])
+    return str(record.get("credit") or "").strip()
+
+
+def _write_credits_file(path: Path, records: dict, *, title: str, engine: str) -> Path:
+    """Persist creator, source URL and license details for every reused asset."""
+    lines = ["# Credits", "", "## Visual sources", ""]
+    has_sources = False
+    for scene_index in sorted(records):
+        record = records[scene_index] or {}
+        provider = str(record.get("provider") or "").strip()
+        if not provider:
+            continue
+        has_sources = True
+        credit = _source_credit(record)
+        lines.append(f"- Scene {scene_index} — {credit}")
+        if record.get("source_url"):
+            lines.append(f"  - Source: {record['source_url']}")
+        if record.get("creator_url"):
+            lines.append(f"  - Creator: {record['creator_url']}")
+        if record.get("model"):
+            lines.append(f"  - Model: {record['model']}")
+        if record.get("license_name") and record.get("license_url"):
+            lines.append(f"  - License: {record['license_name']} — {record['license_url']}")
+        if record.get("query"):
+            lines.append(f"  - Search query: {record['query']}")
+    if not has_sources:
+        lines.append("- No external visual assets were used.")
+
+    lines.extend(
+        [
+            "",
+            "## Production",
+            "",
+            f"- Rendered by EmTroLy Video Factory with {engine} engine.",
+            f"- Project: {title}",
+            "",
+        ]
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
 
 
 _WORKING_CODEX_KEY = ""
@@ -801,7 +862,14 @@ def _synthesize_studio_fallback_png(dest_png: Path, img_size: str) -> Path:
     return dest_png
 
 
-def fetch_pixabay_clip(query: str, seconds: float, dest_mp4: Path, api_key: str, preset: dict) -> Path:
+def fetch_pixabay_clip(
+    query: str,
+    seconds: float,
+    dest_mp4: Path,
+    api_key: str,
+    preset: dict,
+    metadata: dict | None = None,
+) -> Path:
     """Fetch HD video from Pixabay Videos API; fall back to Pixabay photo -> Ken Burns clip."""
     if not api_key:
         raise RuntimeError("PIXABAY_API_KEY not set in video-factory/.env")
@@ -831,6 +899,27 @@ def fetch_pixabay_clip(query: str, seconds: float, dest_mp4: Path, api_key: str,
                 break
 
     if chosen_url:
+        selected = {}
+        for candidate in long_hits:
+            candidate_videos = candidate.get("videos") or {}
+            if any((candidate_videos.get(tier) or {}).get("url") == chosen_url for tier in ("large", "medium", "small")):
+                selected = candidate
+                break
+        if metadata is not None:
+            metadata.update(
+                {
+                    "provider": "Pixabay",
+                    "media_type": "video",
+                    "asset_id": str(selected.get("id") or ""),
+                    "title": str(selected.get("tags") or f"Pixabay video {selected.get('id') or ''}").strip(),
+                    "creator": str(selected.get("user") or "").strip(),
+                    "creator_url": str(selected.get("userImageURL") or "").strip(),
+                    "source_url": str(selected.get("pageURL") or "").strip(),
+                    "license_name": "Pixabay Content License",
+                    "license_url": PIXABAY_LICENSE_URL,
+                    "query": query,
+                }
+            )
         raw_mp4 = dest_mp4.with_suffix(".raw.mp4")
         req_dl = urllib.request.Request(chosen_url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req_dl, timeout=120) as resp, raw_mp4.open("wb") as f:
@@ -854,7 +943,23 @@ def fetch_pixabay_clip(query: str, seconds: float, dest_mp4: Path, api_key: str,
         img_hits = json.loads(resp.read().decode("utf-8")).get("hits") or []
     if not img_hits:
         raise RuntimeError(f"No Pixabay videos or photos found for query: {query}")
-    photo_link = img_hits[0].get("largeImageURL") or img_hits[0].get("webformatURL")
+    photo = img_hits[0]
+    if metadata is not None:
+        metadata.update(
+            {
+                "provider": "Pixabay",
+                "media_type": "photo",
+                "asset_id": str(photo.get("id") or ""),
+                "title": str(photo.get("tags") or f"Pixabay photo {photo.get('id') or ''}").strip(),
+                "creator": str(photo.get("user") or "").strip(),
+                "creator_url": str(photo.get("userImageURL") or "").strip(),
+                "source_url": str(photo.get("pageURL") or "").strip(),
+                "license_name": "Pixabay Content License",
+                "license_url": PIXABAY_LICENSE_URL,
+                "query": query,
+            }
+        )
+    photo_link = photo.get("largeImageURL") or photo.get("webformatURL")
     raw_img = dest_mp4.with_suffix(".jpg")
     req_p = urllib.request.Request(photo_link, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req_p, timeout=60) as resp, raw_img.open("wb") as f:
@@ -864,7 +969,14 @@ def fetch_pixabay_clip(query: str, seconds: float, dest_mp4: Path, api_key: str,
     return dest_mp4
 
 
-def fetch_pexels_clip(query: str, seconds: float, dest_mp4: Path, api_key: str, preset: dict) -> Path:
+def fetch_pexels_clip(
+    query: str,
+    seconds: float,
+    dest_mp4: Path,
+    api_key: str,
+    preset: dict,
+    metadata: dict | None = None,
+) -> Path:
     if not api_key:
         raise RuntimeError("PEXELS_API_KEY not set in video-factory/.env")
     w, h = preset["width"], preset["height"]
@@ -877,7 +989,26 @@ def fetch_pexels_clip(query: str, seconds: float, dest_mp4: Path, api_key: str, 
     if not videos:
         raise RuntimeError(f"No Pexels videos found for query: {query}")
     video = videos[0]
+    if metadata is not None:
+        user = video.get("user") or {}
+        video_id = str(video.get("id") or "")
+        metadata.update(
+            {
+                "provider": "Pexels",
+                "media_type": "video",
+                "asset_id": video_id,
+                "title": str(video.get("title") or f"Pexels video {video_id}").strip(),
+                "creator": str(user.get("name") or "").strip(),
+                "creator_url": str(user.get("url") or "").strip(),
+                "source_url": str(video.get("url") or f"https://www.pexels.com/video/{video_id}/").strip(),
+                "license_name": "Pexels License",
+                "license_url": PEXELS_LICENSE_URL,
+                "query": query,
+            }
+        )
     files = [f for f in video.get("video_files", []) if f.get("file_type") == "video/mp4" and f.get("width")]
+    if not files:
+        raise RuntimeError(f"Pexels returned no downloadable MP4 for query: {query}")
     files.sort(key=lambda f: (f["width"] < w or f["height"] < h, abs(f["width"] * f["height"] - w * h)))
     chosen = files[0]
     raw_mp4 = dest_mp4.with_suffix(".raw.mp4")
@@ -1052,6 +1183,149 @@ def _apply_user_video_priority_to_scenes(script: dict, scenes: list) -> list[Pat
                         if rp not in priority_videos:
                             priority_videos.append(rp)
     return priority_videos
+
+
+def _scene_library_query(scene: dict) -> str:
+    for key in ("library_query", "search_text"):
+        val = str(scene.get(key) or "").strip()
+        if val:
+            return val
+    return str(scene.get("voice") or scene.get("text") or "").strip()
+
+
+def _scene_need_seconds(scene: dict) -> float:
+    try:
+        explicit = float(scene.get("duration") or 0.0)
+    except (TypeError, ValueError):
+        explicit = 0.0
+    if explicit > 0:
+        return explicit
+    words = len(str(scene.get("voice") or scene.get("text") or "").split())
+    return max(2.0, round(words / 4.6, 2)) if words else 0.0
+
+
+def _segment_start_for(record: dict, query: str, needed: float) -> float | None:
+    """Return the moment inside a clip whose speech matches the scene query."""
+    try:
+        from video_library import _tokens
+    except ImportError:
+        return None
+    want = set(_tokens(query))
+    segments = record.get("segments") or []
+    if not want or not segments:
+        return None
+    duration = float(record.get("duration") or 0.0)
+    best: tuple[int, float] | None = None
+    for seg in segments:
+        if not isinstance(seg, dict):
+            continue
+        hit = want & set(_tokens(str(seg.get("text") or "")))
+        if not hit:
+            continue
+        start = max(0.0, float(seg.get("start") or 0.0))
+        if duration > 0 and needed > 0 and start + needed > duration:
+            continue
+        if best is None or len(hit) > best[0]:
+            best = (len(hit), start)
+    return best[1] if best else None
+
+
+def _apply_video_library_selection(script: dict, scenes: list) -> dict[int, dict]:
+    """Pick matching clips from the owner's indexed self-recorded video library.
+
+    An explicit ``video``/``image``/``image_prompt`` stays authoritative unless
+    the scene sets ``prefer_library``. ``video_library.auto_select`` derives a
+    search query from the scene narration; ``library_query`` overrides it.
+    """
+    raw_cfg = script.get("video_library")
+    if raw_cfg is False:
+        return {}
+    cfg = dict(raw_cfg) if isinstance(raw_cfg, dict) else {}
+    auto_select = bool(
+        cfg.get("auto_select") is True
+        or script.get("use_video_library") is True
+        or os.environ.get("VIDEO_LIBRARY_AUTO") == "1"
+    )
+    if not auto_select and not any(
+        str(sc.get("library_query") or "").strip()
+        for sc in scenes
+        if isinstance(sc, dict)
+    ):
+        return {}
+
+    try:
+        from video_library import build_index, default_library_dir, search_index
+    except ImportError:
+        return {}
+
+    raw_dir = str(cfg.get("directory") or cfg.get("dir") or "").strip()
+    library_dir = Path(raw_dir).expanduser().resolve() if raw_dir else default_library_dir()
+    if not library_dir.is_dir():
+        print(f"video_library: thư mục kho video chưa có: {library_dir}", file=sys.stderr)
+        return {}
+
+    transcribe = bool(cfg.get("transcribe")) or os.environ.get("VIDEO_LIBRARY_TRANSCRIBE") == "1"
+    try:
+        index = build_index(
+            library_dir,
+            transcribe=transcribe,
+            model_size=str(cfg.get("model") or "small"),
+            force=bool(cfg.get("reindex")),
+        )
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"video_library: bỏ qua kho video (lỗi index: {exc})", file=sys.stderr)
+        return {}
+
+    selected: dict[int, dict] = {}
+    used: set[str] = set()
+    limit = max(3, int(cfg.get("candidate_limit") or 6))
+    for idx, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            continue
+        has_explicit_visual = bool(
+            str(scene.get("video") or scene.get("local_video") or "").strip()
+            or str(scene.get("image") or "").strip()
+            or str(scene.get("image_prompt") or "").strip()
+            or str(scene.get("pexels_query") or scene.get("pixabay_query") or "").strip()
+        )
+        if has_explicit_visual and not scene.get("prefer_library"):
+            continue
+        query = _scene_library_query(scene) if (auto_select or scene.get("library_query")) else ""
+        if not query:
+            continue
+        needed = _scene_need_seconds(scene)
+        min_dur = float(scene.get("min_clip_duration") or cfg.get("min_clip_duration") or 0.0)
+        if not min_dur and needed:
+            # Short b-roll is acceptable: prepare_local_video trims or loops it.
+            min_dur = round(needed * 0.55, 2)
+        matches = search_index(index, query, limit=limit, min_duration=min_dur)
+        if not matches and min_dur:
+            matches = search_index(index, query, limit=limit)
+        fresh = [m for m in matches if str(m.get("path") or "").lower() not in used]
+        record = (fresh or matches or [None])[0]
+        if not record:
+            continue
+        path = Path(str(record.get("path") or "")).expanduser()
+        if not path.is_file():
+            continue
+        scene["video"] = str(path.resolve())
+        start = _segment_start_for(record, query, needed)
+        if start is not None and scene.get("clip_start") is None:
+            scene["clip_start"] = round(start, 3)
+        used.add(str(path.resolve()).lower())
+        selected[idx] = {
+            "provider": "Self-recorded library",
+            "title": path.name,
+            "library_query": query,
+            "library_path": str(path.resolve()),
+            "transcript": str(record.get("transcript") or ""),
+        }
+    if selected:
+        print(
+            f"video_library: chọn {len(selected)}/{len(scenes)} cảnh từ kho tự quay ({library_dir})",
+            file=sys.stderr,
+        )
+    return selected
 
 
 def _probe_video_geometry(src_vid: Path) -> dict:
@@ -2153,6 +2427,7 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
     if not scenes:
         raise ValueError("Script must contain a non-empty 'scenes' list")
     priority_user_videos = _apply_user_video_priority_to_scenes(script, scenes)
+    library_selections = _apply_video_library_selection(script, scenes)
     keep_original_audio = bool(
         priority_user_videos
         and (
@@ -2182,6 +2457,8 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
     # Fast reuse of verified --review-only workspace when script is unchanged (eliminates lock & 2x work)
     candidate_ws = WORK_DIR / "workspaces" / slug
     reused_review = False
+    credits = {}
+    source_records = {}
     if not review_only and (candidate_ws / "review.json").is_file() and (candidate_ws / "index.html").is_file():
         try:
             prev_rev = json.loads((candidate_ws / "review.json").read_text(encoding="utf-8"))
@@ -2209,6 +2486,11 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
                     }
                     for s_meta in prev_rev["scenes"]
                 ]
+                source_records = {
+                    int(key): value
+                    for key, value in (prev_rev.get("sources") or {}).items()
+                    if str(key).isdigit() and isinstance(value, dict)
+                }
                 bgm_wav = (ws / "input" / "bgm.wav") if (ws / "input" / "bgm.wav").is_file() else None
                 sfx_events = []
                 reused_review = True
@@ -2322,12 +2604,13 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
             dur = item["duration"]
             dest_mp4 = ws / "input" / f"scene-{i}.mp4"
             motion = str(sc.get("motion") or MOTION_STYLES[(i - 1) % len(MOTION_STYLES)]).strip()
+            source = {"scene": i}
             if synced_master_video is not None and not sc.get("use_ai_broll") and not str(sc.get("image") or "").strip():
                 _call_prepare_local_video(
                     synced_master_video, dur, dest_mp4,
                     start_s=float(item["start"]), fit_m="cover", polish_flag=False,
                 )
-                return str(sc.get("image_source") or "")
+                return {"credit": str(sc.get("image_source") or ""), "source": source}
             if str(sc.get("video") or sc.get("local_video") or "").strip():
                 src_v = Path(str(sc.get("video") or sc.get("local_video"))).expanduser().resolve()
                 if not src_v.is_file():
@@ -2335,36 +2618,60 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
                 start_s = float(sc["clip_start"]) if sc.get("clip_start") is not None else float(auto_video_offsets.get(i, 0.0))
                 sc_fit = str(sc.get("fit_mode") or fit_default or "cover").strip().lower()
                 _call_prepare_local_video(src_v, dur, dest_mp4, start_s=start_s, fit_m=sc_fit, polish_flag=True)
-                return str(sc.get("image_source") or "")
+                source_url = str(sc.get("image_source") or "").strip()
+                library_record = library_selections.get(i)
+                if isinstance(library_record, dict):
+                    source.update(library_record)
+                if source_url.startswith(("http://", "https://")):
+                    source.update({"provider": "Provided", "source_url": source_url, "title": src_v.name})
+                return {"credit": source_url or _source_credit(source), "source": source}
             if str(sc.get("image") or "").strip():
                 src = Path(sc["image"]).expanduser().resolve()
                 if not src.is_file():
                     raise ValueError(f"Scene {i} local image not found: {src}")
                 _call_image_to_clip(src, dur, dest_mp4, motion)
-                return str(sc.get("image_source") or "")
+                source_url = str(sc.get("image_source") or "").strip()
+                if source_url.startswith(("http://", "https://")):
+                    source.update({"provider": "Provided", "source_url": source_url, "title": src.name})
+                return {"credit": source_url, "source": source}
             if str(sc.get("image_prompt") or "").strip():
                 dest_png = ai_ready.get(i) or generate_ai_image(sc["image_prompt"].strip(), ws / "input" / f"scene-{i}.png", codex_key, preset)
                 _call_image_to_clip(dest_png, dur, dest_mp4, motion)
-                return str(sc.get("image_source") or AI_CREDIT)
+                source.update(
+                    {
+                        "provider": "gpt-image-2",
+                        "title": "Generated image",
+                        "model": IMAGE_API_MODEL,
+                        "credit": str(sc.get("image_source") or AI_CREDIT),
+                    }
+                )
+                return {"credit": str(sc.get("image_source") or AI_CREDIT), "source": source}
             if str(sc.get("pixabay_query") or "").strip():
-                fetch_pixabay_clip(sc["pixabay_query"].strip(), dur, dest_mp4, pixabay_key, preset)
-                return ""
+                fetch_pixabay_clip(sc["pixabay_query"].strip(), dur, dest_mp4, pixabay_key, preset, metadata=source)
+                return {"credit": _source_credit(source), "source": source}
             if str(sc.get("pexels_query") or "").strip():
                 q = sc["pexels_query"].strip()
                 if pexels_key:
-                    fetch_pexels_clip(q, dur, dest_mp4, pexels_key, preset)
+                    fetch_pexels_clip(q, dur, dest_mp4, pexels_key, preset, metadata=source)
                 elif pixabay_key:
-                    fetch_pixabay_clip(q, dur, dest_mp4, pixabay_key, preset)
+                    fetch_pixabay_clip(q, dur, dest_mp4, pixabay_key, preset, metadata=source)
                 else:
                     raise RuntimeError("PIXABAY_API_KEY (or PEXELS_API_KEY) not set in video-factory/.env")
-                return ""
+                return {"credit": _source_credit(source), "source": source}
             raise ValueError(f"Scene {i} requires one of: video, image, image_prompt, pixabay_query, or pexels_query")
 
-        credits = {}
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             futs = {pool.submit(prep_visual, item): item["index"] for item in timeline}
             for fut in concurrent.futures.as_completed(futs):
-                credits[futs[fut]] = fut.result()
+                scene_index = futs[fut]
+                prepared = fut.result()
+                if isinstance(prepared, dict):
+                    credits[scene_index] = str(prepared.get("credit") or "")
+                    source = prepared.get("source")
+                    if isinstance(source, dict) and source.get("provider"):
+                        source_records[scene_index] = source
+                else:
+                    credits[scene_index] = str(prepared or "")
 
         # Step 3: Stage Studio audio (BGM + SFX), fonts, GSAP, and generate composition HTML
         bgm_wav = _resolve_bgm_track(ffmpeg_bin, script, total_duration, ws / "input")
@@ -2492,6 +2799,10 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
             except Exception as snap_exc:
                 warnings.append(f"Snapshot tiền kiểm bỏ qua: {str(snap_exc)[:180]}")
 
+        credits_file = _write_credits_file(
+            out_dir / "CREDITS.md", source_records, title=title, engine=effective_engine
+        )
+        _write_credits_file(ws / "CREDITS.md", source_records, title=title, engine=effective_engine)
         manifest = {
             "ok": lint_ok,
             "stage": "review-ready",
@@ -2512,6 +2823,8 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
             "narration": str(ws / "input" / "voice.mp3"),
             "subtitles": str(ws / "input" / "voice.srt"),
             "preview": str(ws / "index.html"),
+            "credits_file": str(credits_file),
+            "sources": {str(key): value for key, value in sorted(source_records.items())},
             "scenes": [
                 {"index": item["index"], "start": item["start"], "duration": item["duration"],
                  "visual": str(ws / "input" / f"scene-{item['index']}.mp4"),
@@ -2635,6 +2948,10 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
     else:
         shutil.copy2(final_mp4, outbound_mp4)
 
+    credits_file = _write_credits_file(
+        out_dir / "CREDITS.md", source_records, title=title, engine=engine_used
+    )
+    _write_credits_file(ws / "CREDITS.md", source_records, title=title, engine=engine_used)
     result = {
         "ok": True,
         "job_id": job_id,
@@ -2649,6 +2966,8 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
         "video": str(final_mp4),
         "outbound_video": str(outbound_mp4),
         "workspace": str(ws),
+        "credits_file": str(credits_file),
+        "sources": {str(key): value for key, value in sorted(source_records.items())},
         "engine_used": engine_used,
         "preview_hint": f"npx hyperframes preview \"{ws}\"",
         "elapsed_seconds": round(time.perf_counter() - t0, 1),
@@ -2806,6 +3125,10 @@ def main():
     ap = argparse.ArgumentParser(description="Em Trợ Lý Video Factory reel creator")
     ap.add_argument("--script", type=Path, help="Path to JSON script")
     ap.add_argument("--find-recent-videos", action="store_true", help="List recent self-recorded videos staged from Telegram")
+    ap.add_argument("--index-video-library", action="store_true", help="Index the configured self-recorded video library")
+    ap.add_argument("--search-video-library", metavar="QUERY", help="Search the configured self-recorded video library")
+    ap.add_argument("--video-library-dir", type=Path, help="Override the self-recorded video library directory")
+    ap.add_argument("--transcribe-video-library", action="store_true", help="Use local faster-whisper while indexing the video library")
     ap.add_argument("--user-videos", nargs="*", default=None, help="Explicit self-recorded video path(s) to prioritize")
     ap.add_argument("--keep-original-audio", action="store_true", help="Keep & master speaker's original voice from self-recorded video")
     ap.add_argument("--draft-only", "--preview-script", dest="draft_only", action="store_true", help="Validate & format script summary for 1-time user approval before generating assets")
@@ -2817,6 +3140,16 @@ def main():
             vids = discover_recent_telegram_videos()
             details = [{"path": v, **_probe_video_geometry(Path(v))} for v in vids]
             print(json.dumps({"ok": True, "count": len(details), "videos": details}, ensure_ascii=False))
+            return 0
+        if args.index_video_library or args.search_video_library is not None:
+            from video_library import build_index, default_library_dir, search_index
+
+            library_dir = (args.video_library_dir or default_library_dir()).expanduser().resolve()
+            index = build_index(library_dir, transcribe=args.transcribe_video_library)
+            if args.index_video_library:
+                print(json.dumps({"ok": True, "library": str(library_dir), "videos": len(index["videos"])}, ensure_ascii=False))
+            else:
+                print(json.dumps(search_index(index, args.search_video_library), ensure_ascii=False, indent=2))
             return 0
         if not args.script:
             ap.error("the following arguments are required: --script")
