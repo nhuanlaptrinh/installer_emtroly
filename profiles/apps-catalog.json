@@ -592,8 +592,58 @@
       "detect_path": "%LOCALAPPDATA%\\EmTroLy\\Apps\\blender-video\\blender-video.runtime.json",
       "unix_detect_path": "~/.local/share/installer_emtroly/apps/blender-video/blender-video.runtime.json",
       "note": "Cần cài Blender LTS. Gửi video người thật kèm /blendervideo hoặc vdblender để dựng MP4 10 giây.",
-      "api_keys": [],
-      "base_urls": []
+      "api_keys": [
+        {
+          "env_key": "EXTERNAL_API_KEY_1",
+          "label": "API Key 1 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_API_KEY_2",
+          "label": "API Key 2 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_API_KEY_3",
+          "label": "API Key 3 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_API_KEY_4",
+          "label": "API Key 4 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_API_KEY_5",
+          "label": "API Key 5 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_API_KEY_6",
+          "label": "API Key 6 (Dịch vụ mở rộng)"
+        }
+      ],
+      "base_urls": [
+        {
+          "env_key": "EXTERNAL_BASE_URL_1",
+          "label": "Base URL 1 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_BASE_URL_2",
+          "label": "Base URL 2 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_BASE_URL_3",
+          "label": "Base URL 3 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_BASE_URL_4",
+          "label": "Base URL 4 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_BASE_URL_5",
+          "label": "Base URL 5 (Dịch vụ mở rộng)"
+        },
+        {
+          "env_key": "EXTERNAL_BASE_URL_6",
+          "label": "Base URL 6 (Dịch vụ mở rộng)"
+        }
+      ]
     },
     {
       "id": "openmontage-video",
