@@ -145,6 +145,21 @@ function post(port, route, body, format = "application/json") {
 }
 
 function editorStarter(dir, port, logger) {
+  async function resolveEditorRuntime() {
+    const candidates = [dir, path.join(dir, "raw-editor")];
+    for (const candidate of candidates) {
+      const python = path.join(candidate, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+      const entry = path.join(candidate, "server.py");
+      try {
+        await Promise.all([access(python), access(entry)]);
+        return { candidate, python, entry };
+      } catch {
+        // Try the app-root/raw-editor layout used by older installations.
+      }
+    }
+    throw new Error("Chưa tìm thấy bản cài Video Người Dẫn AI trong Kho ứng dụng.");
+  }
+
   let pending;
   async function probe() {
     let res;
@@ -163,15 +178,11 @@ function editorStarter(dir, port, logger) {
     if (await probe()) return;
     if (!pending) {
       pending = (async () => {
-        const python = path.join(dir, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-        const entry = path.join(dir, "server.py");
-        await Promise.all([access(python), access(entry)]).catch(() => {
-          throw new Error("Chưa tìm thấy bản cài Video Người Dẫn AI trong Kho ứng dụng.");
-        });
+        const runtime = await resolveEditorRuntime();
         const childEnv = { ...process.env };
         delete childEnv.TOKEN_CODEX_API_KEY;
-        const proc = spawn(python, [entry, "serve", "--port", String(port)], {
-          cwd: dir,
+        const proc = spawn(runtime.python, [runtime.entry, "serve", "--port", String(port)], {
+          cwd: runtime.candidate,
           env: childEnv,
           stdio: "ignore",
           windowsHide: true,
@@ -278,7 +289,8 @@ export default {
     const port = api.pluginConfig?.editorPort ?? 8183;
     const state = api.runtime.state.resolveStateDir();
     const inbound = path.join(state, "media", "inbound");
-    const dir = api.pluginConfig?.rawEditorDir ?? fileURLToPath(new URL("../raw-editor/", import.meta.url));
+    const configuredDir = api.pluginConfig?.rawEditorDir ?? api.pluginConfig?.editorDir;
+    const dir = configuredDir ?? fileURLToPath(new URL("../raw-editor/", import.meta.url));
     const ensureEditor = editorStarter(dir, port, api.logger);
     const get = (route) => jsonRequest(port, route);
     const submit = (route, body, format) => post(port, route, body, format);
