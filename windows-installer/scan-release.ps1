@@ -12,15 +12,15 @@ if (-not $status.AntivirusEnabled -or -not $status.AMServiceEnabled -or -not $st
 }
 
 $signatureUpdated = $false
-for ($attempt = 1; $attempt -le 3; $attempt++) {
+for ($attempt = 1; $attempt -le 6; $attempt++) {
   try {
     Update-MpSignature -ErrorAction Stop
     $signatureUpdated = $true
     break
   } catch {
-    if ($attempt -eq 3) { throw }
+    if ($attempt -eq 6) { throw }
     Write-Warning "Defender signature refresh attempt $attempt failed; retrying before scan. $($_.Exception.Message)"
-    Start-Sleep -Seconds 20
+    Start-Sleep -Seconds ([Math]::Min(60, 15 * $attempt))
   }
 }
 if (-not $signatureUpdated) { throw 'Microsoft Defender signatures could not be refreshed.' }
