@@ -278,12 +278,13 @@ const HeroCinematicScene: React.FC<{
           <div
             style={{
               fontFamily: FONT_SANS,
-              fontSize: portrait ? 64 : 68,
+              fontSize: portrait ? 62 : 66,
               fontWeight: 800,
-              lineHeight: 1.12,
-              letterSpacing: -1.2,
+              lineHeight: 1.18,
+              letterSpacing: -1.1,
               color: isBrightUserVideo ? "#FFFFFF" : theme.text,
               textShadow: isBrightUserVideo ? BRIGHT_VIDEO_TEXT_SHADOW : "none",
+              textWrap: "balance",
             }}
           >
             {scene.headline}{" "}
@@ -292,8 +293,9 @@ const HeroCinematicScene: React.FC<{
                 style={{
                   position: "relative",
                   display: "inline-block",
-                  padding: "0 12px 4px",
-                  marginTop: 4,
+                  padding: "4px 18px 10px",
+                  marginTop: 6,
+                  lineHeight: 1.18,
                   color: theme.isLight ? "#FFFFFF" : "#070D19",
                   textShadow: "none",
                   zIndex: 1,
@@ -573,9 +575,9 @@ const WorkflowStepsScene: React.FC<{
         >
           {steps.map((st, idx) => {
             const cardIn = spring({
-              frame: frame - 5 - idx * 6,
+              frame: frame - 2 - idx * 4,
               fps,
-              config: { damping: 15, stiffness: 125 },
+              config: { damping: 16, stiffness: 155 },
             });
             const isActive = progressRatio >= idx && progressRatio < idx + 1.15;
             const col = accents[idx % accents.length];
@@ -804,9 +806,9 @@ const MetricChartScene: React.FC<{
           <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
             {bars.slice(0, 4).map((bar, idx) => {
               const grow = spring({
-                frame: frame - 8 - idx * 6,
+                frame: frame - 2 - idx * 4,
                 fps,
-                config: { damping: 16, stiffness: 105 },
+                config: { damping: 16, stiffness: 150 },
               });
               const pct = Math.max(8, Math.min(100, (bar.value / maxVal) * 100)) * grow;
               const isHighlight = idx === bars.length - 1;
@@ -899,14 +901,14 @@ const TerminalUiScene: React.FC<{
 
       <AbsoluteFill
         style={{
-          padding: portrait ? "122px 58px 230px" : "88px 92px 136px",
+          padding: portrait ? "132px 58px 250px" : "88px 92px 136px",
           flexDirection: portrait ? "column" : "row",
           alignItems: "center",
-          justifyContent: "space-between",
-          gap: 44,
+          justifyContent: portrait ? "center" : "space-between",
+          gap: portrait ? 38 : 44,
         }}
       >
-        <div style={{ flex: 0.9, width: "100%" }}>
+        <div style={{ flex: portrait ? "none" : 0.9, width: "100%" }}>
           <EyebrowPill
             text={scene.eyebrow || "HỆ THỐNG THỰC THI"}
             color={theme.secondary}
@@ -944,12 +946,14 @@ const TerminalUiScene: React.FC<{
         {/* Animated Terminal / Code Window */}
         <div
           style={{
-            flex: 1.1,
+            flex: portrait ? "none" : 1.1,
             width: "100%",
+            minHeight: portrait ? 320 : undefined,
             borderRadius: 26,
-            background: "#090F1D",
-            border: `1.5px solid ${hexAlpha(theme.primary, 0.38)}`,
+            background: "rgba(9, 15, 29, 0.94)",
+            border: `1.5px solid ${hexAlpha(theme.primary, 0.42)}`,
             boxShadow: "0 32px 70px rgba(0,0,0,0.55)",
+            backdropFilter: "blur(14px)",
             overflow: "hidden",
             opacity: winIn,
             transform: `translateY(${interpolate(winIn, [0, 1], [28, 0])}px)`,
@@ -975,10 +979,10 @@ const TerminalUiScene: React.FC<{
             </span>
           </div>
 
-          <div style={{ padding: "28px 30px", display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ padding: "28px 30px", display: "flex", flexDirection: "column", gap: 18 }}>
             {lines.slice(0, 5).map((ln, idx) => {
-              const startF = 6 + idx * 11;
-              const charsToShow = Math.max(0, Math.floor((frame - startF) * 2.4));
+              const startF = 3 + idx * 7;
+              const charsToShow = Math.max(0, Math.floor((frame - startF) * 3.8));
               if (frame < startF) return null;
               const shown = ln.slice(0, charsToShow);
               const isSuccess = ln.startsWith("✓") || ln.startsWith("★");
@@ -1303,46 +1307,41 @@ const CtaOutroScene: React.FC<{
             transform: `translateY(${interpolate(enter, [0, 1], [28, 0])}px)`,
           }}
         >
-          {brand?.logoPublicFile ? (
-            <div
-              style={{
-                padding: "10px 18px",
-                borderRadius: (brand.logoCornerRadius ?? 12) + 6,
-                background: isBrightUserVideo ? "rgba(6, 11, 22, 0.72)" : "rgba(255,255,255,0.06)",
-                border: `1px solid ${hexAlpha(theme.primary, 0.3)}`,
-                backdropFilter: isBrightUserVideo ? "blur(8px)" : undefined,
-                marginBottom: 28,
-              }}
-            >
+          {brand?.logoPublicFile && brand?.logoPosition === "outro_only" ? (
+            <div style={{ marginBottom: 28 }}>
               <Img
                 src={staticFile(brand.logoPublicFile)}
                 style={{
-                  height: Math.max(56, (brand.logoHeight || 48) * 1.35),
+                  height: Math.max(60, (brand.logoHeight || 58) * 1.25),
                   width: "auto",
                   maxWidth: 340,
                   objectFit: "contain",
-                  borderRadius: brand.logoCornerRadius ?? 12,
                   display: "block",
+                  filter:
+                    "drop-shadow(0 10px 24px rgba(0, 0, 0, 0.52)) drop-shadow(0 0 14px rgba(106, 255, 189, 0.24))",
                 }}
               />
             </div>
           ) : (
-            <EyebrowPill
-              text={scene.eyebrow || brandName || "TỔNG KẾT & HÀNH ĐỘNG"}
-              color={theme.accent}
-              solidBackdrop={isBrightUserVideo}
-            />
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <EyebrowPill
+                text={scene.eyebrow || brandName || "TỔNG KẾT & HÀNH ĐỘNG"}
+                color={theme.accent}
+                solidBackdrop={isBrightUserVideo}
+              />
+            </div>
           )}
 
           <div
             style={{
               fontFamily: FONT_SANS,
-              fontSize: portrait ? 64 : 70,
+              fontSize: portrait ? 62 : 68,
               fontWeight: 800,
-              lineHeight: 1.12,
-              letterSpacing: -1.2,
+              lineHeight: 1.22,
+              letterSpacing: -1.1,
               color: isBrightUserVideo ? "#FFFFFF" : theme.text,
               textShadow: isBrightUserVideo ? BRIGHT_VIDEO_TEXT_SHADOW : "none",
+              textWrap: "balance",
             }}
           >
             {scene.headline}
@@ -1351,6 +1350,8 @@ const CtaOutroScene: React.FC<{
                 style={{
                   display: "inline-block",
                   marginLeft: 12,
+                  padding: "6px 4px 4px",
+                  lineHeight: 1.24,
                   ...(isBrightUserVideo
                     ? {
                         color: theme.accent,
@@ -1511,6 +1512,54 @@ export const StudioProReel: React.FC<StudioProReelProps> = (rawProps) => {
       </TransitionSeries>
 
       <BrandWatermark brand={props.brand} portrait={portrait} />
+
+      {/* Top-right Broadcast Scene Counter Pill */}
+      <div
+        style={{
+          position: "absolute",
+          top: portrait ? 56 : 42,
+          right: portrait ? 44 : 60,
+          zIndex: 45,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 9,
+          padding: "8px 18px",
+          borderRadius: 999,
+          background: "rgba(6, 12, 26, 0.76)",
+          backdropFilter: "blur(16px) saturate(155%)",
+          border: `1.5px solid ${hexAlpha(theme.primary, 0.44)}`,
+          boxShadow: "0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255,255,255,0.14)",
+          fontFamily: FONT_MONO,
+          fontSize: portrait ? 19 : 17,
+          fontWeight: 700,
+          letterSpacing: 1.2,
+          color: "#F0F9FF",
+          pointerEvents: "none",
+        }}
+      >
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: "50%",
+            background: theme.accent,
+            boxShadow: `0 0 10px ${theme.accent}`,
+          }}
+        />
+        <span>
+          {(() => {
+            let acc = 0;
+            let activeIdx = 0;
+            for (let i = 0; i < exactFrames.length; i++) {
+              if (frame >= acc) activeIdx = i;
+              acc += exactFrames[i];
+            }
+            const curStr = String(activeIdx + 1).padStart(2, "0");
+            const totStr = String(scenes.length).padStart(2, "0");
+            return `${curStr} / ${totStr} · STUDIO`;
+          })()}
+        </span>
+      </div>
 
       <StudioCaptions
         captions={props.captions || []}

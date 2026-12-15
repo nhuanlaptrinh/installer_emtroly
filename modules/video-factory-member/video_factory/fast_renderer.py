@@ -171,6 +171,75 @@ def _build_lower_third_png(title: str, subtitle: str, w: int, h: int, font_path:
     return pos_x, pos_y
 
 
+def _build_stat_png(value: str, label: str, w: int, h: int, font_path: Path, dest: Path) -> Tuple[int, int]:
+    """Render a right-aligned Studio KPI stat badge at 2x resolution."""
+    S = 2
+    is_land = w > h
+    v_sz = (50 if is_land else 56) * S
+    l_sz = (21 if is_land else 24) * S
+    max_w = int((w * (0.34 if is_land else 0.42)) * S)
+    v_font = _load_font(font_path, v_sz)
+    l_font = _load_font(font_path, l_sz)
+
+    tmp = Image.new("RGBA", (10, 10))
+    td = ImageDraw.Draw(tmp)
+    v_lines = [value.strip()] if value.strip() else ["100%"]
+    l_lines = _wrap_text(td, label, l_font, max_w)[:2] if label else []
+    vm = _measure_lines(td, v_lines, v_font)
+    lm = _measure_lines(td, l_lines, l_font)
+
+    content_w = max([m[2] for m in vm] + [m[2] for m in lm] + [int(160 * S)])
+    content_h = sum(m[3] for m in vm) + (int(10 * S) if lm else 0) + sum(m[3] for m in lm) + int(6 * S) * max(0, len(lm) - 1)
+    pad_x, pad_y = int(26 * S), int(18 * S)
+    box_w = min(int(w * 0.46 * S), content_w + pad_x * 2)
+    box_h = content_h + pad_y * 2
+
+    canvas = Image.new("RGBA", (box_w + 16, box_h + 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle([8, 8, box_w + 8, box_h + 8], radius=22 * S, fill=(8, 42, 68, 226), outline=(103, 232, 249, 145), width=int(1.5 * S))
+    d.rounded_rectangle([8 + int(18 * S), 8, box_w + 8 - int(18 * S), 8 + int(3 * S)], radius=2 * S, fill=(255, 216, 77, 245))
+
+    y = 8 + pad_y
+    for ln, (bx, by, lw, lh) in zip(v_lines, vm):
+        rx = 8 + box_w - pad_x - lw - bx
+        d.text((rx + 2, y - by + 3), ln, font=v_font, fill=(0, 0, 0, 160))
+        d.text((rx, y - by), ln, font=v_font, fill=(255, 216, 77, 255))
+        y += lh + int(10 * S)
+    for ln, (bx, by, lw, lh) in zip(l_lines, lm):
+        rx = 8 + box_w - pad_x - lw - bx
+        d.text((rx + 1, y - by + 2), ln, font=l_font, fill=(0, 0, 0, 150))
+        d.text((rx, y - by), ln, font=l_font, fill=(248, 250, 252, 255))
+        y += lh + int(6 * S)
+
+    final = canvas.resize((canvas.width // S, canvas.height // S), Image.Resampling.LANCZOS)
+    final.save(dest, "PNG")
+    pos_x = w - int(w * (0.04 if is_land else 0.046)) - final.width
+    pos_y = int(h * (0.125 if is_land else 0.11))
+    return pos_x, pos_y
+
+
+def _build_chapter_png(text: str, w: int, h: int, font_path: Path, dest: Path) -> Tuple[int, int]:
+    """Render a crisp top-right chapter badge pill (01/05) at 2x resolution."""
+    S = 2
+    is_land = w > h
+    font = _load_font(font_path, (21 if is_land else 23) * S)
+    tmp = Image.new("RGBA", (10, 10))
+    td = ImageDraw.Draw(tmp)
+    bb = td.textbbox((0, 0), text, font=font)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    pad_x, pad_y = int(20 * S), int(10 * S)
+    box_w, box_h = tw + pad_x * 2, th + pad_y * 2
+    canvas = Image.new("RGBA", (box_w + 12, box_h + 12), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle([6, 6, box_w + 6, box_h + 6], radius=box_h // 2, fill=(8, 15, 32, 206), outline=(103, 232, 249, 132), width=int(1.5 * S))
+    d.text((6 + pad_x - bb[0], 6 + pad_y - bb[1]), text, font=font, fill=(240, 249, 255, 255))
+    final = canvas.resize((canvas.width // S, canvas.height // S), Image.Resampling.LANCZOS)
+    final.save(dest, "PNG")
+    pos_x = w - int(w * 0.042) - final.width
+    pos_y = int(h * 0.036)
+    return pos_x, pos_y
+
+
 def _build_subtitle_png(text: str, w: int, h: int, font_path: Path, dest: Path, accent_word_idx: int = -1) -> Tuple[int, int]:
     """Render rounded subtitle pill at 2x resolution with optional highlighted keyword."""
     S = 2
@@ -335,6 +404,7 @@ def render_fast_reel(
     sfx_events: list = None,
     tag_text: str = "",
     preserve_video_brightness: bool = False,
+    show_chapters: bool = False,
 ):
     """Compose scenes with smooth transitions, single continuous audio mix + BGM ducking, lower-thirds, hook, and highlighted subtitles."""
     ov_dir = ws / "overlays"
@@ -451,9 +521,27 @@ def render_fast_reel(
         hook_end = min(3.2, timeline[0]["duration"])
         overlay_specs.append((hook_png, hx, hy, (0.0, hook_end)))
 
-    # Optional Lower Third cards per scene
+    # Optional Chapter pills, KPI Stat cards, and Lower Third cards per scene
     for idx, item in enumerate(timeline):
         sc = item["scene"]
+        s_start = float(item["start"])
+        s_dur = float(item["duration"])
+        if show_chapters:
+            chap_lbl = str(sc.get("chapter") or f"{idx + 1:02d}/{n:02d}").strip()
+            chap_png = ov_dir / f"chap-{idx}.png"
+            cx, cy = _build_chapter_png(chap_lbl, w, h, font_bold, chap_png)
+            overlay_specs.append((chap_png, cx, cy, (round(s_start, 3), round(s_start + s_dur, 3))))
+        stat = sc.get("stat") or sc.get("callout")
+        if stat:
+            s_val = str(stat.get("value") or "").strip() if isinstance(stat, dict) else str(stat).strip()
+            s_lbl = str(stat.get("label") or "").strip() if isinstance(stat, dict) else ""
+            if s_val:
+                st_png = ov_dir / f"stat-{idx}.png"
+                stx, sty = _build_stat_png(s_val, s_lbl, w, h, font_bold, st_png)
+                st_0 = round(s_start + (0.55 if idx > 0 else min(s_dur * 0.45, 2.2)), 3)
+                st_1 = round(min(s_start + s_dur - 0.12, st_0 + 3.0), 3)
+                if st_1 > st_0 + 0.5:
+                    overlay_specs.append((st_png, stx, sty, (st_0, st_1)))
         lt = sc.get("lower_third")
         if not lt:
             continue
@@ -466,8 +554,8 @@ def render_fast_reel(
         if lt_title:
             lt_png = ov_dir / f"lt-{idx}.png"
             lx, ly = _build_lower_third_png(lt_title, lt_sub, w, h, font_bold, lt_png)
-            l_start = round(float(item["start"]) + 0.25, 3)
-            l_end = round(min(float(item["start"]) + float(item["duration"]) - 0.15, l_start + 3.4), 3)
+            l_start = round(s_start + 0.25, 3)
+            l_end = round(min(s_start + s_dur - 0.15, l_start + 3.4), 3)
             if l_end > l_start + 0.5:
                 overlay_specs.append((lt_png, lx, ly, (l_start, l_end)))
 

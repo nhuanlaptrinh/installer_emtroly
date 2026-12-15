@@ -1,101 +1,164 @@
 .social {
-  --social-ink:#0b1622;
+  --social-ink:#081322;
   --social-accent:#7de7ff;
   --social-paper:#0b1826;
-  --social-shadow:0 1.2cqw 3.2cqw rgba(2, 8, 16, 0.58);
-  --social-bg:#0d1722;
+  --social-shadow:0 22px 54px rgba(2, 8, 20, 0.56);
+  --social-bg:#07111e;
 }
 .social .scrim-top {
-  position:absolute; top:0; left:0; right:0; height:22%;
-  background:linear-gradient(180deg, rgba(4, 10, 20, 0.68) 0%, rgba(4, 10, 20, 0.24) 56%, rgba(4, 10, 20, 0) 100%);
+  position:absolute; top:0; left:0; right:0; height:23%;
+  background:linear-gradient(180deg, rgba(4, 10, 22, 0.72) 0%, rgba(4, 10, 22, 0.26) 56%, rgba(4, 10, 22, 0) 100%);
   z-index:3; pointer-events:none;
 }
 .social .scrim-bottom {
-  position:absolute; bottom:0; left:0; right:0; height:28%;
-  background:linear-gradient(0deg, rgba(4, 10, 20, 0.84) 0%, rgba(4, 10, 20, 0.40) 54%, rgba(4, 10, 20, 0) 100%);
+  position:absolute; bottom:0; left:0; right:0; height:29%;
+  background:linear-gradient(0deg, rgba(4, 10, 22, 0.88) 0%, rgba(4, 10, 22, 0.44) 54%, rgba(4, 10, 22, 0) 100%);
   z-index:3; pointer-events:none;
 }
 .social[data-theme="shop"] .scrim-top,
 .social[data-theme="shop"] .scrim-bottom,
 .social[data-natural-video="1"] .scrim-top,
 .social[data-natural-video="1"] .scrim-bottom { display:none !important; }
+
+.social .brand-logo-badge {
+  position:absolute; top:56px; left:44px; z-index:8; pointer-events:none;
+}
+.social .brand-logo-badge img {
+  display:block; width:auto; height:62px; max-width:248px; object-fit:contain;
+  filter:drop-shadow(0 8px 20px rgba(0, 0, 0, 0.48)) drop-shadow(0 0 12px rgba(106, 255, 189, 0.22));
+}
+.social .studio-live-pill {
+  position:absolute; top:62px; right:44px; z-index:8; pointer-events:none;
+  display:inline-flex; align-items:center; gap:9px;
+  padding:9px 20px; border-radius:999px;
+  background:rgba(8, 16, 32, 0.76);
+  backdrop-filter:blur(18px) saturate(160%);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);
+  border:1.5px solid rgba(125, 231, 255, 0.46);
+  box-shadow:0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color:#f0f9ff; font-size:21px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;
+}
+.social .studio-live-pill .live-dot {
+  width:9px; height:9px; border-radius:50%;
+  background:#ffd84d; box-shadow:0 0 10px rgba(255, 216, 77, 0.95);
+}
+
+.social .mc-pip {
+  position:absolute; top:800px; left:285px; width:510px; height:620px;
+  object-fit:cover; object-position:center 28%;
+  object-view-box:inset(17% 15% 23% 15%);
+  border-radius:34px;
+  border:2.5px solid rgba(125, 231, 255, 0.72);
+  box-shadow:0 28px 68px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 216, 77, 0.28), 0 0 36px rgba(34, 211, 238, 0.24);
+  z-index:3;
+}
+
 .social .progress-track {
-  position:absolute; left:0; right:0; bottom:0; height:7px;
+  position:absolute; left:0; right:0; bottom:0; height:8px;
   background:rgba(255, 255, 255, 0.14); z-index:9; pointer-events:none;
 }
 .social .progress-bar {
   width:100%; height:100%; transform-origin:left center;
-  background:linear-gradient(90deg, var(--social-accent), #ffd84d, #38bdf8);
+  background:linear-gradient(90deg, #22d3ee, #ffd84d, #a78bfa);
 }
+
 .social .titles, .social.generated .titles {
-  top:6.6%; left:6.5%; right:8%; text-align:left;
-  font-size:5.4cqw; font-weight:600; line-height:1.18; color:#f8fafc;
+  top:148px; left:56px; right:56px; text-align:center;
+  font-size:4.5cqw; font-weight:700; line-height:1.22; color:#ffffff;
+  z-index:5;
 }
 .social .titles span, .social.generated .titles span {
-  padding:.34em .62em .38em;
-  background:rgba(9, 20, 34, 0.88);
-  border:1.5px solid rgba(125, 231, 255, 0.42);
-  border-top:5px solid var(--social-accent);
-  box-shadow:var(--social-shadow);
-  border-radius:.42em;
-  color:#f8fafc;
+  position:relative; display:inline-block; max-width:100%;
+  padding:.42em .74em .44em;
+  background:linear-gradient(145deg, rgba(6, 15, 36, 0.86) 0%, rgba(15, 23, 42, 0.76) 100%);
+  backdrop-filter:blur(22px) saturate(165%);
+  -webkit-backdrop-filter:blur(22px) saturate(165%);
+  border:1.5px solid rgba(125, 211, 252, 0.44);
+  box-shadow:0 24px 58px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-radius:24px;
+  color:#ffffff;
+  text-wrap:balance;
+  overflow:hidden;
 }
+.social .titles span::before, .social.generated .titles span::before {
+  content:""; position:absolute; top:0; left:15%; right:15%; height:3.5px;
+  background:linear-gradient(90deg, transparent, #22d3ee 24%, #ffd84d 52%, #a78bfa 78%, transparent);
+}
+
 .social .graphics, .social.generated .graphics {
-  top:6.8%; bottom:auto; left:6.5%; right:10%; text-align:left;
-  font-size:4.6cqw; font-weight:600; line-height:1.2; color:#f8fafc;
+  top:148px; bottom:auto; left:56px; right:84px; text-align:left;
+  font-size:4.1cqw; font-weight:700; line-height:1.24; color:#f8fafc;
+  z-index:5;
 }
 .social .graphics span, .social.generated .graphics span {
-  padding:.34em .62em .38em;
-  background:rgba(9, 20, 34, 0.88);
-  border:1.5px solid rgba(255, 255, 255, 0.16);
-  border-left:7px solid var(--social-accent);
-  box-shadow:var(--social-shadow);
-  border-radius:.42em;
+  padding:.38em .68em .40em;
+  background:linear-gradient(135deg, rgba(6, 15, 34, 0.86) 0%, rgba(15, 23, 42, 0.78) 100%);
+  backdrop-filter:blur(20px) saturate(160%);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  border:1.5px solid rgba(255, 255, 255, 0.18);
+  border-left:6px solid #ffd84d;
+  box-shadow:0 20px 48px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border-radius:20px;
   color:#f8fafc;
+  text-wrap:balance;
 }
 .social .graphics[data-mode="point"] span::before {
-  content:""; display:inline-block; width:.24em; height:.24em;
-  margin-right:.36em; border-radius:50%; vertical-align:.14em;
-  background:var(--social-accent); box-shadow:0 0 10px var(--social-accent);
+  content:""; display:inline-block; width:.26em; height:.26em;
+  margin-right:.38em; border-radius:50%; vertical-align:.14em;
+  background:#ffd84d; box-shadow:0 0 10px rgba(255, 216, 77, 0.9);
 }
 .social .graphics[data-mode="takeaway"], .social.generated .graphics[data-mode="takeaway"] {
-  text-align:left; font-size:4.9cqw;
+  text-align:left; font-size:4.3cqw;
 }
 .social .graphics[data-mode="takeaway"] span {
-  background:rgba(12, 28, 44, 0.92);
-  border-left:7px solid var(--social-accent);
-  color:#f8fafc;
+  background:linear-gradient(135deg, rgba(8, 36, 58, 0.88) 0%, rgba(15, 23, 42, 0.82) 100%);
+  border-left:6px solid #22d3ee;
+  color:#ffffff;
 }
 .social .graphics[data-mode="card"], .social.generated .graphics[data-mode="card"] {
   inset:0; display:grid; place-items:center; padding:15% 9% 22%;
-  background:var(--social-bg); text-align:center; font-size:8.2cqw; color:var(--social-accent);
+  background:var(--social-bg); text-align:center; font-size:7.6cqw; color:var(--social-accent);
 }
 .social .graphics[data-mode="card"] span {
-  background:none; border:none; box-shadow:none; text-wrap:balance;
+  background:none; border:none; box-shadow:none; backdrop-filter:none; text-wrap:balance;
 }
+
 .social .captions {
-  left:7%; right:7%; bottom:11.5%; font-size:4.7cqw; font-weight:600; color:#fff;
-  text-align:center; line-height:1.28;
+  left:5.5%; right:5.5%; bottom:198px; font-size:4.1cqw; font-weight:700; color:#ffffff;
+  text-align:center; line-height:1.30; z-index:7;
 }
-.social .captions span {
-  background:rgba(7, 14, 24, 0.86);
-  border:1.5px solid rgba(255, 255, 255, 0.14);
-  padding:.30em .58em;
-  border-radius:.42em;
-  box-shadow:0 12px 32px rgba(0, 0, 0, 0.52);
+.social .captions > span {
+  display:inline-block;
+  background:rgba(4, 9, 20, 0.80);
+  backdrop-filter:blur(16px) saturate(150%);
+  -webkit-backdrop-filter:blur(16px) saturate(150%);
+  border:1.5px solid rgba(255, 255, 255, 0.16);
+  padding:.30em .56em;
+  border-radius:20px;
+  box-shadow:0 16px 40px rgba(0, 0, 0, 0.56);
+  text-wrap:balance;
 }
-.social[data-caption="clean"] .captions span {
-  background:rgba(7, 14, 24, 0.86);
-  border:1.5px solid rgba(255, 255, 255, 0.14);
-  border-radius:.42em;
+.social[data-caption="clean"] .captions > span {
+  background:rgba(4, 9, 20, 0.80);
+  border:1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius:20px;
 }
 .social .captions .cue-token {
-  display:inline; padding:0; background:transparent; color:#f8fafc;
+  display:inline-block;
+  margin:0 1px;
+  padding:2px 7px;
+  border-radius:10px;
+  border:1px solid transparent;
+  background:transparent;
+  color:#ffffff;
+  text-shadow:0 2px 10px rgba(0, 0, 0, 0.82);
 }
-.frame.social .captions .cue-token { transition:color .09s linear; }
+.frame.social .captions .cue-token { transition:color .07s linear, background-color .07s linear; }
 .social .captions .cue-token.active {
-  color:var(--social-accent);
-  text-shadow:0 0 14px rgba(125, 231, 255, 0.42), 0 2px 8px rgba(0, 0, 0, 0.82);
+  color:#ffd84d;
+  background:rgba(255, 216, 77, 0.20);
+  border-color:rgba(255, 216, 77, 0.46);
+  text-shadow:0 0 16px rgba(255, 216, 77, 0.44), 0 2px 10px rgba(0, 0, 0, 0.88);
 }
 .social .broll.inset {
   position:absolute; inset:19% 8% auto auto; width:43%; height:23%;

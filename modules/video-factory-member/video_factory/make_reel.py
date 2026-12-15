@@ -274,17 +274,6 @@ def load_codex_api_keys(preferred: str = "") -> list[str]:
             ordered.append(cleaned)
 
     discovered: list[str] = []
-    env_file = ROOT / ".env"
-    if env_file.is_file():
-        for line in env_file.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
-            s = line.strip()
-            if s and not s.startswith("#") and "=" in s:
-                k, v = s.split("=", 1)
-                if k.strip() in ("TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY", "OPENAI_API_KEY"):
-                    cleaned = _clean_codex_key(v)
-                    if cleaned:
-                        discovered.append(cleaned)
-
     home = Path.home()
     for secret_file in (
         OPENCLAW_DIR / "member-provider.secret",
@@ -315,6 +304,17 @@ def load_codex_api_keys(preferred: str = "") -> list[str]:
                         discovered.append(cleaned)
         except (OSError, ValueError, TypeError):
             continue
+
+    env_file = ROOT / ".env"
+    if env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
+            s = line.strip()
+            if s and not s.startswith("#") and "=" in s:
+                k, v = s.split("=", 1)
+                if k.strip() in ("TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY", "OPENAI_API_KEY"):
+                    cleaned = _clean_codex_key(v)
+                    if cleaned:
+                        discovered.append(cleaned)
 
     for env_name in ("TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY", "OPENAI_API_KEY"):
         cleaned = _clean_codex_key(os.environ.get(env_name, ""))
@@ -1842,7 +1842,71 @@ def _resolve_bgm_track(ffmpeg: str, script: dict, total_duration: float, ws_inpu
             if dest_wav.is_file() and dest_wav.stat().st_size > 1000:
                 return dest_wav
             return None
-        # Zero-dependency warm ambient corporate harmonic pad (C minor9 / F add9 soft drone)
+        # Zero-dependency warm Studio Tech Ambient 4-chord progression (Fmaj9 -> G6 -> Em7 -> Am9)
+        try:
+            import array as _arr
+            import math as _math
+            import wave as _wave
+
+            sr = 24000
+            n_frames = max(sr, int(round(dur * sr)))
+            chords = (
+                (87.31, 174.61, 220.00, 261.63, 329.63, 392.00),  # Fmaj9
+                (98.00, 196.00, 246.94, 293.66, 329.63, 392.00),  # G6
+                (82.41, 164.81, 246.94, 293.66, 392.00, 493.88),  # Em7
+                (110.00, 220.00, 261.63, 329.63, 392.00, 493.88), # Am9
+            )
+            bar_s = 2.8
+            bar_n = int(round(bar_s * sr))
+            xfade_n = max(1, int(round(0.45 * sr)))
+            two_pi = 2.0 * _math.pi
+            buf = _arr.array("h", [0]) * (n_frames * 2)
+
+            def _chord_sample(c_idx: int, t_sec: float) -> tuple[float, float]:
+                freqs = chords[c_idx % len(chords)]
+                bass = _math.sin(two_pi * freqs[0] * t_sec) * (0.26 + 0.08 * _math.sin(two_pi * (t_sec / bar_s) * 2.0))
+                l_sum = bass
+                r_sum = bass
+                for v_i, f_hz in enumerate(freqs[1:]):
+                    det = 0.0018 * (v_i - 2)
+                    env = 0.13 / (1.0 + 0.16 * v_i)
+                    shimmer = 1.0 + 0.12 * _math.sin(two_pi * (0.28 + 0.07 * v_i) * t_sec + v_i)
+                    l_sum += env * shimmer * _math.sin(two_pi * f_hz * (1.0 - det) * t_sec + v_i * 0.6)
+                    r_sum += env * shimmer * _math.sin(two_pi * f_hz * (1.0 + det) * t_sec + v_i * 0.9)
+                # Gentle warm rhythmic pulse (96 BPM soft low-passed thump)
+                beat_pos = (t_sec * 1.6) % 1.0
+                pulse = 0.11 * _math.exp(-beat_pos * 11.0) * _math.sin(two_pi * 62.0 * beat_pos)
+                return (l_sum + pulse) * 0.34, (r_sum + pulse) * 0.34
+
+            raw_24k = ws_input_dir / "_bgm_24k.wav"
+            for idx_f in range(n_frames):
+                t_s = idx_f / sr
+                b_idx = idx_f // bar_n
+                in_bar = idx_f % bar_n
+                l_v, r_v = _chord_sample(b_idx, t_s)
+                if in_bar < xfade_n and b_idx > 0:
+                    w_new = 0.5 - 0.5 * _math.cos(_math.pi * in_bar / xfade_n)
+                    pl, pr = _chord_sample(b_idx - 1, t_s)
+                    l_v = pl * (1.0 - w_new) + l_v * w_new
+                    r_v = pr * (1.0 - w_new) + r_v * w_new
+                buf[idx_f * 2] = max(-30000, min(30000, int(l_v * 32767.0)))
+                buf[idx_f * 2 + 1] = max(-30000, min(30000, int(r_v * 32767.0)))
+            with _wave.open(str(raw_24k), "wb") as wf:
+                wf.setnchannels(2)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(buf.tobytes())
+            subprocess.run(
+                [ffmpeg, "-nostdin", "-hide_banner", "-v", "error", "-y",
+                 "-i", str(raw_24k), "-af", "lowpass=f=2400,highpass=f=45",
+                 "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(dest_wav)],
+                check=True, timeout=45, stdin=subprocess.DEVNULL,
+            )
+            raw_24k.unlink(missing_ok=True)
+            if dest_wav.is_file() and dest_wav.stat().st_size > 1000:
+                return dest_wav
+        except Exception:
+            pass
         fc = (
             f"sine=frequency=196:sample_rate=48000:duration={dur:.3f}[s1];"
             f"sine=frequency=246.94:sample_rate=48000:duration={dur:.3f}[s2];"
@@ -1995,27 +2059,27 @@ def _build_pro_composition(
 
     if aspect == "16:9":
         css_vars = {
-            "SCRIM_TOP": 260, "SCRIM_BOTTOM": 300, "LOGO_TOP": 36, "LOGO_LEFT": 48, "LOGO_MAX_W": 240, "LOGO_MAX_H": 76,
-            "CHAPTER_TOP": 38, "CHAPTER_RIGHT": 48, "CHAPTER_FONT": 22, "HOOK_MARGIN": 200, "HOOK_TOP": 120,
-            "HOOK_TAG_FONT": 22, "HOOK_FONT": 54, "LT_LEFT": 56, "LT_BOTTOM": 180, "LT_MAX_W": 680,
-            "LT_TITLE_FONT": 30, "LT_SUB_FONT": 22, "STAT_RIGHT": 56, "STAT_TOP": 140, "STAT_MAX_W": 420,
-            "STAT_VAL_FONT": 54, "STAT_LBL_FONT": 22, "CAP_BOTTOM": 78, "CAP_SIDE_PAD": 160, "CAP_FONT": 38,
+            "SCRIM_TOP": 260, "SCRIM_BOTTOM": 300, "LOGO_TOP": 34, "LOGO_LEFT": 48, "LOGO_MAX_W": 230, "LOGO_MAX_H": 56,
+            "CHAPTER_TOP": 38, "CHAPTER_RIGHT": 48, "CHAPTER_FONT": 21, "HOOK_MARGIN": 220, "HOOK_TOP": 116,
+            "HOOK_TAG_FONT": 21, "HOOK_FONT": 52, "LT_LEFT": 56, "LT_BOTTOM": 182, "LT_MAX_W": 680,
+            "LT_TITLE_FONT": 30, "LT_SUB_FONT": 22, "STAT_RIGHT": 56, "STAT_TOP": 134, "STAT_MAX_W": 420,
+            "STAT_VAL_FONT": 54, "STAT_LBL_FONT": 22, "CAP_BOTTOM": 72, "CAP_SIDE_PAD": 160, "CAP_FONT": 38,
         }
     elif aspect == "1:1":
         css_vars = {
-            "SCRIM_TOP": 250, "SCRIM_BOTTOM": 290, "LOGO_TOP": 36, "LOGO_LEFT": 40, "LOGO_MAX_W": 190, "LOGO_MAX_H": 72,
-            "CHAPTER_TOP": 38, "CHAPTER_RIGHT": 40, "CHAPTER_FONT": 22, "HOOK_MARGIN": 84, "HOOK_TOP": 110,
-            "HOOK_TAG_FONT": 22, "HOOK_FONT": 48, "LT_LEFT": 48, "LT_BOTTOM": 210, "LT_MAX_W": 660,
-            "LT_TITLE_FONT": 28, "LT_SUB_FONT": 22, "STAT_RIGHT": 48, "STAT_TOP": 130, "STAT_MAX_W": 380,
-            "STAT_VAL_FONT": 48, "STAT_LBL_FONT": 22, "CAP_BOTTOM": 88, "CAP_SIDE_PAD": 76, "CAP_FONT": 36,
+            "SCRIM_TOP": 250, "SCRIM_BOTTOM": 290, "LOGO_TOP": 34, "LOGO_LEFT": 40, "LOGO_MAX_W": 200, "LOGO_MAX_H": 52,
+            "CHAPTER_TOP": 38, "CHAPTER_RIGHT": 40, "CHAPTER_FONT": 21, "HOOK_MARGIN": 88, "HOOK_TOP": 108,
+            "HOOK_TAG_FONT": 21, "HOOK_FONT": 46, "LT_LEFT": 48, "LT_BOTTOM": 200, "LT_MAX_W": 660,
+            "LT_TITLE_FONT": 28, "LT_SUB_FONT": 22, "STAT_RIGHT": 48, "STAT_TOP": 126, "STAT_MAX_W": 380,
+            "STAT_VAL_FONT": 48, "STAT_LBL_FONT": 22, "CAP_BOTTOM": 82, "CAP_SIDE_PAD": 76, "CAP_FONT": 36,
         }
     else:
         css_vars = {
-            "SCRIM_TOP": 480, "SCRIM_BOTTOM": 560, "LOGO_TOP": 68, "LOGO_LEFT": 44, "LOGO_MAX_W": 220, "LOGO_MAX_H": 88,
-            "CHAPTER_TOP": 72, "CHAPTER_RIGHT": 44, "CHAPTER_FONT": 24, "HOOK_MARGIN": 72, "HOOK_TOP": 210,
-            "HOOK_TAG_FONT": 24, "HOOK_FONT": 58, "LT_LEFT": 52, "LT_BOTTOM": 520, "LT_MAX_W": 780,
-            "LT_TITLE_FONT": 32, "LT_SUB_FONT": 24, "STAT_RIGHT": 52, "STAT_TOP": 230, "STAT_MAX_W": 420,
-            "STAT_VAL_FONT": 56, "STAT_LBL_FONT": 24, "CAP_BOTTOM": 310, "CAP_SIDE_PAD": 72, "CAP_FONT": 44,
+            "SCRIM_TOP": 460, "SCRIM_BOTTOM": 540, "LOGO_TOP": 62, "LOGO_LEFT": 40, "LOGO_MAX_W": 250, "LOGO_MAX_H": 64,
+            "CHAPTER_TOP": 68, "CHAPTER_RIGHT": 44, "CHAPTER_FONT": 23, "HOOK_MARGIN": 72, "HOOK_TOP": 162,
+            "HOOK_TAG_FONT": 23, "HOOK_FONT": 52, "LT_LEFT": 48, "LT_BOTTOM": 438, "LT_MAX_W": 780,
+            "LT_TITLE_FONT": 32, "LT_SUB_FONT": 24, "STAT_RIGHT": 48, "STAT_TOP": 196, "STAT_MAX_W": 430,
+            "STAT_VAL_FONT": 58, "STAT_LBL_FONT": 24, "CAP_BOTTOM": 236, "CAP_SIDE_PAD": 64, "CAP_FONT": 42,
         }
 
     css_txt = (ROOT / "templates" / "pro-reel" / "styles.css").read_text(encoding="utf-8")
@@ -2112,7 +2176,7 @@ def _build_pro_composition(
         if i == 1:
             hook_text = str(sc.get("text") or title).strip()
             if hook_text:
-                h_dur = round(min(3.4, dur), 3)
+                h_dur = round(min(2.65, max(1.8, dur * 0.72)), 3)
                 hook_spec = {"id": "hook", "duration": h_dur}
                 overlay_clips.append(
                     f'<div id="hook" class="clip" data-start="0" data-duration="{h_dur}" data-track-index="6">'
@@ -2867,6 +2931,8 @@ def build_reel(script_path: Path, *, review_only: bool = False) -> dict:
                 call_kwargs["sfx_events"] = sfx_events
             if "tag_text" in sig_params:
                 call_kwargs["tag_text"] = str(script.get("tag") or "TIÊU ĐIỂM").strip()
+            if "show_chapters" in sig_params:
+                call_kwargs["show_chapters"] = bool(script.get("show_chapters"))
             if "preserve_video_brightness" in sig_params:
                 call_kwargs["preserve_video_brightness"] = _timeline_has_user_video(
                     script, timeline, priority_user_videos

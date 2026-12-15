@@ -135,8 +135,59 @@ def sound_hits(p, spans):
     return sorted(chosen)
 
 
+def _synthesize_warm_bgm_wav(dest_wav: Path, duration: float, rate: int = 48000) -> None:
+    """Synthesize a warm 4-chord harmonic studio pad (Fmaj9 -> G6 -> Em7 -> Am9) with stereo shimmer."""
+    dur_s = max(2.5, float(duration))
+    total_samples = max(1, int(round(dur_s * rate)))
+    chords = (
+        (174.61, 220.00, 261.63, 329.63, 392.00),
+        (196.00, 246.94, 293.66, 329.63, 392.00),
+        (164.81, 196.00, 246.94, 293.66, 392.00),
+        (220.00, 261.63, 329.63, 392.00, 493.88),
+    )
+    bar_s = 2.6
+    two_pi = 2.0 * math.pi
+    fade_in_s = 0.55
+    fade_out_s = min(1.0, dur_s * 0.25)
+    buf = array("h", [0]) * (total_samples * 2)
+    for n in range(total_samples):
+        t = n / rate
+        pos = t / bar_s
+        idx0 = int(pos) % len(chords)
+        idx1 = (idx0 + 1) % len(chords)
+        frac = pos - int(pos)
+        xfade = 0.5 - 0.5 * math.cos(math.pi * max(0.0, (frac - 0.72) / 0.28)) if frac > 0.72 else 0.0
+        c0, c1 = chords[idx0], chords[idx1]
+        pulse = 0.86 + 0.14 * math.sin(two_pi * (t / (bar_s * 0.5)))
+        l_val = 0.0
+        r_val = 0.0
+        for v_i, (f0, f1) in enumerate(zip(c0, c1)):
+            w_v = 0.30 if v_i == 0 else (0.20 if v_i < 3 else 0.14)
+            det = 1.0 + (v_i - 2) * 0.0012
+            s0_l = math.sin(two_pi * f0 * t)
+            s0_r = math.sin(two_pi * f0 * det * t + 0.35 * v_i)
+            if xfade > 0.0:
+                s1_l = math.sin(two_pi * f1 * t)
+                s1_r = math.sin(two_pi * f1 * det * t + 0.35 * v_i)
+                l_val += w_v * ((1.0 - xfade) * s0_l + xfade * s1_l)
+                r_val += w_v * ((1.0 - xfade) * s0_r + xfade * s1_r)
+            else:
+                l_val += w_v * s0_l
+                r_val += w_v * s0_r
+        env = pulse * 0.068
+        if t < fade_in_s:
+            env *= t / fade_in_s
+        if dur_s - t < fade_out_s:
+            env *= max(0.0, (dur_s - t) / fade_out_s)
+        buf[2 * n] = max(-32767, min(32767, int(round(l_val * env * 32767))))
+        buf[2 * n + 1] = max(-32767, min(32767, int(round(r_val * env * 32767))))
+    with wave.open(str(dest_wav), "wb") as wf:
+        wf.setparams((2, 2, rate, 0, "NONE", "not compressed"))
+        wf.writeframes(buf.tobytes())
+
+
 def mix_social_sound(out, p, spans, duration):
-    # Produce subtle SFX + warm Studio ambient BGM with voice-headroom ducking locally.
+    # Produce subtle SFX + warm 4-chord Studio ambient BGM with voice-headroom mixing locally.
     rate = 48000
     hits = sound_hits(p, spans) if p.get("socialSound") else []
     tail = min(duration, hits[-1][0]+.26) if hits else .04
@@ -161,22 +212,14 @@ def mix_social_sound(out, p, spans, duration):
     volume = TEMPLATE["sound"]["volume"]
     use_bgm = p.get("socialBgm") is not False and duration >= 2.5
     if use_bgm:
-        dur_s = max(2.5, float(duration))
-        fade_out_st = max(0.2, dur_s - 0.9)
+        _synthesize_warm_bgm_wav(out / "bgm.wav", duration, rate=rate)
         bgm_fc = (
-            f"sine=frequency=196:sample_rate={rate}:duration={dur_s:.3f}[s1];"
-            f"sine=frequency=246.94:sample_rate={rate}:duration={dur_s:.3f}[s2];"
-            f"sine=frequency=293.66:sample_rate={rate}:duration={dur_s:.3f}[s3];"
-            f"sine=frequency=369.99:sample_rate={rate}:duration={dur_s:.3f}[s4];"
-            "[s1][s2][s3][s4]amix=inputs=4:duration=first:normalize=0,"
-            "lowpass=f=500,tremolo=f=0.32:d=0.20,volume=0.075,"
-            f"afade=t=in:st=0:d=0.45,afade=t=out:st={fade_out_st:.3f}:d=0.85,"
-            "aformat=channel_layouts=stereo[bgm];"
+            "[2:a]lowpass=f=680,aformat=channel_layouts=stereo[bgm];"
             f"[0:a]loudnorm=I=-16:TP=-1.5:LRA=7,aresample={rate}[voice];"
             f"[1:a]aformat=channel_layouts=stereo,volume={volume}[sfx];"
-            "[voice][sfx][bgm]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.88:latency=true[out]"
+            "[voice][sfx][bgm]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.89:latency=true[out]"
         )
-        run([tool("ffmpeg"), "-v", "error", "-nostdin", "-i", "voice.wav", "-i", "sfx.wav",
+        run([tool("ffmpeg"), "-v", "error", "-nostdin", "-i", "voice.wav", "-i", "sfx.wav", "-i", "bgm.wav",
              "-filter_complex", bgm_fc,
              "-map", "[out]", "-ar", str(rate), "-ac", "2", "-c:a", "pcm_s16le", "social.wav"], cwd=out)
     else:
@@ -189,17 +232,21 @@ def mix_social_sound(out, p, spans, duration):
 
 
 def scene_motion(selector, start, duration, offset, transition, *, ends=True):
-    edge = min(.16, duration/5)
-    hidden = {"wipe": 'clipPath:"inset(0% 100% 0% 0%)"',
-              "slide": 'xPercent:6,opacity:0'}.get(transition, "opacity:0")
-    shown = {"wipe": 'clipPath:"inset(0% 0% 0% 0%)"',
+    edge = min(.22, duration/4)
+    init_props = {"wipe": 'clipPath:"inset(0% 100% 0% 0%)",opacity:0',
+                  "slide": 'xPercent:6,opacity:0'}.get(transition, "opacity:0")
+    shown = {"wipe": 'clipPath:"inset(0% 0% 0% 0%)",opacity:1',
              "slide": 'xPercent:0,opacity:1'}.get(transition, "opacity:1")
-    tween = f'duration:{edge:.6f},ease:"sine.inOut",immediateRender:false'
-    moves = []
+    exit_props = {"wipe": 'clipPath:"inset(0% 100% 0% 0%)",opacity:0',
+                  "slide": 'xPercent:-4,opacity:0'}.get(transition, "opacity:0")
+    moves = [f'tl.set("{selector}",{{{init_props}}},0);']
     if not offset:
-        moves.append(f'tl.fromTo("{selector}",{{{hidden}}},{{{shown},{tween}}},{start:.6f});')
+        moves.append(f'tl.to("{selector}",{{{shown},duration:{edge:.6f},ease:"power2.out"}},{start:.6f});')
+    else:
+        moves.append(f'tl.set("{selector}",{{{shown}}},{start:.6f});')
     if ends:
-        moves.append(f'tl.fromTo("{selector}",{{{shown}}},{{{hidden},{tween}}},{start+duration-edge:.6f});')
+        moves.append(f'tl.to("{selector}",{{{exit_props},duration:{edge:.6f},ease:"power2.in"}},{max(start + edge, start+duration-edge):.6f});')
+        moves.append(f'tl.set("{selector}",{{opacity:0}},{start+duration:.6f});')
     return moves
 
 
@@ -238,7 +285,25 @@ def _should_preserve_natural_brightness(p, project_dir=None):
     return False
 
 
-def composition(p, spans, frames, *, natural_video=None):
+def _resolve_brand_logo(project_dir: Path | None = None) -> Path | None:
+    candidates = []
+    if project_dir is not None:
+        candidates.append(Path(project_dir) / "brand-logo.png")
+    candidates.extend([
+        HERE / "assets" / "brand-logo.png",
+        Path.home() / "openclaw" / "video-factory" / "assets" / "brand" / "logo.png",
+        Path.home() / ".openclaw" / "video-factory" / "assets" / "brand" / "logo.png",
+    ])
+    for cand in candidates:
+        try:
+            if cand.is_file():
+                return cand
+        except OSError:
+            continue
+    return None
+
+
+def composition(p, spans, frames, *, natural_video=None, has_brand_logo=False):
     dur = frames / FPS
     social = p.get("style") == STYLE
     preserve_brightness = (
@@ -263,6 +328,10 @@ def composition(p, spans, frames, *, natural_video=None):
                 '<div class="scrim-top"></div>',
                 '<div class="scrim-bottom"></div>',
             ])
+        if has_brand_logo:
+            parts.append('<div class="brand-logo-badge"><img src="brand-logo.png" alt="Logo"></div>')
+        badge_label = "STUDIO PRO" if preserve_brightness else "MC AI STUDIO"
+        parts.append(f'<div class="studio-live-pill"><span class="live-dot"></span>{badge_label}</div>')
         parts.append('<div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>')
         moves.append(f'tl.fromTo("#progress-bar",{{scaleX:0}},{{scaleX:1,duration:{dur:.6f},ease:"none"}},0);')
     assets = {x["id"]: x for x in p["assets"]}
@@ -283,21 +352,28 @@ def composition(p, spans, frames, *, natural_video=None):
                 continue
         mode = " inset" if row.get("mode") == "inset" else ""
         attr = f'id="c{track}" class="clip broll{mode}" data-start="{start:.6f}" data-duration="{duration:.6f}" data-track-index="{track}" src="{asset["file"]}"'
-        parts.append(f'<img {attr}>' if asset["kind"] == "image" else f'<video {attr} data-media-start="{offset:.6f}" muted playsinline></video>')
+        parts.append(f'<img {attr} decoding="sync" loading="eager">' if asset["kind"] == "image" else f'<video {attr} data-media-start="{offset:.6f}" muted playsinline></video>')
         if social:
             ends = offset+duration >= min(row["end"]-row["start"], asset["duration"] or duration)-1/FPS
             moves.extend(scene_motion(f"#c{track}", start, duration, offset,
                                       theme["transition"] if theme else "fade", ends=ends))
-            if asset["kind"] == "image" and duration >= .8:
-                # Give still illustrations a restrained Ken Burns move. It is
-                # rendered locally and leaves generated text untouched.
-                ease = min(.45, duration/4)
-                moves.append(
-                    f'tl.fromTo("#c{track}",{{scale:1.015}},'
-                    f'{{scale:1.055,duration:{max(.5, duration-ease):.6f},'
-                    f'ease:"sine.inOut",immediateRender:false}},{start:.6f});'
-                )
         track += 1
+        # Keep the live lip-synced presenter visible in a broadcast studio PiP window during image cutaway cards!
+        if social and not mode and asset["kind"] == "image" and duration >= 0.85 and not p.get("presenter"):
+            pip_id = f"c{track}"
+            parts.append(
+                f'<video id="{pip_id}" class="clip mc-pip" data-start="{start:.6f}" '
+                f'data-duration="{duration:.6f}" data-track-index="{track}" '
+                f'data-media-start="{start:.6f}" src="video.mp4" muted playsinline></video>'
+            )
+            pip_edge = min(0.24, duration / 4)
+            moves.extend([
+                f'tl.set("#{pip_id}",{{opacity:0,scale:0.93}},0);',
+                f'tl.to("#{pip_id}",{{opacity:1,scale:1,duration:{pip_edge:.6f},ease:"expo.out"}},{start:.6f});',
+                f'tl.to("#{pip_id}",{{opacity:0,scale:0.95,duration:{pip_edge:.6f},ease:"power2.in"}},{max(start + pip_edge, start+duration-pip_edge):.6f});',
+                f'tl.set("#{pip_id}",{{opacity:0}},{start+duration:.6f});',
+            ])
+            track += 1
     for row, start, duration, offset in map_rows(p.get("visualObjects", []), spans):
         if duration < 1/FPS:
             continue
@@ -327,6 +403,11 @@ def composition(p, spans, frames, *, natural_video=None):
             ident = f"c{track}"
             mode = escape(row.get("mode", ""), quote=True)
             content = escape(row["text"])
+            moves.extend([
+                f'tl.set("#{ident}",{{opacity:0}},0);',
+                f'tl.set("#{ident}",{{opacity:1}},{start:.6f});',
+                f'tl.set("#{ident}",{{opacity:0}},{start+duration:.6f});',
+            ])
             if social and layer == "captions" and row.get("wordStarts"):
                 starts = row["wordStarts"]
                 active = max((i for i, at in enumerate(starts) if at <= offset), default=-1)
@@ -336,10 +417,15 @@ def composition(p, spans, frames, *, natural_video=None):
                     when = start + at - offset
                     if i <= active or when >= start+duration:
                         continue
-                    accent_color = theme["accent"] if theme else "#d9ff72"
-                    moves.append(f'tl.to("#{ident}-w{i}",{{color:"{accent_color}",duration:0.09,ease:"none",overwrite:"auto"}},{when:.6f});')
+                    moves.append(
+                        f'tl.to("#{ident}-w{i}",{{color:"#ffd84d",backgroundColor:"rgba(255,216,77,0.20)",'
+                        f'borderColor:"rgba(255,216,77,0.46)",duration:0.04,ease:"power2.out",overwrite:"auto"}},{when:.6f});'
+                    )
                     if i:
-                        moves.append(f'tl.to("#{ident}-w{i-1}",{{color:"#ffffff",duration:0.09,ease:"none",overwrite:"auto"}},{when:.6f});')
+                        moves.append(
+                            f'tl.to("#{ident}-w{i-1}",{{color:"#ffffff",backgroundColor:"rgba(255,216,77,0)",'
+                            f'borderColor:"rgba(255,216,77,0)",duration:0.04,ease:"power2.out",overwrite:"auto"}},{when:.6f});'
+                        )
             parts.append(f'<div id="{ident}" class="clip overlay {layer}" data-mode="{mode}" data-start="{start:.6f}" data-duration="{duration:.6f}" data-track-index="{track}"><span>{content}</span></div>')
             if social and mode == "card":
                 moves.extend(scene_motion(f"#{ident}", start, duration, offset, theme["transition"] if theme else "fade",
@@ -439,9 +525,14 @@ def render(d, quality="looks"):
                 except OSError:
                     shutil.copyfile(d/file, target)
         shutil.copyfile(gsap, out/"gsap.min.js")
+        brand_logo = _resolve_brand_logo(d)
+        has_logo = False
+        if brand_logo is not None:
+            shutil.copyfile(brand_logo, out / "brand-logo.png")
+            has_logo = True
         preserve_brightness = _should_preserve_natural_brightness(p, d)
         (out/"index.html").write_text(
-            composition(p, spans, frames, natural_video=preserve_brightness),
+            composition(p, spans, frames, natural_video=preserve_brightness, has_brand_logo=has_logo),
             encoding="utf-8",
         )
         run([*cli, "render", ".", "--fps", str(FPS), "--quality", quality, "--workers", "2",
