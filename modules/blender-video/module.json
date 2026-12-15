@@ -1,7 +1,7 @@
 {
   "id": "blender-video",
-  "version": "1.0.0",
-  "description": "Dựng video học lập trình 10 giây bằng Blender, dùng footage người thật và overlay tiếng Việt.",
+  "version": "2.0.0",
+  "description": "Phim trường 3D Blender EEVEE Raytracing Full HD 30fps kết hợp AI Visual / Footage người thật, giọng đọc Studio -16 LUFS và HUD kính mờ Karaoke tiếng Việt.",
   "tier": "optional",
   "requires": [],
   "conflicts": [],

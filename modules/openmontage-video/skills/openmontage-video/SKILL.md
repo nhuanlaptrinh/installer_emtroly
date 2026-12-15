@@ -48,5 +48,5 @@ Skill này kết nối Em Trợ Lý với ứng dụng **Video Đồ Họa Studi
    *(Nếu Lượt 1 có `--clips` hoặc `--images`, truyền giữ nguyên danh sách `--clips` / `--images` ở Lượt 2; đọc thêm `$env:USERPROFILE\openclaw\unified-app-context.json` nếu người dùng chuyển chủ đề/ảnh từ app khác sang)*
 
 3. **Giao video qua Telegram**:
-   - Khi chạy `exec`, luôn đặt **`background: false, awaitResults: true, yieldMs: 120000, timeoutSeconds: 900`**.
+   - Khi chạy `exec`, luôn đặt **`background: false, awaitResults: true, yieldMs: 600000, timeoutSeconds: 900`**.
    - Xác nhận `review_status == "pass"` và file `$outbound` `< 49 MB`, gửi bằng công cụ `message` (`channel: "telegram"`, `target` là ID số thực của người nhận), nhận `messageId` rồi kết thúc bằng `NO_REPLY`.

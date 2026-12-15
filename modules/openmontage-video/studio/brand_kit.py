@@ -142,8 +142,8 @@ DEFAULT_BRAND_KIT: dict[str, Any] = {
     "defaultCta": "Áp dụng ngay hôm nay để bứt phá hiệu suất",
     "logoFile": "",
     "logoPosition": "top_left",  # top_left | top_right | outro_only | hidden
-    "logoHeight": 46,
-    "logoCornerRadius": 10,
+    "logoHeight": 58,
+    "logoCornerRadius": 14,
     "themeId": "cyber_tech",
     "customPrimaryColor": "",
     "customAccentColor": "",
@@ -238,12 +238,30 @@ def resolve_theme_palette(brand_kit: dict[str, Any], override_theme_id: str = ""
 
 
 def stage_brand_logo_to_public(om_root: Path, brand_kit: dict[str, Any], public_dir: Path) -> str:
-    """Copy configured brand logo into Remotion `public/` dir and return its staticFile name."""
-    logo_rel = str(brand_kit.get("logoFile") or "").strip()
-    if not logo_rel:
+    """Copy configured brand logo (or default EmTroLy horizontal brand logo) into Remotion `public/` dir."""
+    if str(brand_kit.get("logoPosition") or "top_left").strip() == "hidden":
         return ""
-    src = studio_config_dir(om_root) / logo_rel
-    if not src.is_file():
+    src: Path | None = None
+    logo_rel = str(brand_kit.get("logoFile") or "").strip()
+    if logo_rel:
+        cand = studio_config_dir(om_root) / logo_rel
+        if cand.is_file():
+            src = cand
+    if src is None:
+        fallbacks = [
+            Path(__file__).resolve().parent / "assets" / "brand-logo.png",
+            om_root / "studio" / "assets" / "brand-logo.png",
+            Path.home() / "openclaw" / "video-factory" / "assets" / "brand" / "logo.png",
+            Path.home() / ".openclaw" / "video-factory" / "assets" / "brand" / "logo.png",
+        ]
+        for fb in fallbacks:
+            try:
+                if fb.is_file():
+                    src = fb
+                    break
+            except OSError:
+                continue
+    if src is None or not src.is_file():
         return ""
     public_dir.mkdir(parents=True, exist_ok=True)
     dst_name = f"brand_logo{src.suffix.lower()}"

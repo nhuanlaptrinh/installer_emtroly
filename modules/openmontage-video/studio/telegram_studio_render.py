@@ -60,7 +60,7 @@ from brand_kit import (  # noqa: E402
 from media_harvester import harvest_scene_visuals  # noqa: E402
 from raw_video_editor import analyze_raw_clips, assemble_edited_footage, probe_media_info  # noqa: E402
 
-CHAT_MODEL_CANDIDATES = ("gpt-6.2-astra", "cx/gpt-5.4", "gpt-5.4", "gpt-4o", "gpt-4o-mini")
+CHAT_MODEL_CANDIDATES = ("cx/gpt-6.3-astra", "gpt-6.2-astra", "cx/gpt-5.4", "gpt-5.4", "gpt-4o-mini")
 IMAGE_MODEL = "cx/gpt-image-2"
 DEFAULT_CODEX_BASE_URL = "https://codex.anhlaptrinh.vn/v1"
 
@@ -172,13 +172,15 @@ def resolve_ai_provider(om_root: Path, env_vars: dict[str, str] | None = None) -
             "image_model": image_model or IMAGE_MODEL,
         })
 
+    # Explicit process environment variables take top priority; local .env is added after active OpenClaw/Codex stores
     for k_name in ("OPENAI_API_KEY", "TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY"):
-        _add_candidate(
-            env_base or DEFAULT_CODEX_BASE_URL,
-            env.get(k_name) or "",
-            env.get("OPENAI_CHAT_MODEL") or CHAT_MODEL_CANDIDATES[0],
-            env.get("OPENAI_IMAGE_MODEL") or IMAGE_MODEL,
-        )
+        if os.environ.get(k_name):
+            _add_candidate(
+                env_base or DEFAULT_CODEX_BASE_URL,
+                os.environ.get(k_name) or "",
+                env.get("OPENAI_CHAT_MODEL") or CHAT_MODEL_CANDIDATES[0],
+                env.get("OPENAI_IMAGE_MODEL") or IMAGE_MODEL,
+            )
 
     home = Path.home()
     secret_key = ""
@@ -221,7 +223,7 @@ def resolve_ai_provider(om_root: Path, env_vars: dict[str, str] | None = None) -
                     for m in (prov.get("models") or [])
                     if isinstance(m, dict) and m.get("id") and "image" not in str(m.get("id")).lower()
                 ]
-                chat_m = models[0] if models else CHAT_MODEL_CANDIDATES[0]
+                chat_m = CHAT_MODEL_CANDIDATES[0] if CHAT_MODEL_CANDIDATES[0] in models else (models[0] if models else CHAT_MODEL_CANDIDATES[0])
                 _add_candidate(str(prov["baseUrl"]), eff_k, chat_m, IMAGE_MODEL)
         except Exception:
             continue
@@ -230,7 +232,13 @@ def resolve_ai_provider(om_root: Path, env_vars: dict[str, str] | None = None) -
         _add_candidate(env_base or DEFAULT_CODEX_BASE_URL, secret_key, CHAT_MODEL_CANDIDATES[0], IMAGE_MODEL)
 
     local_app = os.environ.get("LOCALAPPDATA", "").strip()
-    auth_files = ([Path(local_app) / "EmTroLy" / "Codex" / "auth.json"] if local_app else []) + [
+    local_in_home = False
+    if local_app:
+        try:
+            local_in_home = Path(local_app).resolve().is_relative_to(home.resolve())
+        except Exception:
+            local_in_home = False
+    auth_files = ([Path(local_app) / "EmTroLy" / "Codex" / "auth.json"] if local_in_home else []) + [
         home / ".emtroly" / "Codex" / "auth.json",
         home / ".codex" / "auth.json",
     ]
@@ -242,6 +250,14 @@ def resolve_ai_provider(om_root: Path, env_vars: dict[str, str] | None = None) -
                     _add_candidate(env_base or DEFAULT_CODEX_BASE_URL, str(ad.get("OPENAI_API_KEY") or ""), CHAT_MODEL_CANDIDATES[0], IMAGE_MODEL)
         except Exception:
             continue
+
+    for k_name in ("OPENAI_API_KEY", "TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY"):
+        _add_candidate(
+            env_base or DEFAULT_CODEX_BASE_URL,
+            env.get(k_name) or "",
+            env.get("OPENAI_CHAT_MODEL") or CHAT_MODEL_CANDIDATES[0],
+            env.get("OPENAI_IMAGE_MODEL") or IMAGE_MODEL,
+        )
 
     if not candidates:
         return None
@@ -288,13 +304,10 @@ def _call_chat_json(ai_cfg: dict[str, Any], system_prompt: str, user_prompt: str
                     return repair_mojibake_tree(json.loads(raw[start : end + 1]))
             except urllib.error.HTTPError as exc:
                 if exc.code in (401, 403):
-                    auth_rejected = True
                     break
                 continue
             except Exception:
                 continue
-        if not auth_rejected:
-            break
     return None
 
 
@@ -372,7 +385,7 @@ def parse_brief_options(raw_prompt: str) -> tuple[str, int, str]:
         flags=re.IGNORECASE,
     )
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.-:;")
-    cleaned = re.sub(r"^(?:nội\s+dung\s+|noi\s+dung\s+)?(?:nói\s+về|noi\s+ve|kể\s+về|ke\s+ve|về\s+chủ\s+đề|chu\s+de|chủ\s+đề|nội\s+dung|noi\s+dung|về|ve)\s*[:\-]?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"^(?:nội\s+dung\s+|noi\s+dung\s+|video\s+này\s+|clip\s+này\s+)?(?:nói\s+về|noi\s+ve|kể\s+về|ke\s+ve|về\s+chủ\s+đề|chu\s+de|chủ\s+đề|nội\s+dung|noi\s+dung|về|ve)\s*[:\-]?\s*", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s+(?:cho\s+(?:anh|a)|giúp\s+(?:anh|a))?(?:\s*(?:e|em))?\s*(?:nhé|nha|nja|nhe|đi\s+em)[.!]?$", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.-:;")
     if not cleaned:
@@ -625,6 +638,8 @@ def build_fallback_pro_storyboard(topic: str, duration: int, aspect: str, style_
     words = short_topic.split()
     mid = max(1, min(4, len(words) // 2))
     h_main = " ".join(words[:mid])
+    if h_main and h_main[0].islower():
+        h_main = h_main[0].upper() + h_main[1:]
     h_hi = " ".join(words[mid:]) or "Hiệu Quả Gấp Bội"
 
     scenes: list[dict[str, Any]] = [

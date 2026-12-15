@@ -13,15 +13,28 @@ from typography import FONT_CSS, FONT_FILE
 BG_DIR = edit.HERE / "assets" / "cutaway_backgrounds"
 
 
-def short_badge(text: str, max_words: int = 6, max_chars: int = 28) -> str:
-    """Keep overlay pills concise so they sit cleanly on one tight line."""
-    words = [w for w in str(text or "").strip().rstrip(".!?…").split() if w]
+_DANGLING_TAIL_WORDS = {
+    "từ", "của", "và", "với", "cho", "để", "trong", "tại", "bằng",
+    "khi", "nhưng", "hoặc", "về", "là", "một", "các", "những", "hay", "mà",
+}
+
+
+def short_badge(text: str, max_words: int = 8, max_chars: int = 44) -> str:
+    """Keep overlay pills concise without chopping mid-compound or leaving dangling prepositions."""
+    words = [w for w in str(text or "").strip().rstrip(".!?…,:;").split() if w]
     picked = []
-    for w in words[:max_words]:
+    truncated = False
+    for idx, w in enumerate(words):
+        if idx >= max_words:
+            truncated = True
+            break
         candidate = " ".join([*picked, w])
         if len(candidate) > max_chars and picked:
+            truncated = True
             break
         picked.append(w)
+    while truncated and len(picked) > 3 and picked[-1].lower().strip(",;:") in _DANGLING_TAIL_WORDS:
+        picked.pop()
     return " ".join(picked)
 
 
@@ -65,6 +78,29 @@ def build_seamless_captions(voice_wav: Path, lines: list[str], cuts: list[list[f
             acc += span * (w / total_w)
         return starts
 
+    def split_phrase_recursive(t0: float, t1: float, phrase_words: list[str], out_list: list[dict]) -> None:
+        text_str = " ".join(phrase_words).strip()
+        if not text_str:
+            return
+        if len(phrase_words) <= 5 or (t1 - t0) < 0.95:
+            out_list.append({"start": round(t0, 3), "end": round(t1, 3), "text": text_str, "wordStarts": word_starts(t0, t1, text_str)})
+            return
+        target = 4 if len(phrase_words) <= 8 else 5
+        best_idx = min(len(phrase_words) - 2, max(2, target))
+        for cand in range(max(2, target - 1), min(len(phrase_words) - 1, target + 2)):
+            if phrase_words[cand - 1].endswith((",", ";", ":", "?", "!", ".")):
+                best_idx = cand
+                break
+        left_words = phrase_words[:best_idx]
+        right_words = phrase_words[best_idx:]
+        char_ratio = sum(len(w) for w in left_words) / max(1, sum(len(w) for w in phrase_words))
+        mid_t = find_split(t0, t1, char_ratio)
+        if mid_t - t0 >= 0.16 and t1 - mid_t >= 0.16:
+            split_phrase_recursive(t0, mid_t, left_words, out_list)
+            split_phrase_recursive(mid_t, t1, right_words, out_list)
+        else:
+            out_list.append({"start": round(t0, 3), "end": round(t1, 3), "text": text_str, "wordStarts": word_starts(t0, t1, text_str)})
+
     captions = []
     for idx, (line, (raw_a, raw_b)) in enumerate(zip(lines, cuts)):
         a = round(max(0.0, float(raw_a)), 3)
@@ -73,25 +109,8 @@ def build_seamless_captions(voice_wav: Path, lines: list[str], cuts: list[list[f
             continue
         next_a = float(cuts[idx + 1][0]) if idx + 1 < len(cuts) else duration
         b_hold = round(min(duration, max(b, min(next_a - 0.04, b + 0.14))), 3)
-        words = line.split()
-        if len(words) <= 8 or b_hold - a < 1.35:
-            captions.append({"start": a, "end": b_hold, "text": line, "wordStarts": word_starts(a, b_hold, line)})
-            continue
-        # Split into 2 balanced halves (prefer comma/conjunction near middle)
-        mid_idx = len(words) // 2
-        best_idx = mid_idx
-        for cand in range(max(3, mid_idx - 2), min(len(words) - 2, mid_idx + 3)):
-            if words[cand - 1].endswith((",", ";", ":", "?", "!")):
-                best_idx = cand
-                break
-        part1 = " ".join(words[:best_idx]).strip()
-        part2 = " ".join(words[best_idx:]).strip()
-        mid_t = find_split(a, b_hold, len(words[:best_idx]) / len(words))
-        if mid_t - a >= 0.15 and b_hold - mid_t >= 0.15:
-            captions.append({"start": a, "end": mid_t, "text": part1, "wordStarts": word_starts(a, mid_t, part1)})
-            captions.append({"start": mid_t, "end": b_hold, "text": part2, "wordStarts": word_starts(mid_t, b_hold, part2)})
-        else:
-            captions.append({"start": a, "end": b_hold, "text": line, "wordStarts": word_starts(a, b_hold, line)})
+        words = [w for w in line.split() if w]
+        split_phrase_recursive(a, b_hold, words, captions)
     return captions
 
 
@@ -107,10 +126,9 @@ def select_backgrounds(count: int) -> list[Path]:
 
 
 def render_cutaway_cards(project_dir: Path, project: dict, specs: list[dict], accent: str = "#7DE7FF") -> list[dict]:
-    """Render 1080x1920 glassmorphic cutaway scene PNGs via HyperFrames snapshot."""
+    """Render 1080x1920 Studio Broadcast glassmorphic cutaway scene PNGs via HyperFrames snapshot."""
     if not specs:
         return []
-    bgs = select_backgrounds(len(specs))
     gsap = edit.HERE / "node_modules" / "gsap" / "dist" / "gsap.min.js"
     cli, env = edit.hyperframes()
 
@@ -125,37 +143,35 @@ def render_cutaway_cards(project_dir: Path, project: dict, specs: list[dict], ac
         tl_js = []
         times = []
         for idx, spec in enumerate(specs):
-            bg_tag = ""
-            if idx < len(bgs):
-                bg_name = f"bg_{idx}.jpg"
-                shutil.copyfile(bgs[idx], stage / bg_name)
-                bg_tag = f'<img class="bg" src="{bg_name}">'
-            tag_txt = escape(str(spec.get("tag") or f"ĐIỂM CHÍNH 0{idx + 1}")[:36])
-            head_txt = escape(str(spec.get("headline") or "")[:54])
-            items = [str(x).strip()[:42] for x in (spec.get("items") or []) if str(x).strip()][:3]
+            tag_txt = escape(str(spec.get("tag") or f"ĐIỂM CHÍNH 0{idx + 1}")[:38])
+            head_txt = escape(str(spec.get("headline") or "")[:64])
+            items = [str(x).strip()[:52] for x in (spec.get("items") or []) if str(x).strip()][:3]
             if len(items) == 2:
                 body_html = (
                     f'<div class="flow">'
-                    f'<div class="box"><div class="box-val">{escape(items[0])}</div></div>'
+                    f'<div class="box"><div class="box-kicker">BƯỚC 01</div><div class="box-val">{escape(items[0])}</div></div>'
                     f'<div class="arrow">→</div>'
-                    f'<div class="box active"><div class="box-val">{escape(items[1])}</div></div>'
+                    f'<div class="box active"><div class="box-kicker">KẾT QUẢ</div><div class="box-val">{escape(items[1])}</div></div>'
                     f'</div>'
                 )
             else:
-                pills = "".join(
-                    f'<div class="pill"><div class="pill-top"><span class="ok"></span>{escape(it)}</div></div>'
-                    for it in (items or [head_txt])
+                rows = "".join(
+                    f'<div class="row-pill"><span class="step-num">0{r_idx}</span><span class="row-txt">{escape(it)}</span></div>'
+                    for r_idx, it in enumerate((items or [head_txt]), 1)
                 )
-                body_html = f'<div class="pills">{pills}</div>'
+                body_html = f'<div class="rows">{rows}</div>'
 
             slides_html.append(
                 f'<div id="s{idx}" class="slide clip" data-start="{idx}" data-duration="1" data-track-index="{idx}">'
-                f'{bg_tag}<div class="shade"></div>'
+                f'<div class="mesh-bg"></div><div class="grid-lines"></div><div class="orb-top"></div><div class="orb-pip"></div>'
                 f'<div class="card">'
+                f'<div class="card-glow"></div>'
                 f'<div class="tag"><span class="dot"></span>{tag_txt}</div>'
                 f'<div class="headline">{head_txt}</div>'
                 f'{body_html}'
-                f'</div></div>'
+                f'</div>'
+                f'<div class="pip-halo"></div>'
+                f'</div>'
             )
             for j in range(len(specs)):
                 tl_js.append(f'tl.set("#s{j}",{{opacity:{1 if j == idx else 0}}},{idx});')
@@ -165,24 +181,30 @@ def render_cutaway_cards(project_dir: Path, project: dict, specs: list[dict], ac
 <link rel="stylesheet" href="fonts/be-vietnam-pro.css">
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-html,body{{background:#091219;font-family:"Be Vietnam Pro",sans-serif;font-weight:600;font-synthesis:none}}
-#stage{{position:relative;width:1080px;height:1920px;overflow:hidden;background:#0D202B;color:#F8FAFC;--acc:{escape(accent)}}}
+html,body{{background:#050B16;font-family:"Be Vietnam Pro",sans-serif;font-weight:600;font-synthesis:none}}
+#stage{{position:relative;width:1080px;height:1920px;overflow:hidden;background:#050B16;color:#F8FAFC;--acc:{escape(accent)}}}
 .slide{{position:absolute;inset:0;width:1080px;height:1920px}}
-.bg{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}}
-.shade{{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,15,24,.86) 0%,rgba(7,15,24,.62) 28%,rgba(7,15,24,.08) 46%,rgba(7,15,24,.12) 72%,rgba(7,15,24,.90) 92%,rgba(7,15,24,.96) 100%)}}
-.card{{position:absolute;top:96px;left:68px;right:68px;padding:36px 40px;border-radius:34px;background:rgba(11,24,36,.84);border:2px solid rgba(125,231,255,.36);box-shadow:0 28px 64px rgba(3,9,16,.56)}}
-.tag{{display:inline-flex;align-items:center;gap:12px;padding:9px 20px;border-radius:999px;background:rgba(125,231,255,.14);border:1.5px solid rgba(125,231,255,.42);color:var(--acc);font-size:23px;letter-spacing:.04em;margin-bottom:20px}}
-.dot{{width:11px;height:11px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}}
-.headline{{font-size:43px;line-height:1.2;color:#FFF;margin-bottom:24px}}
-.flow{{display:flex;align-items:center;gap:16px}}
-.box{{flex:1;padding:20px 22px;border-radius:20px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.14)}}
-.box.active{{background:rgba(125,231,255,.15);border-color:rgba(125,231,255,.55)}}
-.box-val{{font-size:27px;line-height:1.28;color:#F8FAFC}}
-.arrow{{width:52px;height:52px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--acc);color:#0B1824;font-size:30px}}
-.pills{{display:flex;gap:14px;flex-wrap:wrap}}
-.pill{{flex:1;min-width:240px;padding:18px 20px;border-radius:20px;background:rgba(255,255,255,.07);border:1.5px solid rgba(110,231,183,.38)}}
-.pill-top{{display:flex;align-items:center;gap:10px;font-size:26px;color:#FFF;line-height:1.28}}
-.ok{{width:12px;height:12px;border-radius:50%;background:#34D399;flex-shrink:0;box-shadow:0 0 10px #34D399}}
+.mesh-bg{{position:absolute;inset:0;background:radial-gradient(circle at 18% 16%, rgba(34,211,238,0.22) 0%, transparent 48%),radial-gradient(circle at 84% 26%, rgba(255,216,77,0.14) 0%, transparent 44%),radial-gradient(circle at 50% 66%, rgba(56,189,248,0.18) 0%, transparent 52%),linear-gradient(180deg,#061020 0%,#09172B 52%,#050C18 100%)}}
+.grid-lines{{position:absolute;inset:0;background-image:linear-gradient(rgba(148,163,184,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,0.06) 1px,transparent 1px);background-size:72px 72px;mask-image:radial-gradient(ellipse at center,black 35%,transparent 88%);-webkit-mask-image:radial-gradient(ellipse at center,black 35%,transparent 88%)}}
+.orb-top{{position:absolute;top:90px;right:-80px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(125,231,255,0.20) 0%,transparent 70%)}}
+.orb-pip{{position:absolute;top:790px;left:50%;transform:translateX(-50%);width:660px;height:660px;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,0.18) 0%,rgba(255,216,77,0.07) 42%,transparent 70%)}}
+.card{{position:absolute;top:158px;left:56px;right:56px;padding:34px 38px 36px;border-radius:32px;background:linear-gradient(145deg,rgba(8,19,38,0.92) 0%,rgba(14,28,50,0.84) 100%);border:1.5px solid rgba(125,231,255,0.42);box-shadow:0 28px 68px rgba(2,6,16,0.62),inset 0 1px 0 rgba(255,255,255,0.20);overflow:hidden}}
+.card-glow{{position:absolute;top:0;left:14%;right:14%;height:3.5px;background:linear-gradient(90deg,transparent,#22D3EE 25%,#FFD84D 52%,#A78BFA 78%,transparent)}}
+.tag{{display:inline-flex;align-items:center;gap:10px;padding:8px 20px;border-radius:999px;background:linear-gradient(90deg,rgba(6,182,212,0.26),rgba(59,130,246,0.24));border:1.5px solid rgba(125,231,255,0.48);color:#F0F9FF;font-size:22px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:18px}}
+.dot{{width:10px;height:10px;border-radius:50%;background:#FFD84D;box-shadow:0 0 12px #FFD84D}}
+.headline{{font-size:41px;font-weight:700;line-height:1.22;letter-spacing:-0.015em;color:#FFFFFF;margin-bottom:24px;text-wrap:balance}}
+.flow{{display:flex;align-items:stretch;gap:16px}}
+.box{{flex:1;padding:20px 22px;border-radius:22px;background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.14);display:flex;flex-direction:column;justify-content:center}}
+.box.active{{background:linear-gradient(135deg,rgba(34,211,238,0.18),rgba(255,216,77,0.10));border-color:rgba(125,231,255,0.58)}}
+.box-kicker{{font-size:17px;letter-spacing:.08em;color:#7DE7FF;margin-bottom:6px;text-transform:uppercase}}
+.box.active .box-kicker{{color:#FFD84D}}
+.box-val{{font-size:27px;line-height:1.28;color:#F8FAFC;text-wrap:balance}}
+.arrow{{width:52px;height:52px;align-self:center;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#22D3EE,#FFD84D);color:#061220;font-size:28px;font-weight:700;box-shadow:0 8px 22px rgba(34,211,238,0.35)}}
+.rows{{display:flex;flex-direction:column;gap:13px}}
+.row-pill{{display:flex;align-items:center;gap:16px;padding:15px 20px;border-radius:20px;background:rgba(255,255,255,0.065);border:1.5px solid rgba(125,231,255,0.24)}}
+.step-num{{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,rgba(34,211,238,0.28),rgba(59,130,246,0.28));border:1px solid rgba(125,231,255,0.55);color:#FFD84D;font-size:21px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
+.row-txt{{font-size:27px;color:#F8FAFC;line-height:1.26;text-wrap:pretty}}
+.pip-halo{{position:absolute;top:796px;left:50%;transform:translateX(-50%);width:518px;height:628px;border-radius:38px;border:1.5px dashed rgba(125,231,255,0.22);background:rgba(8,18,34,0.36)}}
 </style></head><body>
 <div id="stage" data-composition-id="cards" data-start="0" data-duration="{len(specs)}" data-width="1080" data-height="1920" data-fps="30">
 {"".join(slides_html)}

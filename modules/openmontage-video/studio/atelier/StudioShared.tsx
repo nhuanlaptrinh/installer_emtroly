@@ -550,10 +550,9 @@ export const BrandWatermark: React.FC<{ brand?: BrandConfig; portrait?: boolean 
   const pos = brand.logoPosition || "top_left";
   if (pos === "hidden" || pos === "outro_only") return null;
 
-  const h = Math.max(28, Math.min(84, Number(brand.logoHeight || 46)));
-  const radius = Math.max(0, Math.min(28, Number(brand.logoCornerRadius ?? 10)));
-  const edgeX = portrait ? 48 : 64;
-  const edgeY = portrait ? 54 : 42;
+  const h = Math.max(36, Math.min(88, Number(brand.logoHeight || 58)));
+  const edgeX = portrait ? 44 : 60;
+  const edgeY = portrait ? 52 : 38;
 
   return (
     <div
@@ -564,10 +563,7 @@ export const BrandWatermark: React.FC<{ brand?: BrandConfig; portrait?: boolean 
         zIndex: 45,
         display: "flex",
         alignItems: "center",
-        padding: 4,
-        borderRadius: radius + 4,
-        background: "rgba(6, 11, 22, 0.36)",
-        backdropFilter: "blur(6px)",
+        pointerEvents: "none",
       }}
     >
       <Img
@@ -575,10 +571,11 @@ export const BrandWatermark: React.FC<{ brand?: BrandConfig; portrait?: boolean 
         style={{
           height: h,
           width: "auto",
-          maxWidth: portrait ? 240 : 280,
+          maxWidth: portrait ? 248 : 280,
           objectFit: "contain",
-          borderRadius: radius,
           display: "block",
+          filter:
+            "drop-shadow(0 8px 20px rgba(0, 0, 0, 0.48)) drop-shadow(0 0 12px rgba(106, 255, 189, 0.22))",
         }}
       />
     </div>
@@ -667,7 +664,7 @@ export const StudioCaptions: React.FC<{
         position: "absolute",
         left: portrait ? 44 : 140,
         right: portrait ? 44 : 140,
-        bottom: portrait ? 112 : 44,
+        bottom: portrait ? 162 : 44,
         display: "flex",
         justifyContent: "center",
         zIndex: 50,
@@ -676,33 +673,41 @@ export const StudioCaptions: React.FC<{
       <div
         style={{
           background:
-            styleMode === "editorial_clean" ? "rgba(6, 11, 22, 0.62)" : "rgba(7, 12, 24, 0.86)",
-          border: `1px solid ${hexAlpha(theme.primary, 0.28)}`,
-          borderRadius: 20,
-          padding: portrait ? "16px 28px" : "13px 28px",
+            styleMode === "editorial_clean" ? "rgba(6, 11, 22, 0.68)" : "rgba(5, 10, 22, 0.84)",
+          border: `1.5px solid ${hexAlpha(theme.primary, 0.34)}`,
+          borderRadius: 22,
+          padding: portrait ? "14px 26px" : "12px 26px",
           maxWidth: portrait ? 960 : 1480,
-          boxShadow: "0 16px 40px rgba(0, 0, 0, 0.48)",
-          backdropFilter: "blur(10px)",
+          boxShadow: "0 18px 44px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255,255,255,0.12)",
+          backdropFilter: "blur(18px) saturate(160%)",
           textAlign: "center",
           fontFamily: FONT_SANS,
-          fontSize: portrait ? 34 : 29,
+          fontSize: portrait ? 36 : 30,
           fontWeight: 700,
-          lineHeight: 1.38,
-          color: "#F8FAFC",
+          lineHeight: 1.36,
+          color: "#FFFFFF",
+          textWrap: "balance",
         }}
       >
         {activeCue.words && activeCue.words.length > 0 ? (
           activeCue.words.map((w, idx) => {
             const active = currentSec >= w.startSec && currentSec < w.endSec;
+            const usePill = active && styleMode === "karaoke_glow";
             return (
               <span
                 key={idx}
                 style={{
                   display: "inline-block",
-                  margin: "0 5px",
-                  color: active ? theme.accent : "#F8FAFC",
-                  transform: active && styleMode === "karaoke_glow" ? "scale(1.06)" : "scale(1)",
-                  textShadow: active ? `0 0 18px ${hexAlpha(theme.accent, 0.55)}` : "none",
+                  margin: "0 2px",
+                  padding: "2px 8px",
+                  borderRadius: 11,
+                  border: usePill ? "1px solid rgba(255, 216, 77, 0.48)" : "1px solid transparent",
+                  background: usePill ? "rgba(255, 216, 77, 0.20)" : "transparent",
+                  color: active ? "#FFD84D" : "#FFFFFF",
+                  transform: usePill ? "scale(1.06)" : "scale(1)",
+                  textShadow: active
+                    ? "0 0 18px rgba(255, 216, 77, 0.48), 0 2px 10px rgba(0, 0, 0, 0.86)"
+                    : "0 2px 10px rgba(0, 0, 0, 0.82)",
                 }}
               >
                 {w.text}

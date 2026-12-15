@@ -37,13 +37,27 @@ export default function register(api){
     return params?{params}:undefined;
   },{matcher:['image_generate','openclaw:core:image_generate','dispatch_action','openclaw:core:dispatch_action'],priority:1000,timeoutMs:5000});
 
-  api.registerCommand({name:'blendervideo', aliases:['vdblender','blender'], description:'Dựng video 10 giây bằng Blender', async handler(ctx){
-    const text=String(ctx?.message?.text||ctx?.text||'').trim(); const m=text.match(aliases); const prompt=m?.[1]||'';
-    const input=ctx?.media?.[0]?.path||ctx?.attachments?.[0]?.path;
-    if(!input) return {text:'Anh gửi kèm một video người thật rồi nhắn /blendervideo nhé.'};
-    const local=process.env.LOCALAPPDATA||process.env.HOME; const cli=path.join(local,'EmTroLy','Apps','blender-video','blender_app','cli.py');
-    const out=path.join(local,'EmTroLy','Apps','blender-video','output',`blendervideo-${Date.now()}.mp4`); await fs.mkdir(path.dirname(out),{recursive:true});
-    await new Promise((resolve,reject)=>{const p=spawn(process.env.PYTHON||'python',[cli,'--input-video',input,'--output',out,'--duration','10'],{stdio:'ignore'});p.on('exit',c=>c?reject(new Error(`render ${c}`)):resolve());p.on('error',reject)});
-    return {text:`Đã dựng xong video Blender${prompt?` về chủ đề ${prompt}`:''}.`,media:[out]};
+  api.registerCommand({name:'blendervideo', aliases:['vdblender','blender'], description:'Dựng video 3D Studio Full HD bằng Blender EEVEE', async handler(ctx){
+    const text=String(ctx?.message?.text||ctx?.text||'').trim(); const m=text.match(aliases); const prompt=(m?.[1]||'').trim();
+    const input=ctx?.media?.[0]?.path||ctx?.attachments?.[0]?.path||'';
+    if(!input&&!prompt){
+      return {text:'🎬 Blender 3D Studio Pro — Gõ `/blendervideo <chủ đề>` để dựng video 3D mới (kèm giọng Quang Huy, BGM & phụ đề Karaoke), hoặc đính kèm video/ảnh rồi nhắn `/blendervideo` để đưa lên sân khấu 3D Monolith nhé!'};
+    }
+    const local=process.env.LOCALAPPDATA||process.env.HOME;
+    const cli=path.join(local,'EmTroLy','Apps','blender-video','blender_app','cli.py');
+    const out=path.join(local,'EmTroLy','Apps','blender-video','output',`blendervideo-${Date.now()}.mp4`);
+    await fs.mkdir(path.dirname(out),{recursive:true});
+    const cliArgs=[cli,'--output',out,'--duration','12','--approved'];
+    if(input){
+      const isImg=/\.(?:png|jpe?g|webp|bmp)$/i.test(input);
+      cliArgs.push(isImg?'--input-image':'--input-video', input);
+    }
+    if(prompt) cliArgs.push('--prompt', prompt);
+    await new Promise((resolve,reject)=>{
+      const p=spawn(process.env.PYTHON||'python',cliArgs,{stdio:'ignore'});
+      p.on('exit',c=>c?reject(new Error(`render ${c}`)):resolve());
+      p.on('error',reject);
+    });
+    return {text:`Đã dựng xong video 3D Blender Studio Full HD${prompt?` về chủ đề: ${prompt}`:''}.`,media:[out]};
   }});
 }

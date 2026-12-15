@@ -1024,8 +1024,9 @@ def build_original(destination, clip, brief, progress, *, extra_clips=None, stor
         elif p.get("zooms"):
             p["zooms"] = _make_non_overlapping(p["zooms"], duration, min_len=0.4)
         for layer_name in ("titles", "graphics"):
+            max_w, max_c = (11, 56) if layer_name == "titles" else (8, 44)
             for item in p.get(layer_name, []):
-                shortened = multi_cutaway.short_badge(item.get("text", ""))
+                shortened = multi_cutaway.short_badge(item.get("text", ""), max_words=max_w, max_chars=max_c)
                 if shortened:
                     item["text"] = shortened
         p["audioClean"] = not social_video.opted_out(plain(brief or ""), "loc on|khu on")
@@ -1268,8 +1269,9 @@ def build(destination, config, clip, progress, *, storyboard=None, extra_clips=N
         if multi_zooms and not social_video.opted_out(plain(brief), "zoom"):
             p["zooms"] = multi_zooms
         for layer_name in ("titles", "graphics"):
+            max_w, max_c = (11, 56) if layer_name == "titles" else (8, 44)
             for item in p.get(layer_name, []):
-                shortened = multi_cutaway.short_badge(item.get("text", ""))
+                shortened = multi_cutaway.short_badge(item.get("text", ""), max_words=max_w, max_chars=max_c)
                 if shortened:
                     item["text"] = shortened
         edit.write_json(project/"project.json", edit.validate(p,p))
