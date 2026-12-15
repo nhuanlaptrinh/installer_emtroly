@@ -1,4 +1,4 @@
-param([string]$Target='', [string]$TelegramConfig='', [string]$TelegramMode='', [string]$BotToken='', [string]$OwnerIds='', [string]$GroupIds='')
+﻿param([string]$Target='', [string]$TelegramConfig='', [string]$TelegramMode='', [string]$BotToken='', [string]$OwnerIds='', [string]$GroupIds='')
 $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot 'install_blender_video.py'
 $pyArgs=@($script)

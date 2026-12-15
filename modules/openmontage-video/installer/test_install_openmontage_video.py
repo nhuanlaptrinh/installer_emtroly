@@ -1957,6 +1957,93 @@ console.log("OPENMONTAGE_TO_MC_AND_GROUP_FULL_ACCESS_OK");
                         pass
                     broken_link.unlink(missing_ok=True)
 
+    def test_composer_marker_backlot_log_agents_sync_and_spawn_failure_guard(self) -> None:
+        import hashlib
+        import subprocess
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory(prefix="om-marker-backlot-") as td:
+            target = Path(td) / "om"
+            target.mkdir(parents=True)
+            (target / "render_demo.py").write_text("print('demo')\n", encoding="utf-8")
+            py_bin = om_installer.venv_python_path(target)
+            py_bin.parent.mkdir(parents=True, exist_ok=True)
+            py_bin.write_bytes(b"fake-python")
+
+            composer = target / "remotion-composer"
+            (composer / "node_modules" / "@remotion" / "cli").mkdir(parents=True)
+            pkg_json = composer / "package.json"
+            pkg_json.write_text('{"name":"composer","version":"1.0.0"}\n', encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"OPENMONTAGE_SKIP_DEPENDENCIES": "0"}, clear=False):
+                # Partial copy without .emtroly-pkg.sha256 must NOT be treated as ready for full install
+                self.assertFalse(om_installer._composer_dependencies_ready(target))
+                self.assertFalse(om_installer.is_already_installed(target))
+                self.assertTrue(om_installer.is_already_installed(target, require_composer=False))
+
+                pkg_hash = hashlib.sha256(pkg_json.read_bytes()).hexdigest()
+                (composer / "node_modules" / ".emtroly-pkg.sha256").write_text(pkg_hash + "\n", encoding="utf-8")
+                self.assertTrue(om_installer._composer_dependencies_ready(target))
+                self.assertTrue(om_installer.is_already_installed(target))
+
+                pkg_json.write_text('{"name":"composer","version":"1.0.1"}\n', encoding="utf-8")
+                self.assertFalse(om_installer._composer_dependencies_ready(target))
+                self.assertFalse(om_installer.is_already_installed(target))
+
+            # Verify open_backlot writes logs/backlot.log and configures UTF-8 env + stdout/stderr redirection
+            (target / "studio").mkdir(parents=True, exist_ok=True)
+            (target / "studio" / "studio_server.py").write_text("print('studio')\n", encoding="utf-8")
+            captured_popen: dict = {}
+
+            def _fake_popen(cmd, **kwargs):
+                captured_popen["cmd"] = cmd
+                captured_popen["kwargs"] = kwargs
+                out_fp = kwargs.get("stdout")
+                if out_fp is not None:
+                    out_fp.write("Backlot child log line tiếng Việt\n")
+                    out_fp.flush()
+                return mock.MagicMock()
+
+            with (
+                mock.patch.dict(os.environ, {"OPENMONTAGE_SKIP_DEPENDENCIES": "1"}, clear=False),
+                mock.patch.object(om_installer.subprocess, "Popen", side_effect=_fake_popen),
+            ):
+                om_installer.open_backlot(target, port=4759)
+
+            log_file = target / "logs" / "backlot.log"
+            self.assertTrue(log_file.is_file())
+            log_txt = log_file.read_text(encoding="utf-8")
+            self.assertIn("Backlot start", log_txt)
+            self.assertIn("port=4759", log_txt)
+            self.assertIn("Backlot child log line tiếng Việt", log_txt)
+            self.assertEqual(captured_popen["kwargs"]["stderr"], subprocess.STDOUT)
+            self.assertEqual(captured_popen["kwargs"]["env"]["PYTHONUTF8"], "1")
+            self.assertEqual(captured_popen["kwargs"]["env"]["PYTHONIOENCODING"], "utf-8")
+
+            # Verify sync_openclaw_skill preserves cau-hinh-alt-codex and openai/cx/gpt-image-2 in AGENTS.md
+            oc_dir = Path(td) / ".openclaw"
+            (oc_dir / "workspace").mkdir(parents=True)
+            (oc_dir / "openclaw.json").write_text("{}\n", encoding="utf-8")
+            (oc_dir / "workspace" / "AGENTS.md").write_text(
+                "# Rules\n<!-- emtroly-video-script-approval:start -->\nold block\n<!-- emtroly-video-script-approval:end -->\n",
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"OPENCLAW_CONFIG_PATH": str(oc_dir / "openclaw.json")}, clear=False):
+                om_installer.sync_openclaw_skill()
+            synced_agents = (oc_dir / "workspace" / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("cau-hinh-alt-codex", synced_agents)
+            self.assertIn("openai/cx/gpt-image-2", synced_agents)
+
+        # Verify openclaw-plugin/index.mjs syntax and failed-spawn / early-exit status transition
+        node_bin = shutil.which("node.exe" if os.name == "nt" else "node") or shutil.which("node")
+        if node_bin:
+            plugin_mjs = ROOT / "modules/openmontage-video/openclaw-plugin/index.mjs"
+            chk = subprocess.run([node_bin, "--check", str(plugin_mjs)], capture_output=True, text=True)
+            self.assertEqual(chk.returncode, 0, msg=chk.stderr)
+            plugin_src = plugin_mjs.read_text(encoding="utf-8")
+            self.assertIn('proc.once("error"', plugin_src)
+            self.assertIn('proc.once("exit"', plugin_src)
+
 
 if __name__ == "__main__":
     unittest.main()

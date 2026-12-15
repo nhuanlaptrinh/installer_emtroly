@@ -656,6 +656,30 @@ export default {
         windowsHide: true,
         detached: true,
       });
+      const markSpawnFailure = async (rawErr, fallbackStage = "starting") => {
+        const detail = String(rawErr || "Không thể khởi động tiến trình dựng")
+          .replace(/\r?\n/g, " ")
+          .slice(0, 300);
+        api.logger?.error?.(`OpenMontage render process failed: ${detail}`);
+        const cur = await readJsonSafe(stFile);
+        if (cur && cur.state && cur.state !== "running") return;
+        await writeFile(
+          stFile,
+          JSON.stringify({ job_id: jobId, state: "failed", stage: cur?.stage || fallbackStage, error: detail }, null, 2),
+          { mode: 0o600 }
+        ).catch(() => {});
+      };
+      proc.once("error", (err) => {
+        void markSpawnFailure(err?.message || err, "starting");
+      });
+      proc.once("exit", (code, sig) => {
+        if ((code !== 0 && code !== null) || sig) {
+          const reason = sig
+            ? `Tiến trình dựng dừng đột ngột (tín hiệu ${sig})`
+            : `Tiến trình dựng thoát sớm (mã lỗi ${code})`;
+          void markSpawnFailure(reason, "starting");
+        }
+      });
       proc.unref();
 
       if (editNote) {

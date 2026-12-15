@@ -32,3 +32,4 @@ modules/video-factory-member/unified-app-context.json
 .openclaw-member-*/
 build/unix-preview-*/
 demo-output/
+error.log

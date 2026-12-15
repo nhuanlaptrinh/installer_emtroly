@@ -623,7 +623,7 @@ if ($approvalGetExit -ne 0 -or $approvalState.file.agents.main.security -ne 'ful
 $customerProfile = "# Ho so tro ly`n`nTen tro ly: $AssistantName`n`nDoi tuong phuc vu: $Audience`n`nCach xung ho: $Addressing`n`nPhong cach tra loi: $Style`n"
 [IO.File]::WriteAllText((Join-Path $workspace 'CUSTOMER_PROFILE.md'), $customerProfile, [Text.UTF8Encoding]::new($false))
 $agentInstructions = Join-Path $workspace 'AGENTS.md'
-$videoApprovalBlock = @"
+$videoApprovalBlock = @'
 <!-- emtroly-video-script-approval:start -->
 ## Quy tắc bắt buộc khi tạo video & vận hành ứng dụng bằng AI Ngữ Cảnh (Duyệt đúng 1 lần — Không bắt từ khóa cứng)
 - **Hiểu ngữ cảnh tự nhiên bằng AI cho TẤT CẢ ứng dụng trong Em Trợ Lý** (Video Ngắn AI, Video Người Dẫn AI, Video Đồ Họa Studio, Đăng Bài Đa Kênh, Kết Nối Zalo Cá Nhân, Tạo Ảnh AI, Giọng Đọc TTS, Tài Liệu DOCX/PDF, Fanpage):
@@ -634,23 +634,31 @@ $videoApprovalBlock = @"
   5. **Không bao giờ im lặng (`Zero Silent Drop`)**: Chỉ trả về `NO_REPLY` duy nhất sau khi đã gửi thành công tệp/tin nhắn qua công cụ `message` (đã nhận `messageId`). Tuyệt đối cấm trả về `NO_REPLY` trống không khi người dùng đang hỏi hoặc giao việc mà chưa nhận được phản hồi!
   6. **Cập nhật Kho Skill trực tiếp từ GitHub (`nhuanlaptrinh/skills`)**: Khi Chủ sở hữu yêu cầu cập nhật kho skill / tải kỹ năng mới hoặc nhắn `/updateskills` (`updateskills`, `khoskill`), đọc `skills/cap-nhat-kho-skill-github/SKILL.md` và chạy `apply_skill_pack.py sync-github --apply-all --json` trong thư mục state OpenClaw rồi báo kết quả ngắn gọn.
   7. **Mặc định dùng `cau-hinh-alt-codex` khi cài đặt/cấu hình Codex Extension & chống tràn context**: Mọi thao tác cài đặt, đổi model, tạo isolated `CODEX_HOME` hoặc xử lý lỗi tràn ngữ cảnh Codex (`[400] input_too_large` / `context_length_exceeded`) bắt buộc đọc `skills/cau-hinh-alt-codex/SKILL.md` và chạy `scripts/apply_codex_context_guard.py --preset universal` (khóa `model_context_window = 272000`, `model_auto_compact_token_limit = 180000`, `tool_output_token_limit = 10000`, `project_doc_max_bytes = 65536` ở đầu `config.toml`).
-  8. **Bảng Tên Viết Tắt Ứng Dụng Qua Telegram (Gõ thẳng đầu câu hoặc thêm dấu `/` đều hiểu ngay)**:
+  8. **Tạo ảnh AI bằng Codex**: Luôn dùng công cụ `image_generate` với model `openai/cx/gpt-image-2` qua `https://codex.anhlaptrinh.vn/v1` và credential `customer`. Không yêu cầu OpenAI OAuth/đăng nhập Settings → Models → OpenAI; khi lỗi xác thực, kiểm tra mapping endpoint/credential Codex và báo lỗi cụ thể.
+  9. **Bảng Tên Viết Tắt Ứng Dụng Qua Telegram (Gõ thẳng đầu câu hoặc thêm dấu `/` đều hiểu ngay)**:
      - `mcvideo` / `vdmc` / `mc` / `nguoidan` → **Video Người Dẫn AI** (`skills/mc-video/SKILL.md`)
      - `videodohoa` / `vdh` / `dohoa` / `omvideo` → **Video Đồ Họa Studio** (`skills/openmontage-video/SKILL.md`)
      - `videongan` / `vdn` / `vnai` / `xuongvideo` → **Video Ngắn AI** (`skills/tao-video-reel/SKILL.md` — kích hoạt ngay Lượt 1 `--draft-only` với nội dung phía sau từ viết tắt!)
+     - `blendervideo` / `vdblender` / `blender` → **Blender Video** (`skills/blender-video/SKILL.md`)
      - `dangbai` / `dbdk` → **Đăng Bài Đa Kênh** (`skills/core-social-publishing/SKILL.md`)
      - `zaloqr` / `zalostatus` / `zalopair` → **Kết Nối Zalo Cá Nhân** (`telegram_zalo_login_qr` / kiểm tra Zalo)
      - `fanpage` / `cskh` → **Chăm Sóc Fanpage AI & CSKH** (`skills/core-social-messaging/SKILL.md`)
      - `tudong` / `lichchay` / `n8n` → **Đặt Lịch & Tự Động Hóa** (`skills/schedule-task-cron/SKILL.md`)
      - `codex` / `codeai` → **Lập Trình AI Codex CLI & Chống Tràn Context** (`skills/cau-hinh-alt-codex/SKILL.md`)
-     - `taoanh` / `anhai` → **Tạo Ảnh AI** (`image_generate` / `skills/9router-image/SKILL.md`)
+     - `taoanh` / `anhai` → **Tạo Ảnh AI** (`image_generate` với `openai/cx/gpt-image-2` / `skills/imagegen/SKILL.md`)
      - `giongdoc` / `tts` → **Giọng Đọc TTS MP3** (`skills/core-audio-voice/SKILL.md`)
      - `bocsub` / `transcript` / `cloneytb` → **Bóc Phụ Đề / Kịch Bản Video** (`skills/video-transcript-facebook/SKILL.md` / `skills/video-clone-ytb/SKILL.md`)
      - `taoword` / `ebook` / `gdrive` → **Xuất Báo Cáo Word, Ebook PDF, Google Drive**
      - `ungdung` / `lenhtat` → Hiển thị bảng tra cứu nhanh các tên viết tắt trên.
 <!-- emtroly-video-script-approval:end -->
-"@
-if (-not (Test-Path $agentInstructions) -or -not (Select-String -Path $agentInstructions -SimpleMatch 'emtroly-video-script-approval:start' -Quiet)) { Add-Content -Path $agentInstructions -Value "`n$videoApprovalBlock" -Encoding UTF8 }
+'@
+$existingAgents = if (Test-Path -LiteralPath $agentInstructions -PathType Leaf) { [IO.File]::ReadAllText($agentInstructions, [Text.UTF8Encoding]::new($false)) } else { '' }
+if ($existingAgents -match '(?s)<!-- emtroly-video-script-approval:start -->.*?<!-- emtroly-video-script-approval:end -->') {
+  $updatedAgents = [regex]::Replace($existingAgents, '(?s)<!-- emtroly-video-script-approval:start -->.*?<!-- emtroly-video-script-approval:end -->', { param($m) $videoApprovalBlock })
+} else {
+  $updatedAgents = ($existingAgents.TrimEnd() + "`n`n" + $videoApprovalBlock).TrimStart("`r", "`n") + "`n"
+}
+[IO.File]::WriteAllText($agentInstructions, $updatedAgents, [Text.UTF8Encoding]::new($false))
 $reference = 'Read CUSTOMER_PROFILE.md and follow the assistant name, audience, addressing and response style.'
 if (-not (Test-Path $agentInstructions) -or -not (Select-String -Path $agentInstructions -SimpleMatch $reference -Quiet)) { Add-Content -Path $agentInstructions -Value "`n$reference" -Encoding UTF8 }
 $adoptScript = Join-Path $PSScriptRoot 'modules\video-factory-member\installer\adopt_standalone.py'

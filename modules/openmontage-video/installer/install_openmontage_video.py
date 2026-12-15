@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -438,6 +439,25 @@ def _ensure_host_media_prereqs() -> None:
             _prepend_emtroly_toolchain_path()
 
 
+def _composer_dependencies_ready(target: Path) -> bool:
+    composer_dir = target / "remotion-composer"
+    if not composer_dir.is_dir():
+        return True
+    remotion_cli = composer_dir / "node_modules" / "@remotion" / "cli"
+    if not remotion_cli.exists():
+        return False
+    pkg_json = composer_dir / "package.json"
+    pkg_hash_marker = composer_dir / "node_modules" / ".emtroly-pkg.sha256"
+    prev_pkg_hash = pkg_hash_marker.read_text(encoding="utf-8", errors="ignore").strip() if pkg_hash_marker.is_file() else ""
+    if not prev_pkg_hash:
+        return False
+    if pkg_json.is_file():
+        pkg_hash = hashlib.sha256(pkg_json.read_bytes()).hexdigest()
+        if pkg_hash != prev_pkg_hash:
+            return False
+    return True
+
+
 def install_dependencies(target: Path) -> None:
     _prepend_emtroly_toolchain_path()
     if os.environ.get("OPENMONTAGE_SKIP_DEPENDENCIES", "").strip() == "1":
@@ -468,8 +488,10 @@ def install_dependencies(target: Path) -> None:
     pkg_json = composer_dir / "package.json"
     pkg_hash_marker = composer_dir / "node_modules" / ".emtroly-pkg.sha256"
     pkg_hash = hashlib.sha256(pkg_json.read_bytes()).hexdigest() if pkg_json.is_file() else ""
-    prev_pkg_hash = pkg_hash_marker.read_text(encoding="utf-8", errors="ignore").strip() if pkg_hash_marker.is_file() else ""
-    need_npm_install = composer_dir.is_dir() and (not remotion_cli.exists() or (pkg_hash and prev_pkg_hash and pkg_hash != prev_pkg_hash))
+    # Reinstall when the dependency tree is missing or the package hash marker
+    # was not written yet. Without the marker check a partially copied
+    # composer directory could be treated as ready on a new machine.
+    need_npm_install = composer_dir.is_dir() and not _composer_dependencies_ready(target)
     npm_cmd = shutil.which("npm.cmd" if os.name == "nt" else "npm") or shutil.which("npm")
     npx_cmd = shutil.which("npx.cmd" if os.name == "nt" else "npx") or shutil.which("npx")
     if need_npm_install:
@@ -791,7 +813,9 @@ def sync_openclaw_skill() -> None:
             "  4. Đọc `unified-app-context.json` trong thư mục state OpenClaw để kế thừa chủ đề & tệp đính kèm khi người dùng hỏi ngắn (*“Xong chưa?”*) hoặc đổi giữa các ứng dụng.\n"
             "  5. **Ưu tiên số 1 Video tự quay trong Telegram (Giữ nguyên 100% độ sáng tự nhiên)**: Nếu người dùng gửi kèm hoặc vừa gửi video tự quay vào Telegram (`unified-app-context.json` / `--find-recent-videos`), BẮT BUỘC ưu tiên sử dụng video tự quay đó (`source_videos` / `--source-videos` / `--clips`), **giữ nguyên độ sáng tự nhiên của video thật như bình thường (tuyệt đối KHÔNG làm tối màu video tự quay)**, lọc ồn `-16 LUFS`, nhạc nền auto-ducking, thẻ đồ họa kính mờ & phụ đề Karaoke thật đẹp và chuyên nghiệp.\n"
             "  6. Tuyệt đối không trả về `NO_REPLY` trống không trừ khi đã gửi thành công phản hồi/tệp qua công cụ `message` (có `messageId`).\n"
-            "  7. **Bảng Tên Viết Tắt Ứng Dụng (gõ thẳng đầu câu hoặc thêm `/` đều hiểu ngay)**: `mcvideo`/`vdmc`/`nguoidan` → Video Người Dẫn AI (`skills/mc-video/SKILL.md`); `videodohoa`/`vdh`/`dohoa`/`omvideo` → Video Đồ Họa Studio (`skills/openmontage-video/SKILL.md`); `videongan`/`vdn`/`vnai`/`xuongvideo` → Video Ngắn AI (`skills/tao-video-reel/SKILL.md`); `dangbai`/`dbdk` → Đăng Bài Đa Kênh (`skills/core-social-publishing/SKILL.md`); `zaloqr`/`zalostatus` → Kết Nối Zalo; `fanpage`/`cskh` → Fanpage & CSKH; `tudong`/`lichchay` → Lịch tự động; `codex`/`codeai` → Codex CLI; `updateskills`/`khoskill` → Cập nhật Skill GitHub; `taoanh`/`anhai` → Tạo Ảnh AI; `giongdoc`/`tts` → Giọng Đọc MP3; `bocsub`/`cloneytb` → Bóc phụ đề/Clone video; `taoword`/`ebook`/`gdrive` → Word/Ebook PDF/Google Drive; `ungdung`/`lenhtat` → Bảng tên viết tắt.\n"
+            "  7. **Mặc định dùng `cau-hinh-alt-codex` khi cài đặt/cấu hình Codex Extension & chống tràn context**: Mọi thao tác cài đặt, đổi model, tạo isolated `CODEX_HOME` hoặc xử lý lỗi tràn ngữ cảnh Codex (`[400] input_too_large` / `context_length_exceeded`) bắt buộc đọc `skills/cau-hinh-alt-codex/SKILL.md` và chạy `scripts/apply_codex_context_guard.py --preset universal` (khóa `272000 / 180000 / 10000 / 65536` ở đầu `config.toml`).\n"
+            "  8. **Tạo ảnh AI bằng Codex**: Luôn dùng công cụ `image_generate` với model `openai/cx/gpt-image-2` qua `https://codex.anhlaptrinh.vn/v1` và credential `customer`. Không yêu cầu OpenAI OAuth/đăng nhập Settings → Models → OpenAI; khi lỗi xác thực, kiểm tra mapping endpoint/credential Codex và báo lỗi cụ thể.\n"
+            "  9. **Bảng Tên Viết Tắt Ứng Dụng (gõ thẳng đầu câu hoặc thêm `/` đều hiểu ngay)**: `mcvideo`/`vdmc`/`nguoidan` → Video Người Dẫn AI (`skills/mc-video/SKILL.md`); `videodohoa`/`vdh`/`dohoa`/`omvideo` → Video Đồ Họa Studio (`skills/openmontage-video/SKILL.md`); `videongan`/`vdn`/`vnai`/`xuongvideo` → Video Ngắn AI (`skills/tao-video-reel/SKILL.md`); `blendervideo`/`vdblender`/`blender` → Blender Video (`skills/blender-video/SKILL.md`); `dangbai`/`dbdk` → Đăng Bài Đa Kênh (`skills/core-social-publishing/SKILL.md`); `zaloqr`/`zalostatus` → Kết Nối Zalo; `fanpage`/`cskh` → Fanpage & CSKH; `tudong`/`lichchay` → Lịch tự động; `codex`/`codeai` → Codex CLI & Chống Tràn Context (`skills/cau-hinh-alt-codex/SKILL.md`); `updateskills`/`khoskill` → Cập nhật Skill GitHub; `taoanh`/`anhai` → Tạo Ảnh AI (`openai/cx/gpt-image-2`); `giongdoc`/`tts` → Giọng Đọc MP3; `bocsub`/`cloneytb` → Bóc phụ đề/Clone video; `taoword`/`ebook`/`gdrive` → Word/Ebook PDF/Google Drive; `ungdung`/`lenhtat` → Bảng tên viết tắt.\n"
             "<!-- emtroly-video-script-approval:end -->\n"
         )
         try:
@@ -847,12 +871,15 @@ def open_backlot(target: Path, port: int = 4750) -> None:
     runner = str(py_bin) if py_bin.is_file() else sys.executable
     env = os.environ.copy()
     env["BACKLOT_PORT"] = str(port)
+    env.setdefault("PYTHONUTF8", "1")
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    log_dir = target / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / "backlot.log"
     kwargs = {
         "cwd": str(target),
         "env": env,
         "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
     }
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
@@ -860,20 +887,31 @@ def open_backlot(target: Path, port: int = 4750) -> None:
         kwargs["start_new_session"] = True
     try:
         studio_srv = target / "studio" / "studio_server.py"
-        if studio_srv.is_file():
-            subprocess.Popen([runner, str(studio_srv), "open", "--port", str(port)], **kwargs)
-        else:
-            subprocess.Popen([runner, "-m", "backlot", "open"], **kwargs)
+        command = [runner, str(studio_srv), "open", "--port", str(port)] if studio_srv.is_file() else [runner, "-m", "backlot", "open"]
+        with log_path.open("a", encoding="utf-8", errors="replace") as log:
+            log.write(f"\n--- Backlot start {time.strftime('%Y-%m-%d %H:%M:%S')} port={port} ---\n")
+            log.flush()
+            kwargs["stdout"] = log
+            kwargs["stderr"] = subprocess.STDOUT
+            subprocess.Popen(command, **kwargs)
+        print(f"Đã mở Backlot tại http://127.0.0.1:{port}/ · log: {log_path}", flush=True)
     except Exception as exc:
-        print(f"Không thể mở tự động Video Đồ Họa Studio ({exc}). Có thể mở thủ công tại http://127.0.0.1:{port}/", flush=True)
+        print(
+            f"Không thể mở tự động Video Đồ Họa Studio ({exc}). Xem log {log_path} hoặc mở thủ công tại http://127.0.0.1:{port}/",
+            flush=True,
+        )
 
 
-def is_already_installed(target: Path) -> bool:
+def is_already_installed(target: Path, *, require_composer: bool = True) -> bool:
     if not (target / "render_demo.py").is_file():
         return False
     if os.environ.get("OPENMONTAGE_SKIP_DEPENDENCIES", "").strip() == "1":
         return True
-    return venv_python_path(target).is_file()
+    if not venv_python_path(target).is_file():
+        return False
+    if require_composer and not _composer_dependencies_ready(target):
+        return False
+    return True
 
 
 def main() -> int:
@@ -907,12 +945,12 @@ def main() -> int:
         else {"explicit": False}
     )
 
-    if args.open_only and is_already_installed(target):
+    if args.open_only and is_already_installed(target, require_composer=False):
         sync_emtroly_addons(target)
         open_backlot(target, port=port)
         return 0
 
-    if args.configure_only and is_already_installed(target):
+    if args.configure_only and is_already_installed(target, require_composer=False):
         sync_emtroly_addons(target)
         sync_openclaw_skill()
         tg_res = register_openclaw_plugin(target, tg_opts=tg_opts)
