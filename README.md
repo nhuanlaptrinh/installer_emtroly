@@ -63,8 +63,8 @@ it may incur image-generation charges. No Python/curl image helper is installed.
 ### Public Zalo chat default — 2026-10-16
 
 Installer releases use the calendar format `YYYY.MM.DD`; the current installer
-release is `2026.12.11.1`. The bundled OpenClaw runtime remains tracked separately
-as `2026.12.1` in `MANIFEST.txt`.
+release is `2026.12.16.1`. The bundled OpenClaw runtime remains tracked separately
+as `2026.12.12` in `MANIFEST.txt`.
 
 New Zalo onboarding sets `dmPolicy=open` and includes `*` in `allowFrom` at
 both channel and account level. After QR login and a healthy connection, anyone
@@ -83,7 +83,7 @@ Existing Windows instances can use `PROMPT-REPAIR-MEDIA-ANTIGRAVITY.md` without
 reinstalling. No remote Windows repair or real customer delivery is claimed by
 publishing this installer update.
 
-- New VPS members use Golden image `member-vps-golden:20261116` with OpenClaw `2026.12.1`; existing members are not upgraded or restarted by publishing this release.
+- New VPS members use Golden image `member-vps-golden:20261116` with OpenClaw `2026.12.12`; existing members are not upgraded or restarted by publishing this release.
 - Local Windows users can use the standalone `.exe` wizard in this release. The separately deployed web/Antigravity installer remains a different flow and was not updated by this release.
 - This template contains 189 skills. The separate web installer has its own release snapshot; do not assume its manifest or prompt uses this template until separately updated and verified.
 - `openclaw-zalo-text-delivery-guard` has passed offline tests against the `2026.11.4` Docker plugin. A real Zalo account has not been tested; the Docker/Supervisor installer is not a native Windows/macOS installer.
@@ -256,9 +256,9 @@ hoặc dữ liệu runtime của bất kỳ member nào.
 - Luồng QR yêu cầu plugin Zalo đã được cài/enable và bot có quyền thực thi login, đọc/gửi media; không tự mở rộng quyền hoặc công khai QR. Cập nhật template không tự đăng nhập và không rollout lên member đang chạy. Kiểm tra bằng `openclaw skills --agent main info openclaw-telegram-zalo-qr-delivery` trong runtime mới; chỉ báo gửi QR/đăng nhập thành công sau biên nhận/probe thực tế.
 
 - Image `member-vps-golden:20261116`, dựa trên `vps-user-env:latest`.
-- OpenClaw `2026.12.1` được đóng sẵn trong image và native installer.
+- OpenClaw `2026.12.12` được đóng sẵn trong image và native installer.
 - Module `zalo-personal` có guard đã thử offline với core/plugin `2026.11.4`; chưa kiểm thử tài khoản Zalo thật. Native Windows/macOS không chạy script Docker/Supervisor guard.
-- Skill mention có patch tham khảo đã test offline với plugin `2026.12.1` nguyên bản. Docker/Supervisor không tự áp dụng patch vì nó xung đột text-delivery guard; native Windows `.exe` chỉ áp dụng patch sau kiểm tra đúng hash plugin và test offline. Live mention vẫn cần owner kiểm tra thật.
+- Skill mention có patch tham khảo đã test offline với plugin `2026.12.12` nguyên bản. Docker/Supervisor không tự áp dụng patch vì nó xung đột text-delivery guard; native Windows `.exe` chỉ áp dụng patch sau kiểm tra đúng hash plugin và test offline. Live mention vẫn cần owner kiểm tra thật.
 - Dữ liệu từng member được lưu ngoài release tại `/root/Apps/member_vps/docker-users/data/<member>`; template V5 không chứa customer state.
 - V5 không mang theo lịch sử mẫu ANVI hoặc `conversations.db`; các thư mục runtime chỉ giữ `.gitkeep` khi cần giữ cấu trúc.
 - Mỗi member có hai thư mục persistent: `root` được mount vào `/root`, `home` được mount vào `/home/<member>`.

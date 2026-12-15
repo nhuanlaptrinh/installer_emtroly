@@ -225,10 +225,10 @@ class CustomerSkillPacksTests(unittest.TestCase):
                 self.assertFalse((target_dir / "finance-nhuan-nhi-report-bot").exists())
                 self.assertFalse((target_dir / "member-vps-future-internal").exists())
                 self.assertFalse((target_dir / "private-draft-skill").exists())
-                # Pinned core runtime skill must keep bundled OpenClaw 2026.12.1 version
+                # Pinned core runtime skill must keep bundled OpenClaw 2026.12.12 version
                 pinned_deploy = target_dir / "telegram-zalo-owner-login/scripts/deploy.py"
                 if pinned_deploy.is_file():
-                    self.assertIn("2026.12.1", pinned_deploy.read_text(encoding="utf-8"))
+                    self.assertIn("2026.12.12", pinned_deploy.read_text(encoding="utf-8"))
                     self.assertNotIn("STALE_GH_VERSION", (target_dir / "telegram-zalo-owner-login/SKILL.md").read_text(encoding="utf-8"))
 
     def test_prune_bundle_removes_internal_skills_while_keeping_customer_and_module_skills(self):

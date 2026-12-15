@@ -112,7 +112,7 @@ $uiFontFamily  = 'Segoe UI'
 $appVersionObj = if (Get-Command Get-EmTroLyAppVersion -ErrorAction SilentlyContinue) {
   Get-EmTroLyAppVersion -PayloadRoot $PayloadRoot
 } else {
-  [pscustomobject]@{ InstallerVersion = '2026.12.02.1'; Display = 'v2026.12.02.1 · OpenClaw 2026.12.1' }
+  [pscustomobject]@{ InstallerVersion = '2026.12.02.1'; Display = 'v2026.12.02.1 · OpenClaw 2026.12.12' }
 }
 $script:appUiSyncedOnStartup = $false
 if (-not $SmokeTest -and (Get-Command Sync-EmTroLyInstalledUiIfNewer -ErrorAction SilentlyContinue)) {
@@ -1598,7 +1598,7 @@ $xamlText = @'
                   </Border>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock Text="4. Em Trợ Lý (OpenClaw, Telegram &amp; Zalo)" FontSize="14" FontWeight="Bold" Foreground="#0F172A"/>
-                    <TextBlock x:Name="ModDetail4" Text="Cài đặt Node.js, Python, FFmpeg, OpenClaw 2026.12.1 &amp; Gateway Watchdog (Gateway Token mặc định: emtroly · Telegram tùy chọn)." FontSize="12" Foreground="#64748B" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ModDetail4" Text="Cài đặt Node.js, Python, FFmpeg, OpenClaw 2026.12.12 &amp; Gateway Watchdog (Gateway Token mặc định: emtroly · Telegram tùy chọn)." FontSize="12" Foreground="#64748B" Margin="0,3,0,0" TextWrapping="Wrap"/>
                     <Button x:Name="ModConfig4Btn" Style="{StaticResource SecondaryBtn}" Content="Sửa cấu hình Telegram / Model →" Height="26" Padding="10,0" FontSize="11.5" HorizontalAlignment="Left" Margin="0,5,0,0" Visibility="Collapsed"/>
                   </StackPanel>
                   <Border x:Name="ModBadge4" Grid.Column="3" MinWidth="102" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="10,4" Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center">

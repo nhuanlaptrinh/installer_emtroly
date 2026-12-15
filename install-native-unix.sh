@@ -27,7 +27,7 @@ fi
 command -v node >/dev/null && command -v npm >/dev/null || { echo 'Install Node.js/npm on this computer before running the installer.' >&2; exit 1; }
 if command -v apt-get >/dev/null; then apt-get update -qq; apt-get install -y -qq ca-certificates curl python3 python3-pip ffmpeg >/dev/null; fi
 command -v python3 >/dev/null || { echo 'Python 3 is required.' >&2; exit 1; }
-npm install -g openclaw@2026.12.1 >/dev/null
+npm install -g openclaw@2026.12.12 >/dev/null
 if [[ -z "$CREDENTIAL_FILE" ]]; then
   read -r -s -p 'Telegram Bot Token (optional - press Enter to skip): ' TG; echo
   read -r -s -p 'Provider API Key: ' KEY; echo

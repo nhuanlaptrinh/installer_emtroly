@@ -2,7 +2,7 @@ FROM vps-user-env:latest
 RUN apt-get update \
  && apt-get install -y --no-install-recommends antiword catdoc librsvg2-bin imagemagick tesseract-ocr tesseract-ocr-eng tesseract-ocr-vie python3-venv \
  && rm -rf /var/lib/apt/lists/*
-RUN npm install -g openclaw@2026.12.1 --no-audit --no-fund
+RUN npm install -g openclaw@2026.12.12 --no-audit --no-fund
 RUN node "$(npm root -g)/openclaw/scripts/postinstall-bundled-plugins.mjs"
 COPY modules /opt/member-vps/modules
 COPY profiles /opt/member-vps/profiles

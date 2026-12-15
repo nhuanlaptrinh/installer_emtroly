@@ -103,7 +103,7 @@ python scripts/setup_windows_full_owner.py --simulate
    - Đặt `agents.main`: `{"security": "full", "ask": "off", "askFallback": "full", "autoAllowSkills": true, "allowlist": []}` (bảo toàn khóa `socket` gốc của SQLite).
 
 ### Bước 3: Cài `@openclaw/zalouser` & Plugin Native `telegram-zalo-owner-login`
-1. Kiểm tra phiên bản OpenClaw đang chạy (`<ver>`, ví dụ `2026.12.1`) và cài đúng phiên bản:
+1. Kiểm tra phiên bản OpenClaw đang chạy (`<ver>`, ví dụ `2026.12.12`) và cài đúng phiên bản:
    ```powershell
    & "<OPENCLAW_ROOT>\openclaw-instance.ps1" plugins install "npm:@openclaw/zalouser@<ver>" --pin --force --accept-capabilities --acknowledge-install-policy-warning
    ```

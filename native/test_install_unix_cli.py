@@ -16,7 +16,7 @@ class UnixCliTests(unittest.TestCase):
         self.root.mkdir()
         (self.root / "openclaw.json").write_text("{}")
         self.node = self.home / "fake node"
-        self.node.write_text('#!/bin/sh\nif [ "$2" = "--version" ]; then echo "OpenClaw 2026.12.1"; exit; fi\n'
+        self.node.write_text('#!/bin/sh\nif [ "$2" = "--version" ]; then echo "OpenClaw 2026.12.12"; exit; fi\n'
                              'if [ "$2" = "pathcheck" ]; then printf "%s" "$PATH"; exit; fi\n'
                              'printf "%s\\n" "$OPENCLAW_STATE_DIR" "$OPENCLAW_PROFILE" "$2" "$3"\n')
         self.node.chmod(0o700)
@@ -28,7 +28,7 @@ class UnixCliTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
 
     def install(self):
-        return install_unix_cli.install(self.root, self.home, self.node, self.entry, "member-test", "2026.12.1")
+        return install_unix_cli.install(self.root, self.home, self.node, self.entry, "member-test", "2026.12.12")
 
     def test_command_passes_arguments_and_instance_environment(self):
         result = self.install()
@@ -53,7 +53,7 @@ class UnixCliTests(unittest.TestCase):
         dependency = self.home / "python tools"
         dependency.mkdir()
         result = install_unix_cli.install(self.root, self.home, self.node, self.entry,
-                                          "member-test", "2026.12.1", (dependency,))
+                                          "member-test", "2026.12.12", (dependency,))
         command = Path(result["directory"]) / result["command"]
         output = subprocess.check_output([str(command), "pathcheck"], text=True)
         self.assertEqual(output.split(":")[:2], [str(self.node.parent), str(dependency)])

@@ -21,7 +21,7 @@ class ManageInstanceTests(unittest.TestCase):
     def _create_fixture_instance(self, home: Path, local_app: Path):
         oc = home / "openclaw"
         (oc / "workspace").mkdir(parents=True)
-        runtime = oc / "runtime/2026.12.1/node_modules/openclaw"
+        runtime = oc / "runtime/2026.12.12/node_modules/openclaw"
         runtime.mkdir(parents=True)
 
         cli_mjs = runtime / "openclaw.mjs"
@@ -520,7 +520,7 @@ exit $LASTEXITCODE
             local_app = temp / "local"
             oc, _ = self._create_fixture_instance(home, local_app)
 
-            # Downgrade fixture to 2026.11.13 so upgrade-openclaw runs against target 2026.12.1
+            # Downgrade fixture to 2026.11.13 so upgrade-openclaw runs against target 2026.12.12
             shutil.rmtree(oc / "runtime")
             rt_old = oc / "runtime/2026.11.13/node_modules/openclaw"
             rt_old.mkdir(parents=True)
@@ -567,7 +567,7 @@ exit $LASTEXITCODE
                 f"  $modDir = Join-Path $RuntimeDir 'node_modules\\openclaw'\n"
                 f"  $binDir = Join-Path $RuntimeDir 'node_modules\\.bin'\n"
                 f"  New-Item -ItemType Directory -Force -Path $modDir, $binDir | Out-Null\n"
-                f"  [IO.File]::WriteAllText((Join-Path $modDir 'package.json'), '{{\"name\":\"openclaw\",\"version\":\"2026.12.1\"}}')\n"
+                f"  [IO.File]::WriteAllText((Join-Path $modDir 'package.json'), '{{\"name\":\"openclaw\",\"version\":\"2026.12.12\"}}')\n"
                 f"  [IO.File]::WriteAllText((Join-Path $modDir 'openclaw.mjs'), [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{b64_js}')))\n"
                 f"  [IO.File]::WriteAllText((Join-Path $binDir 'openclaw.cmd'), '@echo off')\n"
                 f"  return [pscustomobject]@{{ UsedNodeExe = '{node_bin}' }}\n"
@@ -643,7 +643,7 @@ exit $LASTEXITCODE
             self.assertFalse((oc / "user-gateway.stop").exists())
             self.assertTrue((oc / "logs/upgrade-doctor-latest.log").is_file())
             inst_after = json.loads((oc / "installer-instance.json").read_text(encoding="utf-8"))
-            self.assertIn("2026.12.1", inst_after["cli_entry"])
+            self.assertIn("2026.12.12", inst_after["cli_entry"])
 
     def test_multi_owner_five_layers_and_zalo_co_owners_preserved_across_updates(self):
         with tempfile.TemporaryDirectory(prefix="emtroly-multi-owner-") as temporary:

@@ -1,4 +1,4 @@
-# Cài trợ lý cá nhân macOS bằng Antigravity — OpenClaw 2026.12.1
+# Cài trợ lý cá nhân macOS bằng Antigravity — OpenClaw 2026.12.12
 
 Không dùng bundle/bootstrap native cũ. Vào web installer, điền đầy đủ thông tin khách,
 Telegram Bot Token, API key, Owner IDs, Group ID và credential module cần dùng.
@@ -8,7 +8,7 @@ vào Antigravity trên chính máy khách để thực thi.
 Prompt sinh riêng theo form, có mã nhận secret một lần trong 60 phút; không chia sẻ
 công khai. Kiểm tra manifest/file và SHA256; website có snapshot riêng và chưa
 được đồng bộ theo lần nâng template này.
-Mẫu trong template nhắm OpenClaw 2026.12.1; không giả định website đang phát
+Mẫu trong template nhắm OpenClaw 2026.12.12; không giả định website đang phát
 đúng phiên bản hoặc manifest này khi snapshot web chưa được đồng bộ.
 Không SSH vào VPS, không dùng Docker, không tự yêu cầu khách mở PowerShell.
 
@@ -21,7 +21,7 @@ macOS. Quét QR/OAuth/chính sách hệ điều hành vẫn có thể cần khá
 
 ```text
 /tao-tro-ly-openclaw-windows-macos-linux
-Cài trực tiếp trợ lý cá nhân trên máy này bằng skill, OpenClaw 2026.12.1.
+Cài trực tiếp trợ lý cá nhân trên máy này bằng skill, OpenClaw 2026.12.12.
 Dùng prompt riêng website đã sinh có đầy đủ dữ liệu khách và mã nhận secret.
 Tải đủ skill từ manifest V6, không dùng bundle và không hỏi lại form.
 Máy mới cài ngay; instance trùng tên phải backup trước nâng cấp; không chạm

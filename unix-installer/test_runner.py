@@ -97,7 +97,7 @@ class RunnerTests(unittest.TestCase):
             (src / "native/skills").mkdir(parents=True)
             (src / "zalo").mkdir(parents=True)
             (src / "zalo/install-windows-reply-mention.py").write_text("print('mention ok')\n", encoding="utf-8")
-            (src / "MANIFEST.txt").write_text("product=installer_emtroly\ninstaller_version=2026.12.01.1\nopenclaw=2026.12.1\n", encoding="utf-8")
+            (src / "MANIFEST.txt").write_text("product=installer_emtroly\ninstaller_version=2026.12.01.1\nopenclaw=2026.12.12\n", encoding="utf-8")
             cli_log = base / "unix_cli_calls.json"
             (src / "native/install_unix_cli.py").write_text(
                 "import json\nfrom pathlib import Path\n"
@@ -118,11 +118,11 @@ class RunnerTests(unittest.TestCase):
             fake_ff = home / "bin/ffmpeg"
             fake_ff.write_text("#!/bin/sh\n", encoding="utf-8")
 
-            new_entry = root / "runtime/2026.12.1/node_modules/openclaw/openclaw.mjs"
+            new_entry = root / "runtime/2026.12.12/node_modules/openclaw/openclaw.mjs"
 
             def fake_runtime_install(rt_root, rt_home, rt_node, rt_npm, extra_bins=()):
                 new_entry.parent.mkdir(parents=True, exist_ok=True)
-                (new_entry.parent / "package.json").write_text(json.dumps({"name": "openclaw", "version": "2026.12.1"}), encoding="utf-8")
+                (new_entry.parent / "package.json").write_text(json.dumps({"name": "openclaw", "version": "2026.12.12"}), encoding="utf-8")
                 new_entry.write_text("// new\n", encoding="utf-8")
                 return new_entry, {
                     "HOME": str(rt_home),
@@ -140,7 +140,7 @@ class RunnerTests(unittest.TestCase):
                 cli_calls.append([str(c) for c in cmd])
                 if "plugins" in cmd and "info" in cmd:
                     info_calls["n"] += 1
-                    ver = "2026.11.4" if info_calls["n"] == 1 else "2026.12.1"
+                    ver = "2026.11.4" if info_calls["n"] == 1 else "2026.12.12"
                     return json.dumps({"plugin": {"version": ver, "enabled": True, "source": str(home / "zalouser")}})
                 return ""
 
@@ -155,15 +155,15 @@ class RunnerTests(unittest.TestCase):
                 res = runner.upgrade_openclaw_runtime(root, home, src)
 
             self.assertTrue(res["upgraded"])
-            self.assertEqual(res["target_version"], "2026.12.1")
+            self.assertEqual(res["target_version"], "2026.12.12")
             self.assertTrue(any((root / "backups").glob("upgrade-*/openclaw.json")))
             mock_refresh.assert_called_once_with(root, src, enable_zalo=True)
-            self.assertTrue(any(c[2:6] == ["plugins", "install", "--pin", "--force"] and c[6] == "npm:@openclaw/zalouser@2026.12.1" for c in cli_calls))
+            self.assertTrue(any(c[2:6] == ["plugins", "install", "--pin", "--force"] and c[6] == "npm:@openclaw/zalouser@2026.12.12" for c in cli_calls))
             self.assertTrue(any("--ensure" in c for c in cli_calls))
             self.assertTrue(cli_log.is_file())
             cli_rec = json.loads(cli_log.read_text(encoding="utf-8"))
             self.assertIs(cli_rec["replace_own"], True)
-            self.assertEqual(cli_rec["args"][5], "2026.12.1")
+            self.assertEqual(cli_rec["args"][5], "2026.12.12")
             mock_srv.assert_called_once()
             self.assertIs(mock_srv.call_args.kwargs.get("force_reinstall"), True)
             self.assertGreaterEqual(mock_subproc.call_count, 2)

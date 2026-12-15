@@ -181,7 +181,7 @@ class WindowsCliTests(unittest.TestCase):
             patch.dict(sys.modules, {"winreg": self.registry}),
             patch.object(install_windows_cli.shutil, "which", return_value=None),
             patch.object(install_windows_cli, "broadcast_environment", return_value=True),
-            patch.object(install_windows_cli.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "OpenClaw 2026.12.1 (fixture)\n", "")),
+            patch.object(install_windows_cli.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "OpenClaw 2026.12.12 (fixture)\n", "")),
         )
         self.mocks = []
         for patched in patches:
@@ -248,7 +248,7 @@ class WindowsCliTests(unittest.TestCase):
         self.assertEqual(Path(first["cli_path"]).read_bytes(), original)
 
     def test_wrong_version_fails_before_path_or_shim_writes(self):
-        for version in ("2026.9.4", "OpenClaw 2026.11.99", "2026.12.1 followed by junk"):
+        for version in ("2026.9.4", "OpenClaw 2026.11.99", "2026.12.12 followed by junk"):
             self.mocks[-1].return_value = subprocess.CompletedProcess([], 0, version, "")
             with self.assertRaises(ValueError):
                 self.install()
@@ -256,7 +256,7 @@ class WindowsCliTests(unittest.TestCase):
         self.registry.SetValueEx.assert_not_called()
 
     def test_cli_failure_does_not_change_path(self):
-        self.mocks[-1].return_value = subprocess.CompletedProcess([], 1, "2026.12.1", "fixture-private-output")
+        self.mocks[-1].return_value = subprocess.CompletedProcess([], 1, "2026.12.12", "fixture-private-output")
         with self.assertRaises(ValueError):
             self.install()
         self.registry.SetValueEx.assert_not_called()

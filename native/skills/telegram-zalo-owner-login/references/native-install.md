@@ -1,4 +1,4 @@
-# Native owner QR adapter — OpenClaw 2026.9.9 / 2026.10.6 / 2026.11.3 / 2026.11.4 / 2026.11.13 / 2026.12.1
+# Native owner QR adapter — OpenClaw 2026.9.9 / 2026.10.6 / 2026.11.3 / 2026.11.4 / 2026.11.13 / 2026.12.1 / 2026.12.12
 
 Use only for the native instance selected by the install form. Never run the
 Docker/Supervisor `scripts/deploy.py` on Windows or macOS.

@@ -63,7 +63,7 @@ class ZaloQrDualDeliveryTests(unittest.TestCase):
             with tempfile.TemporaryDirectory(prefix="emtroly-zaloqr-test-") as temporary:
                 temp = Path(temporary)
                 oc_root = temp / "openclaw"
-                runtime_dir = oc_root / "runtime/2026.12.1/node_modules/openclaw"
+                runtime_dir = oc_root / "runtime/2026.12.12/node_modules/openclaw"
                 runtime_dir.mkdir(parents=True)
 
                 src_qr = temp / "generated-zalouser-qr.png"
@@ -167,7 +167,7 @@ class ZaloQrDualDeliveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="emtroly-zalosync-test-") as temporary:
             temp = Path(temporary)
             oc_root = temp / "openclaw"
-            runtime_dir = oc_root / "runtime/2026.12.1/node_modules/openclaw"
+            runtime_dir = oc_root / "runtime/2026.12.12/node_modules/openclaw"
             runtime_dir.mkdir(parents=True)
             (oc_root / "workspace/skills/telegram-zalo-owner-login").mkdir(parents=True)
             (oc_root / "workspace/skills/telegram-zalo-owner-login/SKILL.md").write_text("# skill\n", encoding="utf-8")

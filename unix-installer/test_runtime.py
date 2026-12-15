@@ -67,7 +67,7 @@ class RuntimeTests(unittest.TestCase):
                     (package / "scripts").mkdir(parents=True)
                     (package / "scripts" / "postinstall-bundled-plugins.mjs").touch()
                     (package / "openclaw.mjs").touch()
-                return "OpenClaw 2026.12.1"
+                return "OpenClaw 2026.12.12"
             with patch.object(runtime, "_run", side_effect=fake_run):
                 _, env = runtime.install(root, home, node, npm, extra_bins=(extra,))
             self.assertEqual(env["PATH"].split(os.pathsep)[:2], [str(node_dir), str(extra)])

@@ -13,7 +13,7 @@ mv -f "$archive" "$BASE/golden-image.tar.gz"
   echo "release=member-vps-golden-$VERSION"
   echo "image=$IMAGE"
   echo "base_image=vps-user-env:latest"
-echo "openclaw=2026.12.1"
+echo "openclaw=2026.12.12"
   printf 'core_profile=basic-assistant-full\n'
   printf 'modules='
   find "$BASE/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f,' | sed 's/,$//'

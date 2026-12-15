@@ -5,7 +5,7 @@ description: Configure or troubleshoot native Zalo group reply mentions of the c
 
 # Zalo reply mention
 
-V6 compatibility: the bundled `zalouser-2026.12.1.patch` passed offline tests
+V6 compatibility: the bundled `zalouser-2026.12.12.patch` passed offline tests
 against the unmodified official plugin, but conflicts with the V6
 `openclaw-zalo-text-delivery-guard` patch. If that guard is active, do not
 apply either patch over the other or disable the guard to force installation;

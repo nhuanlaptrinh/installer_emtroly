@@ -1,8 +1,8 @@
-# Native installation entry — OpenClaw 2026.12.1
+# Native installation entry — OpenClaw 2026.12.12
 
 This is the canonical LOCAL path. Do not load the legacy main SKILL.md as an
 installation recipe: its global/root/Administrator and 2026.9.4 instructions do
-not apply here. This template entry selects 2026.12.1, the current OS user,
+not apply here. This template entry selects 2026.12.12, the current OS user,
 one private instance and only the requested module integrations. The deployed web
 form is a separate snapshot and must be verified before use. Do not read all
 189 skill instructions in this template; verify the separately deployed web manifest before use. Install their files and read only the selected skills.
@@ -23,14 +23,14 @@ form is a separate snapshot and must be verified before use. Do not read all
    in command argv, or consume the handoff twice. User-scope ACL on Windows,
    mode 0600 on POSIX. An expired handoff requires a new web request.
 4. Runtime: reuse `<instance>/runtime/node_modules/openclaw/openclaw.mjs` only if
-   its actual version equals 2026.12.1. Otherwise install the exact package into
+   its actual version equals 2026.12.12. Otherwise install the exact package into
    that runtime using npm --prefix, --no-audit, --no-fund, --prefer-offline.
    Keep npm's integrity checks. Do not delete npm cache, install latest, or run
    audit fix --force. Reviewed project-scoped allowScripts goes in package.json
    or .npmrc, never --allow-scripts on a prefix install.
    Missing `openclaw` on PATH does not mean the package is absent. Before any
    install, resolve the real absolute Node executable and selected CLI entry and
-   run `[node, cli_entry, "--version"]` with `shell=False`; require 2026.12.1.
+   run `[node, cli_entry, "--version"]` with `shell=False`; require 2026.12.12.
    For an existing global runtime, locate it through the real npm.cmd and
    `npm prefix -g`, then verify version and selected-instance identity before
    reuse. Do not guess another account's AppData or install again for PATH alone.
@@ -72,7 +72,7 @@ form is a separate snapshot and must be verified before use. Do not read all
    Do not run dry-run + apply + check as three separate normal-install phases.
 9. Windows: run `scripts/install_windows_cli.py --root <instance> --home <user-home>
    --node <absolute-node> --cli-entry <absolute-entry> --port <config-port>`.
-   It checks 2026.12.1 before writes, creates a current-user `openclaw.cmd` plus a
+   It checks 2026.12.12 before writes, creates a current-user `openclaw.cmd` plus a
    uniquely named instance alias, persists User PATH through HKCU/Environment,
    and broadcasts the change. It never overwrites a foreign CLI; if
    `default_cli=false`, use the returned `cli_alias` and report the conflict.
@@ -91,7 +91,7 @@ form is a separate snapshot and must be verified before use. Do not read all
    Run the actual standard commands `openclaw gateway install --force --port <port>`
    and `openclaw gateway start` via absolute Node/CLI argv and the returned env.
    This command is allowed and required on Windows, not a prohibited fallback.
-   OpenClaw 2026.12.1 implements its own Scheduled Task, hidden supervisor and
+   OpenClaw 2026.12.12 implements its own Scheduled Task, hidden supervisor and
    current-user login-item fallback for restricted Task Scheduler permissions.
    Do not also install the custom native_launcher or its Startup VBS on Windows.
    For an upgrade with that launcher, verify its root/home/CLI/port ownership,

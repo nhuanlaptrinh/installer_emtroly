@@ -123,20 +123,14 @@ class ZaloAddonsSuiteTests(unittest.TestCase):
             pkg = root / "npm" / "projects" / "openclaw-zalouser-test" / "node_modules" / "@openclaw" / "zalouser"
             setup_dir = pkg / "dist" / ".setup"
             setup_dir.mkdir(parents=True)
-            (pkg / "package.json").write_text('{"name": "@openclaw/zalouser", "version": "2026.12.1"}\n', encoding="utf-8")
+            (pkg / "package.json").write_text('{"name": "@openclaw/zalouser", "version": "2026.12.12"}\n', encoding="utf-8")
 
-            # Use real local zalouser bundle if available on dev machine, else synthetic replica
+            # Use real local zalouser bundle if available and unpatched on dev machine, else synthetic replica
             live_setup = Path(r"C:\Users\AnhLapTrinh\openclaw\npm\projects\openclaw-zalouser-23f4f34fca\node_modules\@openclaw\zalouser\dist\.setup")
-            if live_setup.is_dir() and list(live_setup.glob("*.mjs")):
-                for f in live_setup.glob("*.mjs"):
-                    txt = f.read_text(encoding="utf-8")
-                    # Strip marker if already patched on host so we test fresh -> patched -> revert
-                    if patch_zalouser_bridge.BRIDGE_MARKER not in txt:
-                        shutil.copy2(f, setup_dir / f.name)
-                if not list(setup_dir.glob("*.mjs")):
-                    (setup_dir / "zalo-js-mock.mjs").write_text(SYNTHETIC_ZALO_JS, encoding="utf-8")
-                    (setup_dir / "monitor-mock.mjs").write_text(SYNTHETIC_MONITOR_MJS, encoding="utf-8")
-                    (setup_dir / "send-mock.mjs").write_text(SYNTHETIC_SEND_MJS, encoding="utf-8")
+            live_files = list(live_setup.glob("*.mjs")) if live_setup.is_dir() else []
+            if live_files and not any(patch_zalouser_bridge.BRIDGE_MARKER in f.read_text(encoding="utf-8") for f in live_files):
+                for f in live_files:
+                    shutil.copy2(f, setup_dir / f.name)
             else:
                 (setup_dir / "zalo-js-mock.mjs").write_text(SYNTHETIC_ZALO_JS, encoding="utf-8")
                 (setup_dir / "monitor-mock.mjs").write_text(SYNTHETIC_MONITOR_MJS, encoding="utf-8")

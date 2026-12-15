@@ -5,7 +5,7 @@ description: Install, upgrade or verify a member-local OpenClaw tool and /zaloqr
 
 # Telegram owners → Zalo login QR
 
-Supports OpenClaw `2026.9.9`, `2026.10.6`, `2026.11.3`, `2026.11.4`, `2026.11.13` and `2026.12.1`. Generic exec rejects interactive `channels login` even with full approvals. Install the declared, owner-gated channel-specific tool instead; do not patch the core guard or hide the command in an exec wrapper.
+Supports OpenClaw `2026.9.9`, `2026.10.6`, `2026.11.3`, `2026.11.4`, `2026.11.13`, `2026.12.1` and `2026.12.12`. Generic exec rejects interactive `channels login` even with full approvals. Install the declared, owner-gated channel-specific tool instead; do not patch the core guard or hide the command in an exec wrapper.
 
 ## Native Windows/macOS/Linux
 
@@ -27,7 +27,7 @@ python3 scripts/deploy.py --member MEMBER --apply
 python3 scripts/deploy.py --member MEMBER --check
 ```
 
-For a different layout, supply `--container`, `--openclaw-root`, `--runtime-home`, `--runtime-root`, `--agent`, `--telegram-account` and `--zalo-account` explicitly. Host/runtime roots must map through the selected container's actual mounts. The helper supports Linux Docker + Supervisor, tested cores `2026.9.9` / `2026.10.6` / `2026.11.3` / `2026.11.4` / `2026.11.13` / `2026.12.1` (API range `>=2026.9.9 <=2026.12.1`), and a workspace inside that runtime state root; it stops before changing unsupported targets.
+For a different layout, supply `--container`, `--openclaw-root`, `--runtime-home`, `--runtime-root`, `--agent`, `--telegram-account` and `--zalo-account` explicitly. Host/runtime roots must map through the selected container's actual mounts. The helper supports Linux Docker + Supervisor, tested cores `2026.9.9` / `2026.10.6` / `2026.11.3` / `2026.11.4` / `2026.11.13` / `2026.12.1` / `2026.12.12` (API range `>=2026.9.9 <=2026.12.12`), and a workspace inside that runtime state root; it stops before changing unsupported targets.
 
 The helper privately backs up config, native state and affected files, quiesces only that member Gateway under existing watchdog locks, installs the linked plugin through the official installer, validates, and starts the same Gateway. Known legacy `vuhoainam-telegram-zalo-login` is upgraded in place; no second `/zaloqr` registration. It copies only the runtime skill into the member workspace, not Docker-host administration scripts. Reruns update the managed files without adding duplicate instructions.
 
@@ -51,7 +51,7 @@ The source asset `assets/index.mjs` and helper are portable to another Docker VP
 
 ## Lỗi đã gặp / Checklist
 
-- Sự cố `/zaloqr` ngày 26/10/2026: `package.json` phải dùng `pluginApi` range, không pin exact `2026.9.9`. Bundle hiện kiểm thử `>=2026.9.9 <=2026.12.1`; kiểm tra core thực tế trước khi nới giới hạn. Giữ plugin ID legacy, không đăng ký trùng tool/command.
+- Sự cố `/zaloqr` ngày 26/10/2026: `package.json` phải dùng `pluginApi` range, không pin exact `2026.9.9`. Bundle hiện kiểm thử `>=2026.9.9 <=2026.12.12`; kiểm tra core thực tế trước khi nới giới hạn. Giữ plugin ID legacy, không đăng ký trùng tool/command.
 - Parser receipt phải lấy từng dòng/khối JSON độc lập bằng `matchAll`, chịu được log thừa trước/sau (kể cả `[state/agent-db] ... clean-close receipt`); vẫn kiểm tra đúng owner/chat, `ok` và message ID. Timeout delivery `60000` ms; không parse toàn bộ phần stdout còn lại bằng `JSON.parse`.
 - Khi CLI gửi ảnh đã exit 0 nhưng chỉ đọc receipt lỗi, giữ login sống đến khi hoàn tất/hết hạn (tối đa 180 giây), không để `finally` stop sớm. Báo delivery chưa xác minh (`qrSent: null`), không tự gửi lại hoặc báo giao ảnh/đăng nhập thành công.
 - Trước cài: chạy `node --test scripts/test_receipt.mjs` và `python3 -B scripts/test_deploy.py` trong skill `telegram-zalo-owner-login` (offline, không tạo QR/gửi tin). Sau cài: `openclaw plugins list --json` và `openclaw plugins inspect <id> --runtime --json` phải thấy `loaded`, tool `telegram_zalo_login_qr` và command `zaloqr`; có config/doctor sạch không đủ chứng minh plugin load.

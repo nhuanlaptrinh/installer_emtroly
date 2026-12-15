@@ -14,10 +14,10 @@ import uuid
 
 
 EXPECTED = {
-    "monitor-CgiEZlTh.mjs": "15bf4ffd0d15139390b637d86eb26594005c38a4d0ac8851375cf5844d10e8ed",
-    "send-pZM09l4B.mjs": "e2e91b72cba1c92dd3003f10c1efa6f6b8028c2d2d8560b8dfe36be1784d6387",
-    "zalo-js-CarmVXWA.mjs": "435288bc66144a51ac986f6a280593a59ed9d4e79d2fe5128688bf15d7fde149",
-    "channel-B4uMhrLj.mjs": "3b98bdb84097899a921422f0ca8efcdaa686c1b7ee363073bb2e542e27ac1dc4",
+    "monitor-CvjEO5FD.mjs": "c9bd051ea19f8130edccba4828f5a5d6d4c5e54329714f0f9732e99456548b8d",
+    "send-D2cDk8qM.mjs": "3143eaff3a0ed25412237a9702c80c56c7c7e9f65f5c39f57afed5e46e207b8c",
+    "zalo-js-CElf6w3w.mjs": "6905bda985c492f9a9fcd072c5758bca1ea21638bf724284f681e00124b50d82",
+    "channel-1vCrsWNX.mjs": "247bb2277b837ca9fbc189a7e3983473c2953315e35c317569f3d4ab35298a2d",
 }
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
@@ -106,12 +106,12 @@ def main():
     package_root = next((parent for parent in candidates if _fs_path(parent / "package.json").is_file()
                          and json.loads(_fs_path(parent / "package.json").read_text(encoding="utf-8"))
                          .get("name") == "@openclaw/zalouser"), None)
-    if package_root is None or json.loads(_fs_path(package_root / "package.json").read_text(encoding="utf-8")).get("version") != "2026.12.1":
-        raise ValueError("Only the reviewed Zalo plugin 2026.12.1 is supported")
+    if package_root is None or json.loads(_fs_path(package_root / "package.json").read_text(encoding="utf-8")).get("version") != "2026.12.12":
+        raise ValueError("Only the reviewed Zalo plugin 2026.12.12 is supported")
     setup = package_root / "dist" / ".setup"
     setup.resolve(strict=True).relative_to(root)
     skill = root / "workspace" / "skills" / "openclaw-zalo-reply-mention"
-    patch = skill / "references" / "zalouser-2026.12.1.patch"
+    patch = skill / "references" / "zalouser-2026.12.12.patch"
     candidate = prepare(setup, patch)
     sdk = args.cli_entry.parent / "dist" / "plugin-sdk" / "text-chunking.js"
     test = skill / "scripts" / "test-mention.mjs"

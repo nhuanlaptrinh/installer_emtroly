@@ -15,7 +15,7 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_ID = "telegram-zalo-owner-login"
 LEGACY_ID = "vuhoainam-telegram-zalo-login"
 PLUGIN_VERSION = "1.3.1"
-SUPPORTED_CORE_VERSIONS = ("2026.9.9", "2026.10.6", "2026.11.3", "2026.11.4", "2026.11.13", "2026.12.1")
+SUPPORTED_CORE_VERSIONS = ("2026.9.9", "2026.10.6", "2026.11.3", "2026.11.4", "2026.11.13", "2026.12.1", "2026.12.12")
 START_MARKER = "<!-- telegram-zalo-owner-login:start -->"
 END_MARKER = "<!-- telegram-zalo-owner-login:end -->"
 

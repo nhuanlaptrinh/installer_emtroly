@@ -786,8 +786,8 @@ class EdgeCaseIntegrationTests(unittest.TestCase):
                 "$cfg = @{ commands=@{ownerAllowFrom=@($owners | ForEach-Object { \"telegram:$_\" })}; channels=@{telegram=@{allowFrom=$owners;execApprovals=@{approvers=$owners};accounts=@{$Name=@{allowFrom=$owners;execApprovals=@{approvers=$owners}}}}}; approvals=@{exec=@{enabled=$true;mode='targets';agentFilter=@('main');targets=$targets};plugin=@{enabled=$true;mode='targets';agentFilter=@('main');targets=$targets}}; tools=@{exec=$exec}; agents=@{entries=@{main=@{tools=@{exec=$exec}}}}; bindings=@(@{agentId='main';match=@{channel='telegram';accountId=$Name}}) }\n"
                 "[IO.File]::WriteAllText((Join-Path $r 'openclaw.json'), ($cfg | ConvertTo-Json -Depth 15))\n"
                 "[IO.File]::WriteAllText((Join-Path $r 'installer-instance.json'), '{\"profile\":\"member-emtroly\"}')\n"
-                "$rt = Join-Path $r 'runtime\\2026.12.1\\node_modules\\openclaw'; [void](New-Item -ItemType Directory -Force -Path $rt)\n"
-                "[IO.File]::WriteAllText((Join-Path $rt 'openclaw.mjs'), \"const a=process.argv.slice(2);if(a[0]==='--version')console.log('OpenClaw 2026.12.1');else if(a[0]==='approvals')console.log(JSON.stringify({file:{agents:{main:{security:'full',ask:'off',askFallback:'full'}}}}));else if(a[0]==='gateway')console.log(JSON.stringify({ok:true,plugins:{loaded:[]}}));\")\n"
+                "$rt = Join-Path $r 'runtime\\2026.12.12\\node_modules\\openclaw'; [void](New-Item -ItemType Directory -Force -Path $rt)\n"
+                "[IO.File]::WriteAllText((Join-Path $rt 'openclaw.mjs'), \"const a=process.argv.slice(2);if(a[0]==='--version')console.log('OpenClaw 2026.12.12');else if(a[0]==='approvals')console.log(JSON.stringify({file:{agents:{main:{security:'full',ask:'off',askFallback:'full'}}}}));else if(a[0]==='gateway')console.log(JSON.stringify({ok:true,plugins:{loaded:[]}}));\")\n"
                 "$global:LASTEXITCODE = 0\n",
                 encoding="utf-8-sig",
             )
@@ -1053,7 +1053,7 @@ Write-Output 'ERROR_CARD_UI_OK'
         with tempfile.TemporaryDirectory(prefix="emtroly-zalo-edge-") as td:
             temp = Path(td)
             oc = temp / "openclaw"
-            rt = oc / "runtime/2026.12.1/node_modules/openclaw"
+            rt = oc / "runtime/2026.12.12/node_modules/openclaw"
             rt.mkdir(parents=True)
             calls_log = temp / "calls.log"
             bad_png = temp / "bad.png"
@@ -1287,7 +1287,7 @@ Write-Output 'STORE_SESSION2_UPDATED'
             with tempfile.TemporaryDirectory(prefix="emtroly-zalo-rpc-") as td:
                 temp = Path(td)
                 oc = temp / "openclaw"
-                rt = oc / "runtime/2026.12.1/node_modules/openclaw"
+                rt = oc / "runtime/2026.12.12/node_modules/openclaw"
                 plugin_dir = oc / "tools/telegram-zalo-owner-login"
                 rt.mkdir(parents=True)
                 plugin_dir.mkdir(parents=True)
@@ -1349,7 +1349,7 @@ Write-Output 'STORE_SESSION2_UPDATED'
                 plugin_test_mjs = temp / "test-plugin.mjs"
                 plugin_test_mjs.write_text(
                     f"import {{ authorizedCommandContext, authorizedToolContext, loginAndSendQr }} from {json.dumps((plugin_dir / 'index.mjs').as_uri())};\n"
-                    "// OpenClaw 2026.12.1 DM command context (no agentId / assertOwnerCurrent, prefixed from/to)\n"
+                    "// OpenClaw 2026.12.12 DM command context (no agentId / assertOwnerCurrent, prefixed from/to)\n"
                     "const okDm = authorizedCommandContext({ isAuthorizedSender: true, senderIsOwner: true, senderId: '6980864856', from: 'telegram:6980864856', to: 'telegram:emtroly:6980864856', accountId: 'emtroly', sessionKey: 'agent:main:telegram:direct:6980864856' });\n"
                     "if (!okDm) throw new Error('valid-dm-command-rejected');\n"
                     "// Group chat MUST be rejected\n"
@@ -1835,7 +1835,7 @@ Write-Output 'WPF_UPDATE_BANNER_AND_DOWNLOAD_OK'
                 patch.object(
                     install_windows_cli.subprocess,
                     "run",
-                    return_value=subprocess.CompletedProcess([], 0, "OpenClaw 2026.12.1\n", ""),
+                    return_value=subprocess.CompletedProcess([], 0, "OpenClaw 2026.12.12\n", ""),
                 ),
             ):
                 cli_res = install_windows_cli.install(short_state, short_home, short_node, short_entry, 19789)
@@ -2922,16 +2922,16 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                 f'$ver = Get-EmTroLyOpenClawVersionInfo -PayloadRoot "{payload}" -OpenClawRoot "{oc}"\n'
                 'if (-not $ver.Installed) { throw "expected-installed" }\n'
                 'if ($ver.InstalledVersion -ne "2026.11.4") { throw ("bad-cur:" + $ver.InstalledVersion) }\n'
-                'if ($ver.TargetVersion -ne "2026.12.1") { throw ("bad-target:" + $ver.TargetVersion) }\n'
+                'if ($ver.TargetVersion -ne "2026.12.12") { throw ("bad-target:" + $ver.TargetVersion) }\n'
                 'if (-not $ver.NeedsUpgrade) { throw "expected-needs-upgrade" }\n'
                 'if (-not (Set-EmTroLyPendingOpenClawAutoUpgrade -FromVersion "2026.11.29.17" -ToVersion "2026.12.01.1")) { throw "set-pending-failed" }\n'
                 '$consumed = Consume-EmTroLyPendingOpenClawAutoUpgrade\n'
                 'if (-not $consumed -or $consumed.toVersion -ne "2026.12.01.1") { throw "consume-failed" }\n'
                 '$consumed2 = Consume-EmTroLyPendingOpenClawAutoUpgrade\n'
                 'if ($null -ne $consumed2) { throw "marker-not-deleted" }\n'
-                'if (Test-EmTroLyOpenClawAutoUpgradeAttempted -TargetVersion "2026.12.1") { throw "should-not-be-attempted-yet" }\n'
-                'if (-not (Set-EmTroLyOpenClawAutoUpgradeAttempted -TargetVersion "2026.12.1" -Status "completed")) { throw "set-attempted-failed" }\n'
-                'if (-not (Test-EmTroLyOpenClawAutoUpgradeAttempted -TargetVersion "2026.12.1")) { throw "expected-attempted" }\n'
+                'if (Test-EmTroLyOpenClawAutoUpgradeAttempted -TargetVersion "2026.12.12") { throw "should-not-be-attempted-yet" }\n'
+                'if (-not (Set-EmTroLyOpenClawAutoUpgradeAttempted -TargetVersion "2026.12.12" -Status "completed")) { throw "set-attempted-failed" }\n'
+                'if (-not (Test-EmTroLyOpenClawAutoUpgradeAttempted -TargetVersion "2026.12.12")) { throw "expected-attempted" }\n'
                 'Write-Output "WIN_AUTO_UPG_HELPERS_OK"\n',
                 env=ps_env,
             )
@@ -3025,11 +3025,11 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                 "if (args[0] === 'doctor') {\n"
                 "  process.stderr.write('Doctor: startup\\nDoctor: database migrations\\n(node:999) [DEP_PLUGIN_SDK] DeprecationWarning: legacy sdk\\n');\n"
                 "  console.log('Doctor complete.');\n"
-                "} else if (args[0] === '--version') console.log('OpenClaw 2026.12.1');\n"
+                "} else if (args[0] === '--version') console.log('OpenClaw 2026.12.12');\n"
                 "else if (args[0] === 'plugins' && args[1] === 'info') {\n"
                 "  process.stderr.write('[plugins] inspecting zalouser\\n');\n"
                 f"  const installed = fs.existsSync({json.dumps(str(oc / 'zalo-upgraded.flag'))});\n"
-                "  console.log(JSON.stringify({ plugin: { id: 'zalouser', packageName: '@openclaw/zalouser', version: installed ? '2026.12.1' : '2026.11.4', enabled: true, source: 'C:/fake/zalouser/dist/index.js' } }));\n"
+                "  console.log(JSON.stringify({ plugin: { id: 'zalouser', packageName: '@openclaw/zalouser', version: installed ? '2026.12.12' : '2026.11.4', enabled: true, source: 'C:/fake/zalouser/dist/index.js' } }));\n"
                 "} else if (args[0] === 'plugins' && args[1] === 'install') {\n"
                 "  process.stderr.write('npm warn deprecated stub\\n');\n"
                 f"  fs.writeFileSync({json.dumps(str(oc / 'zalo-upgraded.flag'))}, 'ok');\n"
@@ -3042,7 +3042,7 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                 f"  $modDir = Join-Path $RuntimeDir 'node_modules\\openclaw'\n"
                 f"  $binDir = Join-Path $RuntimeDir 'node_modules\\.bin'\n"
                 f"  New-Item -ItemType Directory -Force -Path $modDir, $binDir | Out-Null\n"
-                f"  [IO.File]::WriteAllText((Join-Path $modDir 'package.json'), '{{\"name\":\"openclaw\",\"version\":\"2026.12.1\"}}')\n"
+                f"  [IO.File]::WriteAllText((Join-Path $modDir 'package.json'), '{{\"name\":\"openclaw\",\"version\":\"2026.12.12\"}}')\n"
                 f"  $jsTxt = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{new_cli_b64}'))\n"
                 f"  [IO.File]::WriteAllText((Join-Path $modDir 'openclaw.mjs'), $jsTxt)\n"
                 f"  [IO.File]::WriteAllText((Join-Path $binDir 'openclaw.cmd'), '@echo off')\n"
@@ -3073,19 +3073,19 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr + (status_file.read_text(encoding="utf-8") if status_file.exists() else ""))
             final_status = status_file.read_text(encoding="utf-8")
             self.assertIn("Hoàn tất:", final_status)
-            self.assertIn("2026.12.1", final_status)
+            self.assertIn("2026.12.12", final_status)
 
             updated_inst = json.loads((oc / "installer-instance.json").read_text(encoding="utf-8"))
             self.assertEqual(updated_inst["mode"], "user")
-            self.assertIn("2026.12.1", updated_inst["cli_entry"])
+            self.assertIn("2026.12.12", updated_inst["cli_entry"])
 
             log_text = calls_log.read_text(encoding="utf-8")
             self.assertIn("GW_INST:gateway stop", log_text)
             self.assertIn("NEW_CLI:doctor --fix --non-interactive --yes", log_text)
             self.assertIn("USER_GW:19789:", log_text)
-            self.assertIn("CLI_SHIM:2026.12.1:", log_text)
+            self.assertIn("CLI_SHIM:2026.12.12:", log_text)
             self.assertIn("SYNC_SKILLS:", log_text)
-            self.assertIn("NEW_CLI:plugins install --pin --force npm:@openclaw/zalouser@2026.12.1", log_text)
+            self.assertIn("NEW_CLI:plugins install --pin --force npm:@openclaw/zalouser@2026.12.12", log_text)
             self.assertIn("DEPLOY_NATIVE:", log_text)
             self.assertIn("--ensure", log_text)
             self.assertIn("MENTION:", log_text)

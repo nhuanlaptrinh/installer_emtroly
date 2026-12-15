@@ -979,7 +979,7 @@ function Invoke-ManageWorkerMain {
     $cliEntry = if ($instance -and $instance.cli_entry -and (Test-Path -LiteralPath ([string]$instance.cli_entry) -PathType Leaf)) {
       [string]$instance.cli_entry
     } else {
-      Join-Path $root 'runtime\2026.12.1\node_modules\openclaw\openclaw.mjs'
+      Join-Path $root 'runtime\2026.12.12\node_modules\openclaw\openclaw.mjs'
     }
 
     if ($action -eq 'update-config') {
@@ -1686,7 +1686,7 @@ try {
       } else { $null }
       $state = Get-EmTroLyInstalledState
       if (-not $state.OpenClawInstalled -and (-not $verInfo -or -not $verInfo.Installed)) { throw 'openclaw-not-installed' }
-      $targetVer = if ($verInfo -and $verInfo.TargetVersion) { [string]$verInfo.TargetVersion } else { '2026.12.1' }
+      $targetVer = if ($verInfo -and $verInfo.TargetVersion) { [string]$verInfo.TargetVersion } else { '2026.12.12' }
       $curVer = if ($verInfo -and $verInfo.InstalledVersion) { [string]$verInfo.InstalledVersion } else { '' }
       if ($verInfo -and $verInfo.PSObject.Properties['IsHigherVersion'] -and $verInfo.IsHigherVersion) {
         Write-ManageStatus $StatusPath "Hoàn tất: Phiên bản OpenClaw trên máy (v$curVer) cao hơn bản trong Em Trợ Lý (v$targetVer) — giữ nguyên không cần nâng cấp."

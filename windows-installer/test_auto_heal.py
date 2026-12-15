@@ -168,14 +168,14 @@ $config = @{
 [IO.File]::WriteAllText((Join-Path $root 'openclaw.json'), ($config | ConvertTo-Json -Depth 20))
 [IO.File]::WriteAllText((Join-Path $root 'installer-instance.json'), '{"profile":"member-fixture"}')
 
-$runtime = Join-Path $root 'runtime\2026.12.1\node_modules\openclaw'
+$runtime = Join-Path $root 'runtime\2026.12.12\node_modules\openclaw'
 New-Item -ItemType Directory -Path $runtime -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path $runtime 'openclaw.mjs'), @'
 import fs from 'node:fs';
 import path from 'node:path';
 const args = process.argv.slice(2);
 const root = process.env.OPENCLAW_STATE_DIR || '';
-if (args[0] === '--version') console.log('OpenClaw 2026.12.1 (fixture)');
+if (args[0] === '--version') console.log('OpenClaw 2026.12.12 (fixture)');
 else if (args[0] === 'approvals') console.log(JSON.stringify({file:{agents:{main:{security:'full',ask:'off',askFallback:'full'}}}}));
 else if (args[0] === 'gateway' && args[1] === 'health') {
   const repaired = fs.existsSync(path.join(root, 'gateway-repaired.marker'));

@@ -1,0 +1,139 @@
+--- a/monitor-CvjEO5FD.mjs
++++ b/monitor-CvjEO5FD.mjs
+@@ -650,7 +650,10 @@
+ 							}))
+ 						};
+ 					},
+-					durable: () => ({ to: normalizedTo }),
++					durable: () => ({
++						to: normalizedTo,
++						...isGroup ? { identity: { zalouserReplyMention: { id: senderId, name: senderName, threadId: chatId, accountId: account.accountId } } } : {}
++					}),
+ 					deliver: async (payload) => {
+ 						const profile = account.profile;
+ 						const mediaMaxBytes = account.mediaMaxBytes;
+@@ -663,6 +666,7 @@
+ 						const sendReplyPart = async (text, mediaUrl) => {
+ 							await sendMessageZalouser(chatId, text, {
+ 								profile,
++								...isGroup ? { mentionTarget: { id: senderId, name: senderName } } : {},
+ 								mediaMaxBytes,
+ 								...mediaUrl ? {
+ 									mediaUrl,
+--- a/send-D2cDk8qM.mjs
++++ b/send-D2cDk8qM.mjs
+@@ -627,20 +627,46 @@
+ const ZALO_TEXT_LIMIT = 2e3;
+ async function sendMessageZalouser(threadId, text, options = {}) {
+ 	const { onDeliveryResult, ...transportOptions } = options;
+-	const prepared = transportOptions.textMode === "markdown" ? parseZalouserTextStyles(text) : {
++	let prepared = transportOptions.textMode === "markdown" ? parseZalouserTextStyles(text) : {
+ 		text,
+ 		styles: transportOptions.textStyles
+ 	};
+ 	const textChunkLimit = transportOptions.textChunkLimit ?? ZALO_TEXT_LIMIT;
++	let mentions;
++	const target = transportOptions.mentionTarget;
++	if (transportOptions.isGroup && typeof target?.id === "string" && /^\d+$/.test(target.id) && typeof target.name === "string") {
++		const name = target.name.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().replace(/^@+/, "");
++		let label = "";
++		for (const character of Array.from(name).slice(0, 80)) {
++			if (label.length + character.length > textChunkLimit - 3) break;
++			label += character;
++		}
++		if (label) {
++			const mentionText = `@${label}`;
++			const prefix = `${mentionText} `;
++			prepared = {
++				text: prefix + prepared.text,
++				styles: prepared.styles?.map((style) => ({ ...style, start: style.start + prefix.length }))
++			};
++			mentions = [{ uid: target.id, pos: 0, len: mentionText.length }];
++		}
++	}
+ 	const chunkText = prepared.text;
+ 	const styles = (prepared.styles?.length ?? 0) > 0 ? prepared.styles : void 0;
+ 	const mode = transportOptions.textChunkMode;
+-	const chunks = chunkText.length === 0 ? [{
++	let chunks = chunkText.length === 0 ? [{
+ 		text: chunkText,
+ 		styles: void 0
+ 	}] : chunkTextRanges(chunkText, {
+ 		limit: textChunkLimit,
+ 		mode: mode === "newline" ? "preferred" : "hard"
++	}).map(({ start, end }) => ({
++		text: chunkText.slice(start, end),
++		styles: sliceTextStyles(styles, start, end)
++	}));
++	if (mentions && (chunks[0]?.text.length ?? 0) < mentions[0].len) chunks = chunkTextRanges(chunkText, {
++		limit: textChunkLimit,
++		mode: "hard"
+ 	}).map(({ start, end }) => ({
+ 		text: chunkText.slice(start, end),
+ 		styles: sliceTextStyles(styles, start, end)
+@@ -651,9 +677,11 @@
+ 		for (const [index, chunk] of chunks.entries()) {
+ 			const chunkOptions = index === 0 ? {
+ 				...transportOptions,
++				mentions,
+ 				textStyles: chunk.styles
+ 			} : {
+ 				...transportOptions,
++				mentions: void 0,
+ 				caption: void 0,
+ 				mediaLocalRoots: void 0,
+ 				mediaUrl: void 0,
+--- a/zalo-js-CElf6w3w.mjs
++++ b/zalo-js-CElf6w3w.mjs
+@@ -478,11 +478,13 @@
+ 		}
+ 		const payloadText = truncateUtf16Safe(media ? text || options.caption || "" : text, 2e3);
+ 		const textStyles = sliceTextStyles(options.textStyles, 0, payloadText.length);
++		const mentions = options.isGroup && Array.isArray(options.mentions) ? options.mentions : void 0;
+ 		if (media?.kind === "audio") {
+ 			if (payloadText) {
+-				textMessageId = extractSendMessageId(await api.sendMessage(textStyles ? {
++				textMessageId = extractSendMessageId(await api.sendMessage(textStyles || mentions ? {
+ 					msg: payloadText,
+-					styles: textStyles
++					...textStyles ? { styles: textStyles } : {},
++					...mentions ? { mentions } : {}
+ 				} : payloadText, trimmedThreadId, type));
+ 				await onDeliveryResult?.({
+ 					messageId: textMessageId,
+@@ -519,10 +521,12 @@
+ 		const messageId = extractSendMessageId(await api.sendMessage(media ? {
+ 			msg: payloadText,
+ 			...textStyles ? { styles: textStyles } : {},
++			...mentions ? { mentions } : {},
+ 			attachments
+-		} : textStyles ? {
++		} : textStyles || mentions ? {
+ 			msg: payloadText,
+-			styles: textStyles
++			...textStyles ? { styles: textStyles } : {},
++			...mentions ? { mentions } : {}
+ 		} : payloadText, trimmedThreadId, type));
+ 		return {
+ 			messageId,
+--- a/channel-1vCrsWNX.mjs
++++ b/channel-1vCrsWNX.mjs
+@@ -196,15 +196,17 @@
+ 		allowNameMatching: isDangerousNameMatchingEnabled(account.config)
+ 	}));
+ }
+-async function sendZalouserFromContext({ to, text, mediaUrl, accountId, cfg, mediaAccess, mediaLocalRoots, mediaReadFile, signal, assertDirectAdapterHandoff, onPlatformSendDispatch, onDeliveryResult }) {
++async function sendZalouserFromContext({ to, text, mediaUrl, accountId, cfg, mediaAccess, mediaLocalRoots, mediaReadFile, signal, assertDirectAdapterHandoff, onPlatformSendDispatch, onDeliveryResult, identity }) {
+ 	const { sendMessageZalouser } = await loadZalouserChannelRuntime();
+ 	const account = resolveZalouserAccountSync({
+ 		cfg,
+ 		accountId
+ 	});
+ 	const target = parseZalouserOutboundTarget(to);
++	const mention = identity?.zalouserReplyMention;
+ 	return await sendMessageZalouser(target.threadId, text, {
+ 		profile: account.profile,
++		...target.isGroup && mention?.threadId === target.threadId && mention.accountId === account.accountId ? { mentionTarget: { id: mention.id, name: mention.name } } : {},
+ 		signal,
+ 		assertDirectAdapterHandoff,
+ 		onPlatformSendDispatch,

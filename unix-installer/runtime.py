@@ -10,7 +10,7 @@ import subprocess
 from python_exec import restore_library_path
 
 
-OPENCLAW_VERSION = "2026.12.1"
+OPENCLAW_VERSION = "2026.12.12"
 
 
 def instance_environment(root, home, node):

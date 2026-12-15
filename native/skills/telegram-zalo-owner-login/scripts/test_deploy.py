@@ -11,7 +11,7 @@ import deploy
 
 class CompatibilityTests(unittest.TestCase):
     def test_supported_releases_and_cli_formats(self):
-        for version in ("2026.9.9", "2026.10.6", "2026.11.3", "2026.11.4", "2026.11.13", "2026.12.1"):
+        for version in ("2026.9.9", "2026.10.6", "2026.11.3", "2026.11.4", "2026.11.13", "2026.12.1", "2026.12.12"):
             for output in (version, f"OpenClaw {version} (fe06181)\n"):
                 with self.subTest(output=output):
                     self.assertEqual(deploy.supported_core_version(output), version)
@@ -32,7 +32,7 @@ class CompatibilityTests(unittest.TestCase):
                 self.assertEqual(package["version"], deploy.PLUGIN_VERSION)
                 self.assertEqual(package["openclaw"]["extensions"], ["./index.mjs"])
                 self.assertEqual(package["openclaw"]["compat"], {
-                    "pluginApi": ">=2026.9.9 <=2026.12.1", "minGatewayVersion": "2026.9.9"})
+                    "pluginApi": ">=2026.9.9 <=2026.12.12", "minGatewayVersion": "2026.9.9"})
 
 
 class DeploymentChecks(unittest.TestCase):
@@ -98,7 +98,7 @@ class DeploymentChecks(unittest.TestCase):
         return directory
 
     def test_dry_run_supports_both_releases_without_writes(self):
-        for version in ("2026.9.9", "2026.10.6", "2026.11.3", "2026.11.4", "2026.11.13", "2026.12.1"):
+        for version in ("2026.9.9", "2026.10.6", "2026.11.3", "2026.11.4", "2026.11.13", "2026.12.1", "2026.12.12"):
             with self.subTest(version=version):
                 self.version = f"OpenClaw {version} (fe06181)\n"
                 before = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}

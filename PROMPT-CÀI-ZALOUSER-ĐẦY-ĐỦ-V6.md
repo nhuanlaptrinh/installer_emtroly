@@ -1,4 +1,4 @@
-# PROMPT CÀI ZALOUSER ĐẦY ĐỦ V6 — OpenClaw 2026.12.1
+# PROMPT CÀI ZALOUSER ĐẦY ĐỦ V6 — OpenClaw 2026.12.12
 
 Dùng trên máy khách đang mở Antigravity. Không dùng bundle/bootstrap cũ, không SSH vào VPS.
 Nhập thông tin và secret trên web installer trước, sau đó sao chép prompt riêng của job
@@ -8,8 +8,8 @@ cho đến khi website được cập nhật và kiểm tra đồng bộ riêng.
 
 ## Mục tiêu
 
-- Cài OpenClaw `2026.12.1` vào instance riêng của khách.
-- Cài và enable plugin `npm:@openclaw/zalouser@2026.12.1` đúng core.
+- Cài OpenClaw `2026.12.12` vào instance riêng của khách.
+- Cài và enable plugin `npm:@openclaw/zalouser@2026.12.12` đúng core.
 - Cài đủ manifest skill V6 từ endpoint từng file, xác minh SHA256.
 - Telegram của khách nhận QR Zalo qua đúng bot/Owner ID đã nhập.
 - Bind Zalo vào agent `main`; đặt `dmPolicy=open`, `allowFrom=["*"]` ở channel và account để mọi người nhắn riêng không cần mã ghép nối. Group không cần mention; không tự cấp owner cho người nhắn tin.
@@ -51,8 +51,8 @@ Nguồn canonical của toàn bộ V6 là manifest và file endpoint do web cấ
 /openclaw-zalo-text-delivery-guard
 
 Đọc prompt riêng do web sinh cho khách này. Dùng đúng dữ liệu form và secret handoff,
-không hỏi lại. Cài OpenClaw 2026.12.1, tải đủ skill V6 từng file theo manifest/hash đã đồng bộ,
-cài npm:@openclaw/zalouser@2026.12.1, cấu hình Telegram trước, tạo và gửi QR qua đúng bot
+không hỏi lại. Cài OpenClaw 2026.12.12, tải đủ skill V6 từng file theo manifest/hash đã đồng bộ,
+cài npm:@openclaw/zalouser@2026.12.12, cấu hình Telegram trước, tạo và gửi QR qua đúng bot
 khách tới QR Owner ID, chờ quét/pairing rồi bind Zalo vào main. Kiểm tra version, config,
 skills, RPC và channel probe. Không chạy installer Docker/Supervisor guard trên Windows.
 Không báo thành công chỉ vì đã gửi QR; phải xác minh pairing/channel. Nếu một bước lỗi,

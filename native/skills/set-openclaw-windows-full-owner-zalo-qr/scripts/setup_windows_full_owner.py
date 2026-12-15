@@ -255,7 +255,7 @@ def apply_setup(
     bot_username = verify_telegram_bot_and_owners(bot_token, owner_ids)
     ver_out = run_oc(node, cli_entry, root, ["--version"]).stdout.strip()
     m = re.search(r"(\d{4}\.\d+\.\d+)", ver_out)
-    oc_version = m.group(1) if m else "2026.12.1"
+    oc_version = m.group(1) if m else "2026.12.12"
 
     ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     backup_dir = root / "backups" / f"full-owner-zalo-{ts}"

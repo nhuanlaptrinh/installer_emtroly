@@ -1,9 +1,9 @@
 release=member-vps-golden-20261116
 product=installer_emtroly
-installer_version=2026.12.15.1
+installer_version=2026.12.16.1
 image=member-vps-golden:20261116
 base_image=vps-user-env:latest
-openclaw=2026.12.1
+openclaw=2026.12.12
 core_profile=basic-assistant-full
 windows_profile=installer-basic
 windows_modules=basic-assistant,telegram-basic-lite,image-generation-basic,document-office-basic,zalo-qr-basic

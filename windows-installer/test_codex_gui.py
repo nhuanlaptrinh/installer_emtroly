@@ -291,7 +291,7 @@ if ($shimContent -notmatch 'CODEX_HOME=' -or $shimContent -notmatch 'codex\.exe'
                 "if ($viewCodex.Visibility -ne [System.Windows.Visibility]::Visible) { throw 'codex-view-hidden' }\n"
                 "Set-NavActive 'diag'\n"
                 "if ($viewDiagnostics.Visibility -ne [System.Windows.Visibility]::Visible) { throw 'diag-view-hidden' }\n"
-                "Update-ProgressFromStatus 'Đang cài đặt OpenClaw 2026.12.1...'\n"
+                "Update-ProgressFromStatus 'Đang cài đặt OpenClaw 2026.12.12...'\n"
                 "if ([int]$installProgressBar.Value -lt 50) { throw 'progress-bar-not-updated' }\n"
                 "$dummyPsi = New-Object Diagnostics.ProcessStartInfo\n"
                 "$dummyPsi.FileName = (Join-Path $PSHOME 'powershell.exe')\n"
@@ -372,7 +372,7 @@ if ($shimContent -notmatch 'CODEX_HOME=' -or $shimContent -notmatch 'codex\.exe'
                 f"$ids = Get-TelegramIdsFromBotUpdates -TelegramToken '{secret_tok}'\n"
                 "if (-not $ids.Ok -or $ids.SuggestedOwnerId -ne '698000111' -or $ids.SuggestedGroupId -ne '-10099887766') { throw 'autofetch-failed' }\n"
                 f"$ver = Get-EmTroLyAppVersion -PayloadRoot '{ROOT}'\n"
-                "if ($ver.Display -notmatch 'OpenClaw 2026\\.12\\.1') { throw 'version-read-failed' }\n"
+                "if ($ver.Display -notmatch 'OpenClaw 2026\\.12\\.12') { throw 'version-read-failed' }\n"
                 f"$out = Export-EmTroLySupportReport -OutputPath '{report_file}' -PayloadRoot '{ROOT}'\n"
                 "if (-not (Test-Path -LiteralPath $out -PathType Leaf)) { throw 'report-not-created' }\n",
                 encoding="utf-8-sig",

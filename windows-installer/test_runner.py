@@ -146,11 +146,11 @@ switch ($env:TEST_MODE) {
     'bad-exec' { $config.agents.entries.main.tools.exec.mode = 'auto' }
 }
 [IO.File]::WriteAllText((Join-Path $root 'openclaw.json'), ($config | ConvertTo-Json -Depth 20))
-$runtime = Join-Path $root 'runtime\2026.12.1\node_modules\openclaw'
+$runtime = Join-Path $root 'runtime\2026.12.12\node_modules\openclaw'
 New-Item -ItemType Directory -Path $runtime -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path $runtime 'openclaw.mjs'), @'
 const args = process.argv.slice(2);
-if (args[0] === '--version') console.log('OpenClaw 2026.12.1 (fixture)');
+if (args[0] === '--version') console.log('OpenClaw 2026.12.12 (fixture)');
 else if (args[0] === 'approvals') console.log(JSON.stringify({file:{agents:{main:{security:'full',ask:'off',askFallback:process.env.TEST_MODE === 'bad-fallback' ? 'deny' : 'full'}}}}));
 else if (args[0] === 'gateway' && args[1] === 'health') console.log(JSON.stringify({ok:true,plugins:{loaded:[
   ...(process.env.TEST_MODE === 'gateway-missing-zalouser' || process.env.TEST_MODE === 'missing-zalouser' || process.env.TEST_MODE === 'missing-zalo-plugin' ? [] : ['zalouser']),

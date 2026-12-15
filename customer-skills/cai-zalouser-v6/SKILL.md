@@ -1,6 +1,6 @@
 ---
 name: cai-zalouser-v6
-description: Cài trợ lý cá nhân Telegram và Zalo Personal cho khách bằng Antigravity, OpenClaw 2026.12.1 và đầy đủ manifest skill V6; không dùng bundle hoặc thao tác trên VPS khác.
+description: Cài trợ lý cá nhân Telegram và Zalo Personal cho khách bằng Antigravity, OpenClaw 2026.12.12 và đầy đủ manifest skill V6; không dùng bundle hoặc thao tác trên VPS khác.
 ---
 
 # Cài Zalo Personal cho khách — V6
@@ -30,15 +30,15 @@ Nguồn đầy đủ của V6:
 
 1. Kiểm tra một lượt OS/instance/cổng. Dùng prompt local riêng và skill
    `tao-tro-ly-openclaw-windows-macos-linux` của V6. Phiên cài này pin
-   `openclaw@2026.12.1`, override pin/đường dẫn legacy không đúng máy khách.
+   `openclaw@2026.12.12`, override pin/đường dẫn legacy không đúng máy khách.
    Windows dùng user hiện tại; không mặc định yêu cầu khách mở PowerShell/Admin.
    Auto: instance trùng tên có backup trước nâng cấp; bản khác tên giữ nguyên.
    New: không ghi đè thư mục tồn tại. Không SSH/cài Docker hoặc sửa member khác.
-2. Cài runtime riêng, validate config candidate theo schema 2026.12.1. Telegram
+2. Cài runtime riêng, validate config candidate theo schema 2026.12.12. Telegram
    nhận đúng token và provider API key từ handoff riêng. Chọn agent `main`, Owner
    IDs đúng form; chỉ nhóm Telegram được chỉ định không cần mention. Group được
    dùng công cụ theo quyền công bố trên form, không tự biến thành owner.
-3. Cài official plugin `npm:@openclaw/zalouser@2026.12.1`, kiểm tra core/plugin khớp
+3. Cài official plugin `npm:@openclaw/zalouser@2026.12.12`, kiểm tra core/plugin khớp
    version; không tự bỏ qua install policy/capability warning chưa rà soát. Dùng
    `openclaw-zalouser-onboarding-standard` nhưng không chạy helper
    Docker/Supervisor trên Windows. Giữ credential và Telegram đang khỏe.

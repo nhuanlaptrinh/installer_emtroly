@@ -105,8 +105,8 @@ class WindowsCustomerScenarioTests(unittest.TestCase):
             with tempfile.TemporaryDirectory(prefix="emtroly-qr-dm-") as td:
                 temp = Path(td)
                 oc_root = temp / "openclaw"
-                (oc_root / "runtime/2026.12.1/node_modules/openclaw").mkdir(parents=True)
-                cli_mjs = oc_root / "runtime/2026.12.1/node_modules/openclaw/openclaw.mjs"
+                (oc_root / "runtime/2026.12.12/node_modules/openclaw").mkdir(parents=True)
+                cli_mjs = oc_root / "runtime/2026.12.12/node_modules/openclaw/openclaw.mjs"
                 cli_mjs.write_text(
                     'const args = process.argv.slice(2);\n'
                     'if (args[0] === "gateway" && args[1] === "call") {\n'
@@ -943,7 +943,7 @@ Write-Output 'WIZARD_BRAND_NEW_USER_UI_OK'
             (home / ".codex/config.toml").write_text('model = "gpt-6.2-sol"\n', encoding="utf-8")
             (home / ".codex/auth.json").write_text('{"OPENAI_API_KEY":"sk-higher"}', encoding="utf-8")
 
-            # 2. Seed higher OpenClaw (2027.1.0 > 2026.12.1)
+            # 2. Seed higher OpenClaw (2027.1.0 > 2026.12.12)
             oc_root = home / "openclaw"
             rt_dir = oc_root / "runtime/2027.1.0/node_modules/openclaw"
             rt_dir.mkdir(parents=True)
@@ -1204,7 +1204,7 @@ Write-Output 'LAUNCH2_PERSIST_AND_EXIT_OK'
             bin_dir = temp / "bin"
             oc_root = temp / "openclaw"
             stage_archive_src = temp / "archive-src"
-            runtime_dest = oc_root / "runtime" / "2026.12.1"
+            runtime_dest = oc_root / "runtime" / "2026.12.12"
             local_dep = temp / "local" / "MemberInstaller" / "dependencies"
             bin_dir.mkdir(parents=True, exist_ok=True)
             oc_root.mkdir(parents=True, exist_ok=True)
@@ -1222,7 +1222,7 @@ Write-Output 'LAUNCH2_PERSIST_AND_EXIT_OK'
                 "@echo off\r\n"
                 f">&2 echo {sec_warn}\r\n"
                 'if "%~1"=="--version" (\r\n'
-                "  echo 2026.12.1\r\n"
+                "  echo 2026.12.12\r\n"
                 "  exit /b 0\r\n"
                 ")\r\n"
                 'if "%~1"=="status" (\r\n'
@@ -1243,7 +1243,7 @@ Write-Output 'LAUNCH2_PERSIST_AND_EXIT_OK'
                 **os.environ,
                 "TEST_MODE": "step4-stderr-sim",
                 "EMTROLY_PROBE_ROOT": str(oc_root),
-                "EMTROLY_PROBE_VERSION": "2026.12.1",
+                "EMTROLY_PROBE_VERSION": "2026.12.12",
                 "EMTROLY_PROBE_TEST_PATH": str(bin_dir) + ";" + os.environ.get("PATH", ""),
             }
 
@@ -1284,17 +1284,17 @@ Write-Output 'LAUNCH2_PERSIST_AND_EXIT_OK'
 
             (stage_archive_src / "node_modules" / ".bin").mkdir(parents=True, exist_ok=True)
             (stage_archive_src / "node_modules" / ".bin" / "openclaw.cmd").write_text("@echo off\r\nexit /b 0\r\n", encoding="ascii")
-            (stage_archive_src / "package.json").write_text(json.dumps({"name": "openclaw-runtime", "version": "2026.12.1"}), encoding="utf-8")
+            (stage_archive_src / "package.json").write_text(json.dumps({"name": "openclaw-runtime", "version": "2026.12.12"}), encoding="utf-8")
             (stage_archive_src / "node_modules" / "openclaw" / "package.json").write_text(
-                json.dumps({"name": "openclaw", "version": "2026.12.1"}), encoding="utf-8"
+                json.dumps({"name": "openclaw", "version": "2026.12.12"}), encoding="utf-8"
             )
             (stage_archive_src / "node_modules" / "openclaw" / "openclaw.mjs").write_text(
                 f"process.stderr.write({json.dumps(sec_warn + chr(10))});\n"
-                "process.stdout.write('2026.12.1\\n');\n"
+                "process.stdout.write('2026.12.12\\n');\n"
                 "process.exit(0);\n",
                 encoding="utf-8",
             )
-            mock_tar = temp / "openclaw-runtime-2026.12.1-win-x64.tar.gz"
+            mock_tar = temp / "openclaw-runtime-2026.12.12-win-x64.tar.gz"
             with tarfile.open(mock_tar, "w:gz") as tf:
                 tf.add(stage_archive_src / "package.json", arcname="package.json")
                 tf.add(stage_archive_src / "node_modules", arcname="node_modules")
@@ -1315,7 +1315,7 @@ Write-Output 'LAUNCH2_PERSIST_AND_EXIT_OK'
                 "if ($idx23 -lt 0 -or $idx21 -lt 0 -or $idx23 -gt $idx21) { throw ('bad-node-priority-order:' + $env:Path) }\n"
                 "$nodeFound = @(Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)\n"
                 "if ($nodeFound.Count -gt 0) {\n"
-                f"  $ok = Expand-PrebuiltOpenClawRuntime -ArchivePath '{mock_tar}' -RuntimeDir '{runtime_dest}' -OpenClawVersion '2026.12.1'\n"
+                f"  $ok = Expand-PrebuiltOpenClawRuntime -ArchivePath '{mock_tar}' -RuntimeDir '{runtime_dest}' -OpenClawVersion '2026.12.12'\n"
                 "  if (-not $ok) { throw 'expected-prebuilt-expand-true' }\n"
                 f"  if (-not (Test-Path -LiteralPath '{runtime_dest / 'node_modules/openclaw/openclaw.mjs'}' -PathType Leaf)) {{ throw 'missing-expanded-mjs' }}\n"
                 "}\n"

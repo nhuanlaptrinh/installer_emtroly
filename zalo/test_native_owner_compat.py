@@ -22,7 +22,7 @@ sys.path.insert(0, sys.argv[1])
 spec = importlib.util.spec_from_file_location('native_adapter', sys.argv[1] + '/deploy-native.py')
 adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
-assert adapter.supported_core_version('OpenClaw 2026.12.1') == '2026.12.1'
+assert adapter.supported_core_version('OpenClaw 2026.12.12') == '2026.12.12'
 """
         result = subprocess.run([sys.executable, "-B", "-c", program, str(SCRIPTS)],
                                 capture_output=True, text=True, timeout=20)

@@ -49,7 +49,7 @@ class FreshWindowsPathTests(unittest.TestCase):
             'path': str(self.command),
         }), encoding='utf-8')
 
-    def write_command(self, version='2026.12.1', status=0):
+    def write_command(self, version='2026.12.12', status=0):
         self.command.write_text(
             '@echo off\r\n'
             'if "%OPENCLAW_STATE_DIR%"=="should-not-inherit" exit /b 17\r\n'
@@ -62,7 +62,7 @@ class FreshWindowsPathTests(unittest.TestCase):
             self.winreg.SetValueEx(self.key, 'Path', 0, self.winreg.REG_EXPAND_SZ,
                                    ';'.join(str(path) for path in directories))
         env = dict(os.environ, EMTROLY_PROBE_ROOT=str(self.root),
-                   EMTROLY_PROBE_VERSION='2026.12.1', OPENCLAW_STATE_DIR='should-not-inherit')
+                   EMTROLY_PROBE_VERSION='2026.12.12', OPENCLAW_STATE_DIR='should-not-inherit')
         shell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
         return subprocess.run([str(shell), '-NoLogo', '-NoProfile', '-NonInteractive',
                                '-ExecutionPolicy', 'Bypass', '-File', str(PROBE)],
@@ -91,10 +91,10 @@ class FreshWindowsPathTests(unittest.TestCase):
 
     def test_native_registration_and_status_in_windows_powershell_51(self):
         source = PROBE.parents[1] / 'native/windows-cli.ps1'
-        runtime = self.root / 'runtime/2026.12.1/node_modules/openclaw'
+        runtime = self.root / 'runtime/2026.12.12/node_modules/openclaw'
         runtime.mkdir(parents=True)
         entry = runtime / 'openclaw.mjs'
-        entry.write_text("if (process.argv[2] === '--version') console.log('2026.12.1'); "
+        entry.write_text("if (process.argv[2] === '--version') console.log('2026.12.12'); "
                          "else if (process.argv[2] !== 'status') process.exit(2);", encoding='ascii')
         (self.root / 'openclaw.json').write_text('{"gateway":{"port":18789}}', encoding='ascii')
         local_data = self.root.parent / 'local'
@@ -106,7 +106,7 @@ param($Source, $Root, $LocalData, $Entry)
 $ErrorActionPreference = 'Stop'
 $env:LOCALAPPDATA = $LocalData
 . $Source
-Install-UserOpenClawCli -Root $Root -CliEntry $Entry -Port 18789 -Profile member-emtroly -ExpectedVersion 2026.12.1
+Install-UserOpenClawCli -Root $Root -CliEntry $Entry -Port 18789 -Profile member-emtroly -ExpectedVersion 2026.12.12
 ''', encoding='ascii')
         shell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
         result = subprocess.run([str(shell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',

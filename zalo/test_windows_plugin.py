@@ -26,7 +26,7 @@ const save = () => fs.writeFileSync(statePath, JSON.stringify(state));
 if (mode === 'stderr-warning') process.stderr.write(process.env.PRIVATE_MARKER + '\n');
 if (mode === 'large-stderr') process.stderr.write('warning '.repeat(30000));
 if (args[0] === '--version') {
-  console.log('OpenClaw 2026.12.1');
+  console.log('OpenClaw 2026.12.12');
 } else if (args[0] === 'plugins' && args[1] === 'info') {
   if (mode === 'inspect-error') {
     console.error('permission denied ' + process.env.PRIVATE_MARKER);
@@ -41,7 +41,7 @@ if (args[0] === '--version') {
     process.exit(1);
   }
   console.log(JSON.stringify({plugin:{id:'zalouser',packageName:mode === 'wrong-package' ? 'unexpected' : '@openclaw/zalouser',
-    version:mode === 'wrong-version' ? '2026.9.9' : '2026.12.1',enabled:state.status === 'enabled',
+    version:mode === 'wrong-version' ? '2026.9.9' : '2026.12.12',enabled:state.status === 'enabled',
     status:state.status === 'enabled' ? 'loaded' : 'disabled', source:mode === 'missing-source' ? '' : path.join(directory, 'plugin.js')}}));
 } else if (args[0] === 'plugins' && args[1] === 'install') {
   if (mode === 'install-failure') {
@@ -126,7 +126,7 @@ class WindowsPluginTests(unittest.TestCase):
     def test_fresh_install_that_enables_plugin_is_not_enabled_again(self):
         stage, detail, calls = self.execute('success', initial='absent')
         self.assertEqual((stage, detail), ('gateway-stop', ''))
-        self.assertIn(['plugins', 'install', '--pin', 'npm:@openclaw/zalouser@2026.12.1'], calls)
+        self.assertIn(['plugins', 'install', '--pin', 'npm:@openclaw/zalouser@2026.12.12'], calls)
         self.assertNotIn(['plugins', 'enable', 'zalouser'], calls)
 
     def test_disabled_plugin_is_enabled_and_inspected_again(self):

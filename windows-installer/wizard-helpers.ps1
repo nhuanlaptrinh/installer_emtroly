@@ -367,7 +367,7 @@ if (-not (Get-Command -Name 'Get-EmTroLyInstalledState' -ErrorAction Ignore)) {
 function Get-EmTroLyAppVersion {
   param([string]$PayloadRoot = '')
   $installerVer = '2026.12.02.1'
-  $openClawVer = '2026.12.1'
+  $openClawVer = '2026.12.12'
   if ($PayloadRoot) {
     $manifestPath = Join-Path $PayloadRoot 'MANIFEST.txt'
     if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
@@ -915,7 +915,7 @@ function Get-EmTroLyLiveDashboardStatus {
     AntigravityInstalled     = $ideReady
     CodexExtensionInstalled  = $codexExtReady
     OpenClawInstalledVersion = if ($ocVerDash) { [string]$ocVerDash.InstalledVersion } else { '' }
-    OpenClawTargetVersion    = if ($ocVerDash) { [string]$ocVerDash.TargetVersion } else { '2026.12.1' }
+    OpenClawTargetVersion    = if ($ocVerDash) { [string]$ocVerDash.TargetVersion } else { '2026.12.12' }
     OpenClawNeedsUpgrade     = if ($ocVerDash) { [bool]$ocVerDash.NeedsUpgrade } else { $false }
     ZaloLinked               = [bool]$zaloLinked
     ZaloConnected            = [bool]$zaloConnected
@@ -1838,7 +1838,7 @@ function Get-EmTroLyModularStatus {
   $ocInstalled = ($ocState -and [bool]$ocState.OpenClawInstalled) -or ($ocVerInfo -and [bool]$ocVerInfo.Installed)
   $zaloInstalled = ($ocState -and [bool]$ocState.ZaloInstalled)
   $ocCurVer = if ($ocVerInfo) { [string]$ocVerInfo.InstalledVersion } else { '' }
-  $ocTargetVer = if ($ocVerInfo) { [string]$ocVerInfo.TargetVersion } else { '2026.12.1' }
+  $ocTargetVer = if ($ocVerInfo) { [string]$ocVerInfo.TargetVersion } else { '2026.12.12' }
   $ocNeedsUpgrade = ($ocInstalled -and $ocVerInfo -and [bool]$ocVerInfo.NeedsUpgrade)
   $ocIsHigher = ($ocInstalled -and $ocVerInfo -and $ocVerInfo.PSObject.Properties['IsHigherVersion'] -and [bool]$ocVerInfo.IsHigherVersion)
   $ocDetail = if ($ocInstalled) {
@@ -3705,7 +3705,7 @@ function Get-EmTroLyOpenClawVersionInfo {
     [string]$PayloadRoot = '',
     [string]$OpenClawRoot = ''
   )
-  $targetVer = '2026.12.1'
+  $targetVer = '2026.12.12'
   try {
     $appVer = Get-EmTroLyAppVersion -PayloadRoot $PayloadRoot
     if ($appVer -and -not [string]::IsNullOrWhiteSpace([string]$appVer.OpenClawVersion)) {

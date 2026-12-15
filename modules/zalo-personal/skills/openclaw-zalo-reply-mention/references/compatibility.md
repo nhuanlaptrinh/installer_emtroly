@@ -1,6 +1,6 @@
 # Version-specific reference implementation
 
-Observed on Linux and Windows: OpenClaw `2026.12.1` with `@openclaw/zalouser` `2026.12.1`. The accompanying patch was checked against that package and includes both the inbound reply callback and the durable outbound path. Offline syntax and mention tests passed there; native rendering, durable queue replay and live Zalo delivery have not been verified end-to-end. This is an unsupported local bundle patch, not a stable API.
+Observed on Linux and Windows: OpenClaw `2026.12.12` with `@openclaw/zalouser` `2026.12.12`. The accompanying patch was checked against that package and includes both the inbound reply callback and the durable outbound path. Offline syntax and mention tests passed there; native rendering, durable queue replay and live Zalo delivery have not been verified end-to-end. This is an unsupported local bundle patch, not a stable API.
 
 ## What it changes
 
@@ -14,7 +14,7 @@ Observed on Linux and Windows: OpenClaw `2026.12.1` with `@openclaw/zalouser` `2
 Use Git and Node.js available in the target runtime. The patch contains **no credentials** and is relative to the plugin's `dist/.setup` directory. Locate the active plugin directory from the runtime's actual installation and verify `package.json` and OpenClaw versions; do not assume npm/project paths or container host paths are identical.
 
 1. Privately back up all four affected `.mjs` files. Do not change configuration or Zalo sessions. Save a rollback plan; do not replace live credential databases from backup.
-2. From the plugin `dist/.setup` directory, with an absolute path to `zalouser-2026.12.1.patch`, run `git apply --check <patch-path>`. A failure means stop and adapt/retest, not force apply. Review the diff against the actual source. A passing context check is necessary but not sufficient to establish compatibility.
+2. From the plugin `dist/.setup` directory, with an absolute path to `zalouser-2026.12.12.patch`, run `git apply --check <patch-path>`. A failure means stop and adapt/retest, not force apply. Review the diff against the actual source. A passing context check is necessary but not sufficient to establish compatibility.
 3. Apply with `git apply <patch-path>` only after authorization and after quiescing the gateway if required. Verify all four files and run `node --check` for each. Run the portable offline test script with the path to the patched directory and to the installed OpenClaw `plugin-sdk/text-chunking.js` module. For example, on any OS with Node:
 
    `node <skill-dir>/scripts/test-mention.mjs <patched-setup-dir> <absolute-text-chunking-module>`

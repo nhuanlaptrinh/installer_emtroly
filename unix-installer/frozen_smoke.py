@@ -24,7 +24,7 @@ def main():
         os.environ["SHELL"] = "/bin/bash"
         runner.os.geteuid = lambda: 1000
         node = home / "node"
-        node.write_text('#!/bin/sh\necho "OpenClaw 2026.12.1"\n')
+        node.write_text('#!/bin/sh\necho "OpenClaw 2026.12.12"\n')
         node.chmod(0o700)
         npm = home / "npm"
         npm.touch()

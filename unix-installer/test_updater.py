@@ -213,22 +213,22 @@ class UnixUpdaterTests(unittest.TestCase):
             prev_dis = os.environ.pop("EMTROLY_DISABLE_AUTO_OPENCLAW_UPGRADE", None)
             try:
                 # 1. First launch seeing older installed OpenClaw triggers auto-upgrade once
-                self.assertTrue(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.1", home=home))
+                self.assertTrue(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
                 # 2. Second launch without a new app update marker does NOT loop
-                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.1", home=home))
+                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
                 # 3. A pending self-update marker re-triggers once and consumes the marker
                 self.assertTrue(updater.set_pending_openclaw_auto_upgrade("2026.11.29.17", "2026.12.01.1", home=home))
-                self.assertTrue(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.1", home=home))
+                self.assertTrue(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
                 self.assertIsNone(updater.consume_pending_openclaw_auto_upgrade(home=home))
-                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.1", home=home))
+                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
                 # 4. Already up-to-date never triggers even with marker (and still consumes marker)
                 updater.set_pending_openclaw_auto_upgrade("2026.12.01.1", "2026.12.01.2", home=home)
-                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, False, "2026.12.1", home=home))
+                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, False, "2026.12.12", home=home))
                 self.assertIsNone(updater.consume_pending_openclaw_auto_upgrade(home=home))
                 # 5. Respects opt-out env flag
                 os.environ["EMTROLY_DISABLE_AUTO_OPENCLAW_UPGRADE"] = "1"
                 updater.set_pending_openclaw_auto_upgrade("2026.12.01.1", "2026.12.01.2", home=home)
-                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.1", home=home))
+                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
             finally:
                 if prev_dis is None:
                     os.environ.pop("EMTROLY_DISABLE_AUTO_OPENCLAW_UPGRADE", None)

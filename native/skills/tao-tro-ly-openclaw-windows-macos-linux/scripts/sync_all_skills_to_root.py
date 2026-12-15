@@ -23,7 +23,7 @@ IGNORED_NAMES = {
     "node_modules",
 }
 IGNORED_SUFFIXES = {".pyc", ".pyo"}
-EXPECTED_OPENCLAW_VERSION = "2026.12.1"
+EXPECTED_OPENCLAW_VERSION = "2026.12.12"
 
 
 def is_admin() -> bool:
