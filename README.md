@@ -63,7 +63,7 @@ it may incur image-generation charges. No Python/curl image helper is installed.
 ### Public Zalo chat default — 2026-10-16
 
 Installer releases use the calendar format `YYYY.MM.DD`; the current installer
-release is `2026.12.16.3`. The bundled OpenClaw runtime remains tracked separately
+release is `2026.12.16.4`. The bundled OpenClaw runtime remains tracked separately
 as `2026.12.12` in `MANIFEST.txt`.
 
 New Zalo onboarding sets `dmPolicy=open` and includes `*` in `allowFrom` at

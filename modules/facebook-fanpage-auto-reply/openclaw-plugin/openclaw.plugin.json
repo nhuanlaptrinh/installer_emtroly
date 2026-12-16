@@ -1,0 +1,21 @@
+{
+  "id": "fanpage-auto-reply",
+  "name": "Chăm Sóc Fanpage AI",
+  "description": "Tự trả lời bình luận, inbox Messenger Fanpage, tạm dừng 60 phút khi người thật chat & báo cáo hằng ngày.",
+  "commandAliases": [
+    { "name": "fanpage", "kind": "runtime-slash" },
+    { "name": "cskh", "kind": "runtime-slash" }
+  ],
+  "activation": { "onStartup": true },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accountId": { "type": "string" },
+      "ownerIds": { "type": "array", "items": { "type": "string" } },
+      "groupIds": { "type": "array", "items": { "type": "string" } },
+      "customAccess": { "type": "boolean" },
+      "fanpageAppDir": { "type": "string" }
+    }
+  }
+}
