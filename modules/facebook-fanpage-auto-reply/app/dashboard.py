@@ -123,36 +123,29 @@ DASHBOARD_HTML = """<!doctype html>
         <div id="pagePickerList"></div>
       </div>
 
-      <!-- Primary 1-Click Facebook Login Row -->
-      <div class="row" style="margin: 12px 0 8px">
-        <button id="btnOneClickFb" class="hero-fb" onclick="oneClickFacebookLogin()">Đăng nhập Facebook &amp; Tự lấy danh sách Fanpage</button>
-        <span id="oauthReadyHint" class="muted">Chỉ 1 cú bấm — tự động liệt kê các Fanpage bạn đang quản lý để chọn.</span>
+      <!-- Primary 1-Box Token Connect (Cách 1 - Mặc định gọn nhất) -->
+      <div style="margin: 10px 0 8px">
+        <label style="margin-top:0; font-size:13px">Chỉ cần 1 ô duy nhất: Dán mã Token (<code>Generate Access Token</code>) của bạn</label>
+        <div class="muted" style="margin-bottom:8px">
+          Lấy tại <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Meta Graph API Explorer</a> hoặc System User (quyền <code>pages_show_list, pages_read_engagement, pages_manage_engagement, pages_messaging</code>) → dán chuỗi <code>EAA...</code> vào dưới đây (hệ thống tự nhận diện Fanpage của bạn):
+        </div>
+        <div class="row">
+          <input id="quickTokenInput" type="password" placeholder="Dán mã META_ACCESS_TOKEN (EAA...) vào đây" style="flex:1; min-width:260px; height:38px" />
+          <button class="primary" style="height:38px; padding:0 18px" onclick="connectQuickToken()">Kết nối &amp; Lấy Fanpage</button>
+          <button id="btnOneClickFb" class="soft hidden" style="height:38px" onclick="oneClickFacebookLogin()">Hoặc Đăng nhập Facebook OAuth</button>
+        </div>
       </div>
 
-      <!-- Fast Paste Token Fallback (also auto-fetches Fanpage list if User Token!) -->
-      <details id="tokenFallbackDetails" style="margin-top:8px">
-        <summary>Hoặc dán trực tiếp Token (tự động lấy danh sách Fanpage của bạn trong 5 giây)</summary>
-        <div style="padding-top:8px">
-          <div class="muted" style="margin-bottom:6px">
-            Dán <strong>User Token</strong> hoặc <strong>Page Token</strong> từ <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Meta Graph API Explorer</a> (quyền <code>pages_show_list, pages_read_engagement, pages_manage_engagement, pages_messaging</code>) — hệ thống tự liệt kê toàn bộ Fanpage của bạn để chọn:
-          </div>
-          <div class="row">
-            <input id="quickTokenInput" type="password" placeholder="Dán mã Token EAA... vào đây" style="flex:1; min-width:260px" />
-            <button class="primary" onclick="connectQuickToken()">Lấy danh sách Fanpage</button>
-          </div>
-        </div>
-      </details>
-
-      <!-- Self-Owned Meta App OAuth Option -->
+      <!-- Optional Advanced Self-Owned Meta App OAuth -->
       <details id="customAppDetails" style="margin-top:6px">
-        <summary>Tùy chọn nâng cao: Dùng Meta App riêng của bạn (Localhost OAuth độc lập)</summary>
+        <summary>＋ Thêm cấu hình nâng cao (không bắt buộc): Dùng Meta App OAuth riêng</summary>
         <div style="padding-top:8px">
           <div class="muted" style="margin-bottom:8px">
-            Thêm Redirect URI cục bộ này vào Meta App riêng của bạn: <code id="localOAuthRedirectCode">http://localhost:8825/oauth/callback</code>
+            Chỉ dùng khi bạn muốn đăng nhập qua Meta App riêng. Redirect URI cục bộ: <code id="localOAuthRedirectCode">http://localhost:8825/oauth/callback</code>
           </div>
           <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom:8px">
-            <div><label style="margin-top:0">Meta App ID (riêng của bạn)</label><input id="selfAppId" placeholder="VD: 123456789012345" /></div>
-            <div><label style="margin-top:0">Meta App Secret (riêng của bạn)</label><input id="selfAppSecret" type="password" placeholder="App Secret" /></div>
+            <div><label style="margin-top:0">Meta App ID (tùy chọn)</label><input id="selfAppId" placeholder="VD: 123456789012345" /></div>
+            <div><label style="margin-top:0">Meta App Secret (tùy chọn)</label><input id="selfAppSecret" type="password" placeholder="App Secret" /></div>
           </div>
           <button class="soft" onclick="startSelfOAuth()">Lưu App riêng &amp; Đăng nhập Facebook</button>
         </div>
@@ -375,9 +368,8 @@ DASHBOARD_HTML = """<!doctype html>
 
     async function oneClickFacebookLogin() {
       if (!state.oauth_ready) {
-        document.getElementById("tokenFallbackDetails").open = true;
         document.getElementById("customAppDetails").open = true;
-        toast("Bản dev hiện chưa gắn sẵn OAuth App — hãy dán nhanh Token hoặc điền Meta App ID riêng ngay bên dưới!");
+        toast("Hãy dán mã Token ở ô chính hoặc điền Meta App ID riêng bên dưới.");
         return;
       }
       try {
@@ -473,9 +465,7 @@ DASHBOARD_HTML = """<!doctype html>
       document.getElementById("btnDisconnectPage").classList.toggle("hidden", !connected);
       document.getElementById("localOAuthRedirectCode").textContent = "http://localhost:" + (window.location.port || "8825") + "/oauth/callback";
       if (st.meta_app_id) document.getElementById("selfAppId").value = st.meta_app_id;
-      if (!st.oauth_ready) {
-        document.getElementById("tokenFallbackDetails").open = true;
-      }
+      document.getElementById("btnOneClickFb").classList.toggle("hidden", !st.oauth_ready);
 
       document.getElementById("btnTogglePause").textContent = st.paused ? "Bật tự động trả lời" : "Tạm dừng bot";
       document.getElementById("btnToggleDry").textContent = st.dry_run ? "Chuyển sang chế độ LIVE" : "Chuyển về chế độ DRY-RUN";

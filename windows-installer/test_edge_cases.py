@@ -154,20 +154,20 @@ class PureUnitTests(unittest.TestCase):
                 ") -join \"`n\"\n"
                 "[IO.File]::WriteAllText($socialEnv.EnvPath, $legacyEnv, [System.Text.UTF8Encoding]::new($false))\n"
                 "$socialState = Get-EmTroLyAppEnvState -AppOrId $socialApp\n"
-                "$expectedSocialKeys = @('META_APP_ID','META_APP_SECRET','GOOGLE_OAUTH_CLIENT_ID','GOOGLE_OAUTH_CLIENT_SECRET','TIKTOK_CLIENT_KEY','TIKTOK_CLIENT_SECRET')\n"
+                "$expectedSocialKeys = @('META_ACCESS_TOKEN','GOOGLE_OAUTH_CLIENT_ID','GOOGLE_OAUTH_CLIENT_SECRET','TIKTOK_CLIENT_KEY','TIKTOK_CLIENT_SECRET','SOCIAL_PUBLISHER_API_KEY_6')\n"
                 "for ($i = 0; $i -lt $expectedSocialKeys.Count; $i++) { if ([string]$socialState.Slots[$i].KeyName -cne $expectedSocialKeys[$i]) { throw ('bad-social-key-name:' + $i + ':' + $socialState.Slots[$i].KeyName) } }\n"
-                "if ([string]$socialState.Slots[2].KeyValue -cne 'oauth-client-id' -or [string]$socialState.Slots[3].KeyValue -cne 'oauth-client-secret') { throw 'social-oauth-values-not-mapped' }\n"
-                "if ([string]$socialState.OtherVars['META_ACCESS_TOKEN'] -cne 'runtime-page-token' -or [string]$socialState.OtherVars['GOOGLE_OAUTH_REFRESH_TOKEN'] -cne 'runtime-google-refresh') { throw 'social-runtime-values-not-preserved' }\n"
+                "if ([string]$socialState.Slots[0].KeyValue -cne 'runtime-page-token' -or [string]$socialState.Slots[1].KeyValue -cne 'oauth-client-id' -or [string]$socialState.Slots[2].KeyValue -cne 'oauth-client-secret') { throw 'social-oauth-values-not-mapped' }\n"
+                "if ([string]$socialState.OtherVars['GOOGLE_OAUTH_REFRESH_TOKEN'] -cne 'runtime-google-refresh' -or [string]$socialState.OtherVars['META_PAGE_ID'] -cne 'runtime-page-id') { throw 'social-runtime-values-not-preserved' }\n"
                 "$socialSaved = Save-EmTroLyAppEnvSlots -AppOrId $socialApp -Slots $socialState.Slots -PreviousSlotNames $socialState.LoadedSlotNames -UrlSlots $socialState.UrlSlots -PreviousUrlSlotNames $socialState.LoadedUrlSlotNames\n"
                 "if ([string]$socialSaved.AllValues['META_ACCESS_TOKEN'] -cne 'runtime-page-token' -or [string]$socialSaved.AllValues['GOOGLE_OAUTH_REFRESH_TOKEN'] -cne 'runtime-google-refresh' -or [string]$socialSaved.AllValues['TIKTOK_ACCESS_TOKEN'] -cne 'runtime-tiktok-token') { throw 'social-runtime-values-clobbered-on-save' }\n"
                 "$socialRaw = [IO.File]::ReadAllText($socialSaved.EnvPath, [System.Text.UTF8Encoding]::new($false))\n"
-                "if ($socialRaw -notmatch '(?m)^# emtroly-slots: META_APP_ID,META_APP_SECRET,GOOGLE_OAUTH_CLIENT_ID,GOOGLE_OAUTH_CLIENT_SECRET,TIKTOK_CLIENT_KEY,TIKTOK_CLIENT_SECRET$') { throw 'social-slot-meta-not-migrated' }\n"
+                "if ($socialRaw -notmatch '(?m)^# emtroly-slots: META_ACCESS_TOKEN,GOOGLE_OAUTH_CLIENT_ID,GOOGLE_OAUTH_CLIENT_SECRET,TIKTOK_CLIENT_KEY,TIKTOK_CLIENT_SECRET,SOCIAL_PUBLISHER_API_KEY_6$') { throw 'social-slot-meta-not-migrated' }\n"
                 "$fanpageApp = @($cat.Apps | Where-Object { [string]$_.Id -eq 'fanpage-auto-reply' } | Select-Object -First 1)[0]\n"
                 "if (-not $fanpageApp) { throw 'missing-fanpage-app-in-store' }\n"
                 "if ([string]$fanpageApp.ActionType -ne 'script' -or [string]$fanpageApp.InstallScript -notmatch 'install-fanpage-auto-reply\\.ps1$') { throw 'bad-fanpage-catalog-action' }\n"
                 "$fpEnv0 = Get-EmTroLyAppEnvState -AppOrId $fanpageApp\n"
                 "if ($fpEnv0.EnvPath -notmatch 'Apps\\\\fanpage-auto-reply\\\\\\.env$') { throw ('bad-fanpage-env-path:' + $fpEnv0.EnvPath) }\n"
-                "if ([string]$fpEnv0.Slots[0].KeyName -cne 'META_ACCESS_TOKEN' -or [string]$fpEnv0.Slots[3].KeyName -cne 'AI_REPLY_API_KEY') { throw 'bad-fanpage-slots' }\n"
+                "if ([string]$fpEnv0.Slots[0].KeyName -cne 'META_ACCESS_TOKEN' -or [string]$fpEnv0.Slots[1].KeyName -cne 'AI_REPLY_API_KEY') { throw 'bad-fanpage-slots' }\n"
                 "# Pre-install Video Factory stores keys + Base URLs in AppData fallback without creating openclaw dir\n"
                 "$vf0 = Get-EmTroLyAppEnvState -AppOrId 'video-factory-ai'\n"
                 "if ($vf0.EnvPath -notmatch 'Apps\\\\video-factory-ai\\\\\\.env$') { throw ('bad-vf-preinstall-path:' + $vf0.EnvPath) }\n"
@@ -1197,8 +1197,17 @@ if ($assistantBox.Text -cne 'Em Trợ Lý') { throw ('bad-ui-assistant:' + $assi
 Set-NavActive 'store'
 $codexApp = @($script:storeCatalogCache.Apps | Where-Object { [string]$_.Id -eq 'codex-cli' } | Select-Object -First 1)[0]
 if (-not $codexApp) { throw 'missing-codex-app-in-store' }
+$fpAppUi = @($script:storeCatalogCache.Apps | Where-Object { [string]$_.Id -eq 'fanpage-auto-reply' } | Select-Object -First 1)[0]
+$socAppUi = @($script:storeCatalogCache.Apps | Where-Object { [string]$_.Id -eq 'social-auto-publisher' } | Select-Object -First 1)[0]
+Show-StoreAppEnvEditor $fpAppUi
+if ($script:storeEnvVisibleKeyCount -ne 1 -or $storeAppEnvKeyRows[0].Visibility -ne [System.Windows.Visibility]::Visible -or $storeAppEnvKeyRows[1].Visibility -ne [System.Windows.Visibility]::Collapsed) { throw 'fanpage-should-start-with-1-box' }
+Show-StoreAppEnvEditor $socAppUi
+if ($script:storeEnvVisibleKeyCount -ne 3 -or $storeAppEnvKeyRows[2].Visibility -ne [System.Windows.Visibility]::Visible -or $storeAppEnvKeyRows[3].Visibility -ne [System.Windows.Visibility]::Collapsed) { throw 'social-should-start-with-3-required-boxes' }
 Show-StoreAppEnvEditor $codexApp
 if ($storeAppEnvPanel.Visibility -ne [System.Windows.Visibility]::Visible) { throw 'env-panel-not-visible' }
+if ($storeAppEnvKeyRows[1].Visibility -ne [System.Windows.Visibility]::Collapsed -or $storeAppEnvAddKeyBtn.Visibility -ne [System.Windows.Visibility]::Visible) { throw 'plus-btn-progressive-initial-wrong' }
+$storeAppEnvAddKeyBtn.RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+if ($storeAppEnvKeyRows[1].Visibility -ne [System.Windows.Visibility]::Visible) { throw 'plus-btn-did-not-add-key-row' }
 $storeAppEnvShowCheck.IsChecked = $true
 Update-StoreAppEnvRevealState
 $storeAppEnvKeyNames[0].Text = 'MY_OPENROUTER_KEY'

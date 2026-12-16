@@ -1734,7 +1734,7 @@ $xamlText = @'
                   <TextBlock Grid.Column="2" Text="Mã / Giá trị API Key" FontSize="11" FontWeight="SemiBold" Foreground="#64748B"/>
                 </Grid>
 
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvKeyRow1" Margin="0,0,0,8">
                   <TextBlock x:Name="StoreAppEnvSlotLabel1" Text="API Key 1" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1744,7 +1744,7 @@ $xamlText = @'
                       <ColumnDefinition Width="8"/>
                       <ColumnDefinition Width="60"/>
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="StoreAppEnvKeyName1" Grid.Column="0" Style="{StaticResource ModernInput}" Height="34" ToolTip="Tên biến môi trường (VD: OPENAI_API_KEY)"/>
+                    <TextBox x:Name="StoreAppEnvKeyName1" Grid.Column="0" Style="{StaticResource ModernInput}" Height="34" ToolTip="Tên biến môi trường (VD: META_ACCESS_TOKEN)"/>
                     <Grid Grid.Column="2">
                       <PasswordBox x:Name="StoreAppEnvKeyPwd1" Style="{StaticResource ModernPassword}" Height="34"/>
                       <TextBox x:Name="StoreAppEnvKeyPlain1" Style="{StaticResource ModernInput}" Height="34" Visibility="Collapsed"/>
@@ -1753,7 +1753,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvKeyRow2" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvSlotLabel2" Text="API Key 2" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1772,7 +1772,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <StackPanel Margin="0,0,0,6">
+                <StackPanel x:Name="StoreAppEnvKeyRow3" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvSlotLabel3" Text="API Key 3" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1791,7 +1791,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvKeyRow4" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvSlotLabel4" Text="API Key 4" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1810,23 +1810,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <Border x:Name="StoreAppEnvChannelWizardPanel" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,4,0,10" Visibility="Collapsed">
-                  <StackPanel>
-                    <TextBlock x:Name="StoreAppEnvChannelWizardTitle" Text="Kết nối Fanpage và Google Sheet &amp; YouTube" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E3A8A"/>
-                    <TextBlock x:Name="StoreAppEnvChannelWizardDesc" Text="Lưu các ô vừa điền, rồi đăng nhập và cấp quyền cho từng nền tảng. Em Trợ Lý tự lưu Fanpage, Sheet và kênh YouTube sau khi kết nối." FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,3,0,6"/>
-                    <TextBlock x:Name="StoreAppEnvSocialStatusText" FontSize="11.5" Foreground="#1E3A8A" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <WrapPanel>
-                      <Button x:Name="StoreAppEnvChannelWizardBtn" Style="{StaticResource PrimaryBtn}" Content="Lưu và kết nối kênh" Height="36" Padding="16,0"/>
-                      <Button x:Name="StoreAppEnvOpenSheetBtn" Style="{StaticResource SecondaryBtn}" Content="Mở Google Sheet duyệt bài" Height="36" Padding="12,0" Margin="8,0,0,0" Visibility="Collapsed"/>
-                      <Button x:Name="StoreAppEnvOpenDashboardBtn" Style="{StaticResource SecondaryBtn}" Content="Mở Bảng điều khiển AI" Height="36" Padding="12,0" Margin="8,0,0,0" Visibility="Collapsed"/>
-                    </WrapPanel>
-                  </StackPanel>
-                </Border>
-
-                <Button x:Name="StoreAppEnvAdvancedBtn" Style="{StaticResource SecondaryBtn}" Content="▸ Mở rộng" Height="34" Padding="12,0" FontSize="12" HorizontalAlignment="Left" Margin="0,2,0,8" Visibility="Collapsed"/>
-                <StackPanel x:Name="StoreAppEnvAdvancedPanel">
-                  <TextBlock x:Name="StoreAppEnvAdvancedHint" Text="Chỉ điền khóa TikTok nếu muốn đăng lên TikTok. Có thể để trống các Base URL khi dùng API mặc định." FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvKeyRow5" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvSlotLabel5" Text="API Key 5" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1844,7 +1828,8 @@ $xamlText = @'
                     <Button x:Name="StoreAppEnvClearBtn5" Grid.Column="4" Style="{StaticResource SecondaryBtn}" Content="Xóa" Height="34" Padding="8,0" FontSize="11.5"/>
                   </Grid>
                 </StackPanel>
-                <StackPanel Margin="0,0,0,8">
+
+                <StackPanel x:Name="StoreAppEnvKeyRow6" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvSlotLabel6" Text="API Key 6" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1863,9 +1848,28 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <Border Height="1" Background="#E2E8F0" Margin="0,6,0,10"/>
+                <Button x:Name="StoreAppEnvAddKeyBtn" Style="{StaticResource SoftAccentBtn}" Content="＋ Thêm ô API Key" Height="32" Padding="13,0" FontSize="12" HorizontalAlignment="Left" Margin="0,0,0,10"/>
 
-                <TextBlock Text="6 Base URL lưu dạng TEN_BASE_URL=url trong tệp .env:" FontSize="12" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,8"/>
+                <Border x:Name="StoreAppEnvChannelWizardPanel" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,2,0,10" Visibility="Collapsed">
+                  <StackPanel>
+                    <TextBlock x:Name="StoreAppEnvChannelWizardTitle" Text="Kết nối Fanpage và Google Sheet &amp; YouTube" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E3A8A"/>
+                    <TextBlock x:Name="StoreAppEnvChannelWizardDesc" Text="Lưu các ô vừa điền, rồi đăng nhập và cấp quyền cho từng nền tảng. Em Trợ Lý tự lưu Fanpage, Sheet và kênh YouTube sau khi kết nối." FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,3,0,6"/>
+                    <TextBlock x:Name="StoreAppEnvSocialStatusText" FontSize="11.5" Foreground="#1E3A8A" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <WrapPanel>
+                      <Button x:Name="StoreAppEnvChannelWizardBtn" Style="{StaticResource PrimaryBtn}" Content="Lưu và kết nối kênh" Height="36" Padding="16,0"/>
+                      <Button x:Name="StoreAppEnvOpenSheetBtn" Style="{StaticResource SecondaryBtn}" Content="Mở Google Sheet duyệt bài" Height="36" Padding="12,0" Margin="8,0,0,0" Visibility="Collapsed"/>
+                      <Button x:Name="StoreAppEnvOpenDashboardBtn" Style="{StaticResource SecondaryBtn}" Content="Mở Bảng điều khiển AI" Height="36" Padding="12,0" Margin="8,0,0,0" Visibility="Collapsed"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+
+                <Button x:Name="StoreAppEnvAdvancedBtn" Style="{StaticResource SecondaryBtn}" Content="▸ Mở rộng Base URL (tùy chọn)" Height="34" Padding="12,0" FontSize="12" HorizontalAlignment="Left" Margin="0,2,0,8"/>
+                <StackPanel x:Name="StoreAppEnvAdvancedPanel" Visibility="Collapsed">
+                  <TextBlock x:Name="StoreAppEnvAdvancedHint" Text="Có thể để trống các Base URL khi dùng địa chỉ API mặc định. Bấm ＋ nếu cần thêm nhiều Base URL." FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                <Border Height="1" Background="#E2E8F0" Margin="0,2,0,10"/>
+
+                <TextBlock Text="Base URL lưu dạng TEN_BASE_URL=url trong tệp .env:" FontSize="12" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,8"/>
 
                 <Grid Margin="0,0,0,4">
                   <Grid.ColumnDefinitions>
@@ -1879,7 +1883,7 @@ $xamlText = @'
                   <TextBlock Grid.Column="2" Text="Địa chỉ Base URL (http:// hoặc https://)" FontSize="11" FontWeight="SemiBold" Foreground="#64748B"/>
                 </Grid>
 
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvUrlRow1" Margin="0,0,0,8">
                   <TextBlock x:Name="StoreAppEnvUrlLabel1" Text="Base URL 1" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1895,7 +1899,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvUrlRow2" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvUrlLabel2" Text="Base URL 2" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1911,7 +1915,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <StackPanel Margin="0,0,0,6">
+                <StackPanel x:Name="StoreAppEnvUrlRow3" Margin="0,0,0,6" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvUrlLabel3" Text="Base URL 3" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1927,7 +1931,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
 
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvUrlRow4" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvUrlLabel4" Text="Base URL 4" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1942,7 +1946,7 @@ $xamlText = @'
                     <Button x:Name="StoreAppEnvUrlClearBtn4" Grid.Column="4" Style="{StaticResource SecondaryBtn}" Content="Xóa" Height="34" Padding="8,0" FontSize="11.5"/>
                   </Grid>
                 </StackPanel>
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel x:Name="StoreAppEnvUrlRow5" Margin="0,0,0,8" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvUrlLabel5" Text="Base URL 5" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1957,7 +1961,7 @@ $xamlText = @'
                     <Button x:Name="StoreAppEnvUrlClearBtn5" Grid.Column="4" Style="{StaticResource SecondaryBtn}" Content="Xóa" Height="34" Padding="8,0" FontSize="11.5"/>
                   </Grid>
                 </StackPanel>
-                <StackPanel Margin="0,0,0,6">
+                <StackPanel x:Name="StoreAppEnvUrlRow6" Margin="0,0,0,6" Visibility="Collapsed">
                   <TextBlock x:Name="StoreAppEnvUrlLabel6" Text="Base URL 6" FontSize="11" Foreground="#64748B" Margin="0,0,0,3"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -1972,6 +1976,8 @@ $xamlText = @'
                     <Button x:Name="StoreAppEnvUrlClearBtn6" Grid.Column="4" Style="{StaticResource SecondaryBtn}" Content="Xóa" Height="34" Padding="8,0" FontSize="11.5"/>
                   </Grid>
                 </StackPanel>
+
+                <Button x:Name="StoreAppEnvAddUrlBtn" Style="{StaticResource SoftAccentBtn}" Content="＋ Thêm ô Base URL" Height="32" Padding="13,0" FontSize="12" HorizontalAlignment="Left" Margin="0,2,0,8"/>
 
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Tệp .env của ứng dụng trên máy" Margin="0,10,0,4"/>
                 <Grid Margin="0,0,0,6">
@@ -2433,6 +2439,12 @@ $storeAppEnvShowCheck = Get-Ui 'StoreAppEnvShowCheck'
 $storeAppEnvCloseBtn = Get-Ui 'StoreAppEnvCloseBtn'
 $storeAppEnvReloadBtn = Get-Ui 'StoreAppEnvReloadBtn'
 $storeAppEnvSaveBtn = Get-Ui 'StoreAppEnvSaveBtn'
+$storeAppEnvAddKeyBtn = Get-Ui 'StoreAppEnvAddKeyBtn'
+$storeAppEnvAddUrlBtn = Get-Ui 'StoreAppEnvAddUrlBtn'
+$storeAppEnvKeyRows = @((Get-Ui 'StoreAppEnvKeyRow1'), (Get-Ui 'StoreAppEnvKeyRow2'), (Get-Ui 'StoreAppEnvKeyRow3'), (Get-Ui 'StoreAppEnvKeyRow4'), (Get-Ui 'StoreAppEnvKeyRow5'), (Get-Ui 'StoreAppEnvKeyRow6'))
+$storeAppEnvUrlRows = @((Get-Ui 'StoreAppEnvUrlRow1'), (Get-Ui 'StoreAppEnvUrlRow2'), (Get-Ui 'StoreAppEnvUrlRow3'), (Get-Ui 'StoreAppEnvUrlRow4'), (Get-Ui 'StoreAppEnvUrlRow5'), (Get-Ui 'StoreAppEnvUrlRow6'))
+$script:storeEnvVisibleKeyCount = 1
+$script:storeEnvVisibleUrlCount = 1
 $storeAppEnvSlotLabels = @((Get-Ui 'StoreAppEnvSlotLabel1'), (Get-Ui 'StoreAppEnvSlotLabel2'), (Get-Ui 'StoreAppEnvSlotLabel3'), (Get-Ui 'StoreAppEnvSlotLabel4'), (Get-Ui 'StoreAppEnvSlotLabel5'), (Get-Ui 'StoreAppEnvSlotLabel6'))
 $storeAppEnvKeyNames = @((Get-Ui 'StoreAppEnvKeyName1'), (Get-Ui 'StoreAppEnvKeyName2'), (Get-Ui 'StoreAppEnvKeyName3'), (Get-Ui 'StoreAppEnvKeyName4'), (Get-Ui 'StoreAppEnvKeyName5'), (Get-Ui 'StoreAppEnvKeyName6'))
 $storeAppEnvKeyVals = @(
@@ -3539,10 +3551,12 @@ function Get-StoreAppEnvSocialChannelSummary($EnvState) {
   $facebook = if ($pageId -and $pageToken) {
     if (-not $pageName) { $pageName = $pageId }
     "Fanpage đã lưu: $pageName"
-  } elseif ($facebookMissing.Count) {
-    "Fanpage: cần điền $($facebookMissing -join ', ')."
+  } elseif ($pageToken) {
+    'Fanpage: đã có META_ACCESS_TOKEN — bấm Lưu và kết nối kênh để tự nhận Fanpage.'
+  } elseif (-not $facebookMissing.Count) {
+    'Fanpage: đã có Meta App ID/Secret — hãy cấp quyền và chọn trang.'
   } else {
-    'Fanpage: đã có khóa, hãy cấp quyền và chọn trang.'
+    'Fanpage: chỉ cần dán META_ACCESS_TOKEN (Generate Access Token) ở ô 1.'
   }
 
   $googleMissing = @(Get-MissingLabels @('GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET'))
@@ -3576,11 +3590,11 @@ function Get-StoreAppEnvFanpageSummary($EnvState) {
   $fbLine = if ($token -and $pageId) {
     "Fanpage đã kết nối: $pageName ($pageId)"
   } elseif ($token) {
-    'Đã có Page Token — bấm "Lưu & Kết nối Fanpage" để kiểm tra và tự nhận Page ID.'
+    'Đã có META_ACCESS_TOKEN — hệ thống sẽ tự nhận Page ID & Tên Fanpage ngay khi kết nối / chạy.'
   } elseif ($appId -and $appSecret) {
-    'Đã có Meta App ID/Secret — bấm "Lưu & Kết nối Fanpage" để đăng nhập Facebook (OAuth).'
+    'Đã có Meta App ID/Secret — có thể đăng nhập OAuth trên Bảng điều khiển.'
   } else {
-    'Chưa kết nối Fanpage: dán Page Access Token (ô 1) hoặc điền Meta App ID/Secret (ô 2–3).'
+    'Chưa kết nối Fanpage: chỉ cần dán mã Generate Access Token vào ô META_ACCESS_TOKEN duy nhất ở trên.'
   }
   $modeTxt = if ($dryRun -ieq 'false') { 'LIVE (Trả lời thật)' } else { 'DRY-RUN (Thử nghiệm an toàn)' }
   $runTxt = if ($paused -ieq 'false') { 'Đang chạy' } else { 'Đang tạm dừng (PAUSED)' }
@@ -3615,6 +3629,33 @@ function Update-StoreAppEnvSocialConnectionState($EnvState) {
   }
 }
 
+function Update-StoreAppEnvVisibleRows {
+  for ($i = 0; $i -lt 6; $i++) {
+    if ($i -lt $storeAppEnvKeyRows.Count -and $storeAppEnvKeyRows[$i]) {
+      $storeAppEnvKeyRows[$i].Visibility = if ($i -lt $script:storeEnvVisibleKeyCount) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($i -lt $storeAppEnvUrlRows.Count -and $storeAppEnvUrlRows[$i]) {
+      $storeAppEnvUrlRows[$i].Visibility = if ($i -lt $script:storeEnvVisibleUrlCount) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+  }
+  if ($storeAppEnvAddKeyBtn) {
+    if ($script:storeEnvVisibleKeyCount -lt 6) {
+      $storeAppEnvAddKeyBtn.Content = "＋ Thêm ô API Key ($($script:storeEnvVisibleKeyCount)/6)"
+      $storeAppEnvAddKeyBtn.Visibility = [System.Windows.Visibility]::Visible
+    } else {
+      $storeAppEnvAddKeyBtn.Visibility = [System.Windows.Visibility]::Collapsed
+    }
+  }
+  if ($storeAppEnvAddUrlBtn) {
+    if ($script:storeEnvVisibleUrlCount -lt 6) {
+      $storeAppEnvAddUrlBtn.Content = "＋ Thêm ô Base URL ($($script:storeEnvVisibleUrlCount)/6)"
+      $storeAppEnvAddUrlBtn.Visibility = [System.Windows.Visibility]::Visible
+    } else {
+      $storeAppEnvAddUrlBtn.Visibility = [System.Windows.Visibility]::Collapsed
+    }
+  }
+}
+
 function Show-StoreAppEnvEditor($App) {
   if (-not $storeAppEnvPanel -or -not $App) { return }
   $script:storeEnvApp = $App
@@ -3637,20 +3678,20 @@ function Show-StoreAppEnvEditor($App) {
   }
   if ($storeAppEnvSubtitle) {
     $storeAppEnvSubtitle.Text = if ($isSocialPublisher) {
-      'Để đăng lên Fanpage và YouTube sau khi duyệt trên Google Sheet, điền 4 ô bắt buộc bên dưới. Google Cloud cần bật Google Sheets API và YouTube Data API v3.'
+      'Fanpage chỉ cần 1 ô META_ACCESS_TOKEN; Google Sheet & YouTube cần Client ID + Secret để tạo và đọc bảng lịch đăng. Nếu cần đăng thêm TikTok, bấm "＋ Thêm ô API Key".'
     } elseif ($isFanpageAutoReply) {
-      'Kết nối Fanpage bằng Page Access Token (ô 1) hoặc Meta OAuth (ô 2–3), sau đó mở Bảng điều khiển Web cục bộ để chỉnh kho tri thức, bật trả lời bình luận/inbox và báo cáo Telegram.'
+      'Chỉ cần dán 1 ô duy nhất META_ACCESS_TOKEN (Generate Access Token) là chạy được ngay. Nếu cần thêm khóa riêng, bấm "＋ Thêm ô API Key".'
     } else {
-      'Thiết lập tối đa 6 API Key và 6 Base URL kết nối ứng dụng ngoài. Có thể sửa tên biến và thay đổi giá trị bất kỳ lúc nào rồi bấm Lưu.'
+      'Mặc định hiển thị gọn 1 ô cần dùng — bấm "＋ Thêm ô API Key" nếu cần thêm khóa mở rộng (tối đa 6 khóa & 6 Base URL).'
     }
   }
   if ($storeAppEnvKeySectionLabel) {
     $storeAppEnvKeySectionLabel.Text = if ($isSocialPublisher) {
-      'Bắt buộc: Meta App ID/Secret + Google OAuth Client ID/Secret'
+      'Khóa kết nối chính (1 ô Fanpage + 2 ô Google Sheet & YouTube):'
     } elseif ($isFanpageAutoReply) {
-      'Khóa kết nối Fanpage & AI (4 ô chính — mở rộng bên dưới nếu dùng Webhook/Base URL riêng):'
+      'Khóa kết nối Fanpage (chỉ cần 1 ô META_ACCESS_TOKEN):'
     } else {
-      '6 API Key lưu dạng TEN_API_KEY=ma_key trong tệp .env:'
+      'Danh sách API Key lưu trong tệp .env:'
     }
   }
   if ($storeAppEnvChannelWizardTitle) {
@@ -3662,50 +3703,51 @@ function Show-StoreAppEnvEditor($App) {
   }
   if ($storeAppEnvChannelWizardDesc) {
     $storeAppEnvChannelWizardDesc.Text = if ($isFanpageAutoReply) {
-      'Lưu cấu hình .env, kết nối Fanpage qua Token hoặc Facebook OAuth, rồi mở Bảng điều khiển AI tại http://127.0.0.1:8825.'
+      'Dán META_ACCESS_TOKEN ở ô trên rồi bấm Lưu, hoặc mở Bảng điều khiển AI tại http://127.0.0.1:8825 để chọn Page và bật trả lời tự động.'
     } else {
-      'Lưu các ô vừa điền, rồi đăng nhập và cấp quyền cho từng nền tảng. Em Trợ Lý tự lưu Fanpage, Sheet và kênh YouTube sau khi kết nối.'
+      'Lưu các ô vừa điền rồi bấm kết nối: Em Trợ Lý tự nhận Fanpage từ META_ACCESS_TOKEN và mở cấp quyền Google Sheet / YouTube.'
     }
   }
   if ($storeAppEnvChannelWizardBtn) {
     $storeAppEnvChannelWizardBtn.Content = if ($isFanpageAutoReply) {
-      'Lưu & Kết nối Fanpage'
+      'Lưu & Kiểm tra Fanpage'
     } else {
       'Lưu và kết nối kênh'
     }
   }
   if ($storeAppEnvAdvancedHint) {
-    $storeAppEnvAdvancedHint.Text = if ($isFanpageAutoReply) {
-      'Ô 5–6 dùng cho Webhook Verify Token / CRM ngoài. Các Base URL mặc định để trống nếu dùng Graph API & AI mặc định.'
-    } else {
-      'Chỉ điền khóa TikTok nếu muốn đăng lên TikTok. Có thể để trống các Base URL khi dùng API mặc định.'
-    }
+    $storeAppEnvAdvancedHint.Text = 'Có thể để trống các Base URL khi dùng địa chỉ API mặc định. Bấm "＋ Thêm ô Base URL" nếu cần thêm nhiều endpoint.'
   }
   if ($storeAppEnvPathBox) { $storeAppEnvPathBox.Text = [string]$envState.EnvPath }
   if ($storeAppEnvChannelWizardPanel) {
     $storeAppEnvChannelWizardPanel.Visibility = if ($showChannelWizard) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
   }
-  $storeAppEnvAdvancedBtn.Visibility = $storeAppEnvChannelWizardPanel.Visibility
-  $storeAppEnvAdvancedHint.Visibility = $storeAppEnvChannelWizardPanel.Visibility
-  $storeAppEnvAdvancedBtn.Content = '▸ Mở rộng'
-  $storeAppEnvAdvancedPanel.Visibility = if ($showChannelWizard) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
   if ($isSocialPublisher) { Update-StoreAppEnvSocialConnectionState $envState }
   elseif ($isFanpageAutoReply) { Update-StoreAppEnvFanpageConnectionState $envState }
 
+  $minVisibleKeys = if ($isSocialPublisher) { 3 } else { 1 }
+  $highestConfiguredKey = 0
+  $highestConfiguredUrl = 0
+
   for ($i = 0; $i -lt 6; $i++) {
     $slot = if ($i -lt $envState.Slots.Count) { $envState.Slots[$i] } else { $null }
+    $slotVal = if ($slot -and $slot.KeyValue) { [string]$slot.KeyValue } else { '' }
+    if (-not [string]::IsNullOrWhiteSpace($slotVal)) { $highestConfiguredKey = $i + 1 }
     if ($storeAppEnvSlotLabels[$i]) {
       $storeAppEnvSlotLabels[$i].Text = if ($slot -and $slot.Label) { [string]$slot.Label } else { "API Key $($i + 1)" }
     }
     if ($storeAppEnvKeyNames[$i]) {
-      $storeAppEnvKeyNames[$i].IsReadOnly = $showChannelWizard
+      $lockName = ($isFanpageAutoReply -and $i -eq 0) -or ($isSocialPublisher -and $i -lt 3)
+      $storeAppEnvKeyNames[$i].IsReadOnly = $lockName
       $storeAppEnvKeyNames[$i].Text = if ($slot -and $slot.KeyName) { [string]$slot.KeyName } else { "API_KEY_$($i + 1)" }
     }
     if ($storeAppEnvKeyVals[$i]) {
-      $storeAppEnvKeyVals[$i].Text = if ($slot -and $slot.KeyValue) { [string]$slot.KeyValue } else { '' }
+      $storeAppEnvKeyVals[$i].Text = $slotVal
     }
 
     $uslot = if ($i -lt $envState.UrlSlots.Count) { $envState.UrlSlots[$i] } else { $null }
+    $uVal = if ($uslot -and $uslot.KeyValue) { [string]$uslot.KeyValue } else { '' }
+    if (-not [string]::IsNullOrWhiteSpace($uVal)) { $highestConfiguredUrl = $i + 1 }
     if ($storeAppEnvUrlLabels[$i]) {
       $storeAppEnvUrlLabels[$i].Text = if ($uslot -and $uslot.Label) { [string]$uslot.Label } else { "Base URL $($i + 1)" }
     }
@@ -3713,8 +3755,19 @@ function Show-StoreAppEnvEditor($App) {
       $storeAppEnvUrlNames[$i].Text = if ($uslot -and $uslot.KeyName) { [string]$uslot.KeyName } else { "BASE_URL_$($i + 1)" }
     }
     if ($storeAppEnvUrlVals[$i]) {
-      $storeAppEnvUrlVals[$i].Text = if ($uslot -and $uslot.KeyValue) { [string]$uslot.KeyValue } else { '' }
+      $storeAppEnvUrlVals[$i].Text = $uVal
     }
+  }
+
+  $script:storeEnvVisibleKeyCount = [Math]::Min(6, [Math]::Max($minVisibleKeys, $highestConfiguredKey))
+  $script:storeEnvVisibleUrlCount = [Math]::Min(6, [Math]::Max(1, $highestConfiguredUrl))
+  Update-StoreAppEnvVisibleRows
+
+  if ($storeAppEnvAdvancedBtn) {
+    $storeAppEnvAdvancedBtn.Visibility = [System.Windows.Visibility]::Visible
+    $expandUrls = ($highestConfiguredUrl -gt 0)
+    $storeAppEnvAdvancedPanel.Visibility = if ($expandUrls) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $storeAppEnvAdvancedBtn.Content = if ($expandUrls) { '▾ Thu gọn Base URL & đường dẫn .env' } else { '▸ Mở rộng Base URL & đường dẫn .env (tùy chọn)' }
   }
   Update-StoreAppEnvRevealState
   if ($storeAppEnvStatusText) {
@@ -7985,10 +8038,26 @@ if ($storeAppEnvReloadBtn) {
 if ($storeAppEnvSaveBtn) {
   $storeAppEnvSaveBtn.Add_Click({ Invoke-SaveStoreAppEnv })
 }
+if ($storeAppEnvAddKeyBtn) {
+  $storeAppEnvAddKeyBtn.Add_Click({
+    if ($script:storeEnvVisibleKeyCount -lt 6) {
+      $script:storeEnvVisibleKeyCount++
+      Update-StoreAppEnvVisibleRows
+    }
+  })
+}
+if ($storeAppEnvAddUrlBtn) {
+  $storeAppEnvAddUrlBtn.Add_Click({
+    if ($script:storeEnvVisibleUrlCount -lt 6) {
+      $script:storeEnvVisibleUrlCount++
+      Update-StoreAppEnvVisibleRows
+    }
+  })
+}
 $storeAppEnvAdvancedBtn.Add_Click({
   $show = $storeAppEnvAdvancedPanel.Visibility -eq [System.Windows.Visibility]::Collapsed
   $storeAppEnvAdvancedPanel.Visibility = if ($show) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-  $storeAppEnvAdvancedBtn.Content = if ($show) { '▾ Thu gọn' } else { '▸ Mở rộng' }
+  $storeAppEnvAdvancedBtn.Content = if ($show) { '▾ Thu gọn Base URL & đường dẫn .env' } else { '▸ Mở rộng Base URL & đường dẫn .env (tùy chọn)' }
 })
 $storeAppEnvOpenSheetBtn.Add_Click({
   $sheetUrl = [string]$storeAppEnvOpenSheetBtn.Tag

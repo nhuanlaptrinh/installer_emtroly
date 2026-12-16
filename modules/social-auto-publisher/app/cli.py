@@ -411,8 +411,36 @@ def multipart(parts: list[tuple[str, str, bytes, str]], fields: dict[str, str]) 
 
 def post_facebook(title: str, description: str, media: Path, env: dict[str, str]) -> dict:
     page_id, token = env.get("META_PAGE_ID", "").strip(), env.get("META_ACCESS_TOKEN", "").strip()
-    if not page_id or not token:
-        raise RuntimeError("Thiếu META_PAGE_ID hoặc META_ACCESS_TOKEN.")
+    if not token:
+        raise RuntimeError("Thiếu META_ACCESS_TOKEN.")
+    if not page_id:
+        try:
+            accts = request_json(
+                f"https://graph.facebook.com/{GRAPH_VERSION}/me/accounts?"
+                + urllib.parse.urlencode({"fields": "id,name,access_token", "access_token": token, "limit": "25"})
+            )
+            items = accts.get("data") if isinstance(accts.get("data"), list) else []
+            if items and isinstance(items[0], dict) and items[0].get("id"):
+                page_id = str(items[0]["id"]).strip()
+                token = str(items[0].get("access_token") or token).strip()
+                page_name = str(items[0].get("name") or page_id).strip()
+                write_env_updates({"META_PAGE_ID": page_id, "META_PAGE_NAME": page_name, "META_ACCESS_TOKEN": token})
+                env["META_PAGE_ID"] = page_id
+                env["META_ACCESS_TOKEN"] = token
+        except Exception:
+            pass
+    if not page_id:
+        me = request_json(
+            f"https://graph.facebook.com/{GRAPH_VERSION}/me?"
+            + urllib.parse.urlencode({"fields": "id,name", "access_token": token})
+        )
+        page_id = str(me.get("id") or "").strip()
+        if page_id:
+            page_name = str(me.get("name") or page_id).strip()
+            write_env_updates({"META_PAGE_ID": page_id, "META_PAGE_NAME": page_name})
+            env["META_PAGE_ID"] = page_id
+    if not page_id:
+        raise RuntimeError("Không xác định được META_PAGE_ID từ META_ACCESS_TOKEN.")
     base = f"https://graph.facebook.com/{GRAPH_VERSION}/{urllib.parse.quote(page_id, safe='')}"
     if media.is_file() and media.suffix.lower() in {".jpg", ".jpeg", ".png", ".gif", ".webp"}:
         endpoint = base + "/photos"

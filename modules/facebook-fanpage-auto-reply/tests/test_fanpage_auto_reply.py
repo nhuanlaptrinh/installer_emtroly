@@ -464,6 +464,30 @@ class FanpageCoreTests(unittest.TestCase):
         release_worker_lock(self.root)
         self.assertFalse(get_worker_status(self.root)["running"])
 
+    def test_method1_single_token_auto_discovers_page_id_on_poll(self) -> None:
+        # Only META_ACCESS_TOKEN is filled (META_PAGE_ID left blank) -> auto-discovers page & replies!
+        update_env_file(
+            self.root / ".env",
+            {"META_ACCESS_TOKEN": "single_box_tok", "PAUSED": "false", "DRY_RUN": "false"},
+            remove_keys=("META_PAGE_ID", "META_PAGE_NAME"),
+        )
+        cfg = AppConfig.load(self.root)
+        self.assertEqual(cfg.meta_page_id, "")
+        now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+        graph = FakeGraphClient(
+            posts=[{"id": "p_m1", "message": "Bài test 1 ô"}],
+            comments_by_post={
+                "p_m1": [{"id": "c_m1", "message": "Cho hỏi giá ạ", "from": {"id": "u_9", "name": "Hùng"}, "created_time": now.isoformat()}]
+            },
+        )
+        ai = FakeAIClient(reply="Dạ shop tư vấn ngay ạ!")
+        engine = FanpageEngine(cfg, self.db, graph_client=graph, ai_client=ai)
+        res = engine.process_poll_cycle(now=now)
+        self.assertEqual(res["comments_replied"], 1)
+        reloaded = AppConfig.load(self.root)
+        self.assertEqual(reloaded.meta_page_id, "page_201")
+        self.assertEqual(reloaded.meta_page_name, "Fanpage Thời Trang A")
+
     def test_knowledge_path_traversal_sanitized(self) -> None:
         ensure_default_knowledge(self.cfg.knowledge_dir)
         saved = save_knowledge_file(self.cfg.knowledge_dir, "../../evil.txt", "safe")

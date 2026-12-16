@@ -9,7 +9,7 @@ from typing import Any
 
 from . import BOT_ECHO_METADATA
 from .ai_reply import AIReplyClient, forward_crm_webhook
-from .config import AppConfig
+from .config import AppConfig, update_env_file
 from .database import FanpageDatabase, hash_psid, parse_iso, utc_now
 from .graph_api import MetaGraphClient
 from .history_archive import append_conversation_turn
@@ -304,7 +304,34 @@ class FanpageEngine:
         if self.config.paused and not force:
             stats["skipped_reason"] = "PAUSED"
             return stats
-        if not self.config.meta_access_token or not self.config.meta_page_id:
+        if not self.config.meta_access_token:
+            stats["skipped_reason"] = "MISSING_META_CREDENTIALS"
+            return stats
+        if not self.config.meta_page_id:
+            try:
+                resolved = self.graph.resolve_smart_token(
+                    self.config.meta_access_token,
+                    app_id=self.config.oauth_app_id,
+                    app_secret=self.config.oauth_app_secret,
+                )
+                pages = list(resolved.get("pages") or [])
+                if pages:
+                    picked = pages[0]
+                    self.config.meta_page_id = picked["page_id"]
+                    self.config.meta_page_name = picked["page_name"]
+                    self.config.meta_access_token = picked["access_token"]
+                    update_env_file(
+                        self.config.env_path,
+                        {
+                            "META_ACCESS_TOKEN": picked["access_token"],
+                            "META_PAGE_ID": picked["page_id"],
+                            "META_PAGE_NAME": picked["page_name"],
+                            "BRAND_NAME": picked["page_name"],
+                        },
+                    )
+            except Exception as exc:
+                self.db.log_activity("ERROR", "auto_discover_page_error", str(exc))
+        if not self.config.meta_page_id:
             stats["skipped_reason"] = "MISSING_META_CREDENTIALS"
             return stats
 
