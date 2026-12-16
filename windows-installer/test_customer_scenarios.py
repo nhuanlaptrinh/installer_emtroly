@@ -1007,7 +1007,7 @@ Write-Output 'WIZARD_BRAND_NEW_USER_UI_OK'
             shutil.rmtree(oc_root)
             npm_global_pkg = roaming / "npm/node_modules/openclaw"
             npm_global_pkg.mkdir(parents=True)
-            (npm_global_pkg / "package.json").write_text(json.dumps({"version": "2026.12.5"}), encoding="utf-8")
+            (npm_global_pkg / "package.json").write_text(json.dumps({"version": "2027.1.0"}), encoding="utf-8")
             ext_oc_res = run_ps(
                 f'. ([ScriptBlock]::Create([IO.File]::ReadAllText("{ROOT / "windows-installer/wizard-helpers.ps1"}", [Text.Encoding]::UTF8)))\n'
                 f'$v = Get-EmTroLyOpenClawVersionInfo -PayloadRoot "{ROOT}"\n'
