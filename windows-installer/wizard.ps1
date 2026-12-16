@@ -1812,12 +1812,13 @@ $xamlText = @'
 
                 <Border x:Name="StoreAppEnvChannelWizardPanel" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,4,0,10" Visibility="Collapsed">
                   <StackPanel>
-                    <TextBlock Text="Kết nối Fanpage và Google Sheet &amp; YouTube" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E3A8A"/>
-                    <TextBlock Text="Lưu các ô vừa điền, rồi đăng nhập và cấp quyền cho từng nền tảng. Em Trợ Lý tự lưu Fanpage, Sheet và kênh YouTube sau khi kết nối." FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,3,0,6"/>
+                    <TextBlock x:Name="StoreAppEnvChannelWizardTitle" Text="Kết nối Fanpage và Google Sheet &amp; YouTube" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E3A8A"/>
+                    <TextBlock x:Name="StoreAppEnvChannelWizardDesc" Text="Lưu các ô vừa điền, rồi đăng nhập và cấp quyền cho từng nền tảng. Em Trợ Lý tự lưu Fanpage, Sheet và kênh YouTube sau khi kết nối." FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,3,0,6"/>
                     <TextBlock x:Name="StoreAppEnvSocialStatusText" FontSize="11.5" Foreground="#1E3A8A" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <WrapPanel>
                       <Button x:Name="StoreAppEnvChannelWizardBtn" Style="{StaticResource PrimaryBtn}" Content="Lưu và kết nối kênh" Height="36" Padding="16,0"/>
                       <Button x:Name="StoreAppEnvOpenSheetBtn" Style="{StaticResource SecondaryBtn}" Content="Mở Google Sheet duyệt bài" Height="36" Padding="12,0" Margin="8,0,0,0" Visibility="Collapsed"/>
+                      <Button x:Name="StoreAppEnvOpenDashboardBtn" Style="{StaticResource SecondaryBtn}" Content="Mở Bảng điều khiển AI" Height="36" Padding="12,0" Margin="8,0,0,0" Visibility="Collapsed"/>
                     </WrapPanel>
                   </StackPanel>
                 </Border>
@@ -2412,8 +2413,11 @@ $storeVideoHideLogBtn = Get-Ui 'StoreVideoHideLogBtn'
 $storeVideoOpenStudioBtn = Get-Ui 'StoreVideoOpenStudioBtn'
 $storeAppEnvPanel = Get-Ui 'StoreAppEnvPanel'
 $storeAppEnvChannelWizardPanel = Get-Ui 'StoreAppEnvChannelWizardPanel'
+$storeAppEnvChannelWizardTitle = Get-Ui 'StoreAppEnvChannelWizardTitle'
+$storeAppEnvChannelWizardDesc = Get-Ui 'StoreAppEnvChannelWizardDesc'
 $storeAppEnvSocialStatusText = Get-Ui 'StoreAppEnvSocialStatusText'
 $storeAppEnvOpenSheetBtn = Get-Ui 'StoreAppEnvOpenSheetBtn'
+$storeAppEnvOpenDashboardBtn = Get-Ui 'StoreAppEnvOpenDashboardBtn'
 $storeAppEnvAdvancedBtn = Get-Ui 'StoreAppEnvAdvancedBtn'
 $storeAppEnvAdvancedPanel = Get-Ui 'StoreAppEnvAdvancedPanel'
 $storeAppEnvAdvancedHint = Get-Ui 'StoreAppEnvAdvancedHint'
@@ -3558,6 +3562,44 @@ function Get-StoreAppEnvSocialChannelSummary($EnvState) {
   return "$facebook`n$google"
 }
 
+function Get-StoreAppEnvFanpageSummary($EnvState) {
+  $values = $EnvState.AllValues
+  $token = ([string]$values['META_ACCESS_TOKEN']).Trim()
+  $pageId = ([string]$values['META_PAGE_ID']).Trim()
+  $pageName = ([string]$values['META_PAGE_NAME']).Trim()
+  $appId = ([string]$values['META_APP_ID']).Trim()
+  $appSecret = ([string]$values['META_APP_SECRET']).Trim()
+  $dryRun = ([string]$values['DRY_RUN']).Trim()
+  $paused = ([string]$values['PAUSED']).Trim()
+  if (-not $pageName) { $pageName = $pageId }
+
+  $fbLine = if ($token -and $pageId) {
+    "Fanpage đã kết nối: $pageName ($pageId)"
+  } elseif ($token) {
+    'Đã có Page Token — bấm "Lưu & Kết nối Fanpage" để kiểm tra và tự nhận Page ID.'
+  } elseif ($appId -and $appSecret) {
+    'Đã có Meta App ID/Secret — bấm "Lưu & Kết nối Fanpage" để đăng nhập Facebook (OAuth).'
+  } else {
+    'Chưa kết nối Fanpage: dán Page Access Token (ô 1) hoặc điền Meta App ID/Secret (ô 2–3).'
+  }
+  $modeTxt = if ($dryRun -ieq 'false') { 'LIVE (Trả lời thật)' } else { 'DRY-RUN (Thử nghiệm an toàn)' }
+  $runTxt = if ($paused -ieq 'false') { 'Đang chạy' } else { 'Đang tạm dừng (PAUSED)' }
+  return "$fbLine`nTrạng thái worker: $runTxt · Chế độ: $modeTxt"
+}
+
+function Update-StoreAppEnvFanpageConnectionState($EnvState) {
+  if ($storeAppEnvSocialStatusText) {
+    $storeAppEnvSocialStatusText.Text = Get-StoreAppEnvFanpageSummary $EnvState
+  }
+  if ($storeAppEnvOpenSheetBtn) {
+    $storeAppEnvOpenSheetBtn.Tag = $null
+    $storeAppEnvOpenSheetBtn.Visibility = [System.Windows.Visibility]::Collapsed
+  }
+  if ($storeAppEnvOpenDashboardBtn) {
+    $storeAppEnvOpenDashboardBtn.Visibility = [System.Windows.Visibility]::Visible
+  }
+}
+
 function Update-StoreAppEnvSocialConnectionState($EnvState) {
   $storeAppEnvSocialStatusText.Text = Get-StoreAppEnvSocialChannelSummary $EnvState
   $sheetId = ([string]$EnvState.AllValues['GOOGLE_SHEET_ID']).Trim()
@@ -3568,6 +3610,9 @@ function Update-StoreAppEnvSocialConnectionState($EnvState) {
     $storeAppEnvOpenSheetBtn.Tag = $null
     $storeAppEnvOpenSheetBtn.Visibility = [System.Windows.Visibility]::Collapsed
   }
+  if ($storeAppEnvOpenDashboardBtn) {
+    $storeAppEnvOpenDashboardBtn.Visibility = [System.Windows.Visibility]::Collapsed
+  }
 }
 
 function Show-StoreAppEnvEditor($App) {
@@ -3576,27 +3621,64 @@ function Show-StoreAppEnvEditor($App) {
   $envState = Get-EmTroLyAppEnvState -AppOrId $App
   $script:storeEnvLoadedNames = @($envState.LoadedSlotNames)
   $script:storeEnvLoadedUrlNames = @($envState.LoadedUrlSlotNames)
-  $showChannelWizard = ([string]$App.Id -eq 'social-auto-publisher')
+  $appIdLower = ([string]$App.Id).Trim().ToLowerInvariant()
+  $isSocialPublisher = ($appIdLower -eq 'social-auto-publisher')
+  $isFanpageAutoReply = ($appIdLower -eq 'fanpage-auto-reply')
+  $showChannelWizard = ($isSocialPublisher -or $isFanpageAutoReply)
 
   if ($storeAppEnvTitle) {
-    $storeAppEnvTitle.Text = if ($showChannelWizard) {
+    $storeAppEnvTitle.Text = if ($isSocialPublisher) {
       "Cấu hình nền tảng đăng bài · $($App.Name)"
+    } elseif ($isFanpageAutoReply) {
+      "Cấu hình Chăm Sóc Fanpage AI · $($App.Name)"
     } else {
       "API Key & Base URL (.env) · $($App.Name)"
     }
   }
   if ($storeAppEnvSubtitle) {
-    $storeAppEnvSubtitle.Text = if ($showChannelWizard) {
+    $storeAppEnvSubtitle.Text = if ($isSocialPublisher) {
       'Để đăng lên Fanpage và YouTube sau khi duyệt trên Google Sheet, điền 4 ô bắt buộc bên dưới. Google Cloud cần bật Google Sheets API và YouTube Data API v3.'
+    } elseif ($isFanpageAutoReply) {
+      'Kết nối Fanpage bằng Page Access Token (ô 1) hoặc Meta OAuth (ô 2–3), sau đó mở Bảng điều khiển Web cục bộ để chỉnh kho tri thức, bật trả lời bình luận/inbox và báo cáo Telegram.'
     } else {
       'Thiết lập tối đa 6 API Key và 6 Base URL kết nối ứng dụng ngoài. Có thể sửa tên biến và thay đổi giá trị bất kỳ lúc nào rồi bấm Lưu.'
     }
   }
   if ($storeAppEnvKeySectionLabel) {
-    $storeAppEnvKeySectionLabel.Text = if ($showChannelWizard) {
+    $storeAppEnvKeySectionLabel.Text = if ($isSocialPublisher) {
       'Bắt buộc: Meta App ID/Secret + Google OAuth Client ID/Secret'
+    } elseif ($isFanpageAutoReply) {
+      'Khóa kết nối Fanpage & AI (4 ô chính — mở rộng bên dưới nếu dùng Webhook/Base URL riêng):'
     } else {
       '6 API Key lưu dạng TEN_API_KEY=ma_key trong tệp .env:'
+    }
+  }
+  if ($storeAppEnvChannelWizardTitle) {
+    $storeAppEnvChannelWizardTitle.Text = if ($isFanpageAutoReply) {
+      'Kết nối Fanpage & Bảng điều khiển AI cục bộ'
+    } else {
+      'Kết nối Fanpage và Google Sheet & YouTube'
+    }
+  }
+  if ($storeAppEnvChannelWizardDesc) {
+    $storeAppEnvChannelWizardDesc.Text = if ($isFanpageAutoReply) {
+      'Lưu cấu hình .env, kết nối Fanpage qua Token hoặc Facebook OAuth, rồi mở Bảng điều khiển AI tại http://127.0.0.1:8825.'
+    } else {
+      'Lưu các ô vừa điền, rồi đăng nhập và cấp quyền cho từng nền tảng. Em Trợ Lý tự lưu Fanpage, Sheet và kênh YouTube sau khi kết nối.'
+    }
+  }
+  if ($storeAppEnvChannelWizardBtn) {
+    $storeAppEnvChannelWizardBtn.Content = if ($isFanpageAutoReply) {
+      'Lưu & Kết nối Fanpage'
+    } else {
+      'Lưu và kết nối kênh'
+    }
+  }
+  if ($storeAppEnvAdvancedHint) {
+    $storeAppEnvAdvancedHint.Text = if ($isFanpageAutoReply) {
+      'Ô 5–6 dùng cho Webhook Verify Token / CRM ngoài. Các Base URL mặc định để trống nếu dùng Graph API & AI mặc định.'
+    } else {
+      'Chỉ điền khóa TikTok nếu muốn đăng lên TikTok. Có thể để trống các Base URL khi dùng API mặc định.'
     }
   }
   if ($storeAppEnvPathBox) { $storeAppEnvPathBox.Text = [string]$envState.EnvPath }
@@ -3607,7 +3689,8 @@ function Show-StoreAppEnvEditor($App) {
   $storeAppEnvAdvancedHint.Visibility = $storeAppEnvChannelWizardPanel.Visibility
   $storeAppEnvAdvancedBtn.Content = '▸ Mở rộng'
   $storeAppEnvAdvancedPanel.Visibility = if ($showChannelWizard) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-  if ($showChannelWizard) { Update-StoreAppEnvSocialConnectionState $envState }
+  if ($isSocialPublisher) { Update-StoreAppEnvSocialConnectionState $envState }
+  elseif ($isFanpageAutoReply) { Update-StoreAppEnvFanpageConnectionState $envState }
 
   for ($i = 0; $i -lt 6; $i++) {
     $slot = if ($i -lt $envState.Slots.Count) { $envState.Slots[$i] } else { $null }
@@ -3693,6 +3776,9 @@ function Invoke-SaveStoreAppEnv([switch]$PassThru) {
       if ([string]$script:storeEnvApp.Id -eq 'social-auto-publisher') {
         $storeAppEnvStatusText.Text = '✓ Đã lưu cấu hình.'
         Update-StoreAppEnvSocialConnectionState $savedState
+      } elseif ([string]$script:storeEnvApp.Id -eq 'fanpage-auto-reply') {
+        $storeAppEnvStatusText.Text = '✓ Đã lưu cấu hình Fanpage AI.'
+        Update-StoreAppEnvFanpageConnectionState $savedState
       } else {
         $storeAppEnvStatusText.Text = "✓ Đã lưu $($savedState.ConfiguredCount)/6 API Key và $($savedState.ConfiguredUrlCount)/6 Base URL vào tệp .env ($($savedState.EnvPath))."
       }
@@ -6350,8 +6436,8 @@ function Invoke-StoreAppAction($App, [switch]$ForceReinstall) {
       Show-Info 'Một ứng dụng mở rộng đang được cài đặt/cập nhật. Vui lòng đợi ít giây rồi thử lại.' 'Đang xử lý'
       return
     }
-    $supportsGitHubUpdate = ([string]$App.Id -in @('mc-video', 'openmontage-video', 'social-auto-publisher')) -or (-not [string]::IsNullOrWhiteSpace([string]$App.UpdateSourceRepo))
-    $isOpenOnly = ([string]$App.Id -eq 'openmontage-video' -and $App.Installed -and -not $ForceReinstall)
+    $supportsGitHubUpdate = ([string]$App.Id -in @('mc-video', 'openmontage-video', 'social-auto-publisher', 'fanpage-auto-reply')) -or (-not [string]::IsNullOrWhiteSpace([string]$App.UpdateSourceRepo))
+    $isOpenOnly = ([string]$App.Id -in @('openmontage-video', 'fanpage-auto-reply') -and $App.Installed -and -not $ForceReinstall)
     $psExe = Join-Path $PSHOME 'powershell.exe'
     $scriptArgs = @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $scriptPath)
     if ($supportsGitHubUpdate -and $ForceReinstall) {
@@ -7911,25 +7997,75 @@ $storeAppEnvOpenSheetBtn.Add_Click({
   }
 })
 $window.Add_Activated({
-  if ($script:storeEnvApp -and $script:storeEnvApp.Id -eq 'social-auto-publisher' -and $storeAppEnvPanel.IsVisible) {
-    Update-StoreAppEnvSocialConnectionState (Get-EmTroLyAppEnvState -AppOrId $script:storeEnvApp)
+  if ($script:storeEnvApp -and $storeAppEnvPanel.IsVisible) {
+    if ($script:storeEnvApp.Id -eq 'social-auto-publisher') {
+      Update-StoreAppEnvSocialConnectionState (Get-EmTroLyAppEnvState -AppOrId $script:storeEnvApp)
+    } elseif ($script:storeEnvApp.Id -eq 'fanpage-auto-reply') {
+      Update-StoreAppEnvFanpageConnectionState (Get-EmTroLyAppEnvState -AppOrId $script:storeEnvApp)
+    }
   }
 })
-if ($storeAppEnvChannelWizardBtn) {
-  $storeAppEnvChannelWizardBtn.Add_Click({
+if ($storeAppEnvOpenDashboardBtn) {
+  $storeAppEnvOpenDashboardBtn.Add_Click({
     $targetApp = $script:storeEnvApp
-    if (-not $targetApp -or [string]$targetApp.Id -ne 'social-auto-publisher') { return }
+    if (-not $targetApp -or [string]$targetApp.Id -ne 'fanpage-auto-reply') { return }
     $savedState = Invoke-SaveStoreAppEnv -PassThru
     if (-not $savedState) { return }
     $appRoot = Split-Path -Parent ([string]$savedState.EnvPath)
-    $launcher = Join-Path $appRoot 'launch-channel-connector.ps1'
-    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
-      $repoLauncher = Join-Path $PayloadRoot 'modules\social-auto-publisher\launch-channel-connector.ps1'
-      if (Test-Path -LiteralPath $repoLauncher -PathType Leaf) { $launcher = $repoLauncher }
+    $dashLauncher = Join-Path $appRoot 'launch-dashboard.ps1'
+    if (-not (Test-Path -LiteralPath $dashLauncher -PathType Leaf)) {
+      $repoDashLauncher = Join-Path $PayloadRoot 'modules\facebook-fanpage-auto-reply\launch-dashboard.ps1'
+      if (Test-Path -LiteralPath $repoDashLauncher -PathType Leaf) { $dashLauncher = $repoDashLauncher }
     }
-    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
-      Show-Error "Chưa tìm thấy wizard kết nối kênh. Hãy cập nhật Đăng Bài Tự Động rồi thử lại."
+    if (-not (Test-Path -LiteralPath $dashLauncher -PathType Leaf)) {
+      Show-Error 'Chưa tìm thấy launch-dashboard.ps1. Hãy cài đặt hoặc cập nhật Chăm Sóc Fanpage AI trước.'
       return
+    }
+    $portRaw = ([string]$savedState.AllValues['DASHBOARD_PORT']).Trim()
+    $portNum = 8825
+    if ($portRaw -match '^\d+$') { $portNum = [int]$portRaw }
+    try {
+      $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+      $psi = New-Object System.Diagnostics.ProcessStartInfo
+      $psi.FileName = $psExe
+      $psi.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $dashLauncher + '" -AppRoot "' + $appRoot + '" -Port ' + $portNum
+      $psi.UseShellExecute = $false
+      $psi.CreateNoWindow = $true
+      [void][System.Diagnostics.Process]::Start($psi)
+    } catch {
+      Show-Error "Không mở được Bảng điều khiển Fanpage AI: $($_.Exception.Message)"
+    }
+  })
+}
+if ($storeAppEnvChannelWizardBtn) {
+  $storeAppEnvChannelWizardBtn.Add_Click({
+    $targetApp = $script:storeEnvApp
+    if (-not $targetApp) { return }
+    $appId = [string]$targetApp.Id
+    if ($appId -notin @('social-auto-publisher', 'fanpage-auto-reply')) { return }
+    $savedState = Invoke-SaveStoreAppEnv -PassThru
+    if (-not $savedState) { return }
+    $appRoot = Split-Path -Parent ([string]$savedState.EnvPath)
+    if ($appId -eq 'fanpage-auto-reply') {
+      $launcher = Join-Path $appRoot 'launch-fanpage-connector.ps1'
+      if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+        $repoLauncher = Join-Path $PayloadRoot 'modules\facebook-fanpage-auto-reply\launch-fanpage-connector.ps1'
+        if (Test-Path -LiteralPath $repoLauncher -PathType Leaf) { $launcher = $repoLauncher }
+      }
+      if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+        Show-Error 'Chưa tìm thấy wizard kết nối Fanpage. Hãy cài đặt hoặc cập nhật Chăm Sóc Fanpage AI rồi thử lại.'
+        return
+      }
+    } else {
+      $launcher = Join-Path $appRoot 'launch-channel-connector.ps1'
+      if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+        $repoLauncher = Join-Path $PayloadRoot 'modules\social-auto-publisher\launch-channel-connector.ps1'
+        if (Test-Path -LiteralPath $repoLauncher -PathType Leaf) { $launcher = $repoLauncher }
+      }
+      if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+        Show-Error "Chưa tìm thấy wizard kết nối kênh. Hãy cập nhật Đăng Bài Tự Động rồi thử lại."
+        return
+      }
     }
     try {
       $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'

@@ -152,6 +152,7 @@
     "zalo-silent-group-archive"
   ],
   "facebook-fanpage-auto-reply": [
+    "fanpage-auto-reply-windows",
     "core-social-messaging",
     "facebook-messenger-human-pause",
     "messenger-customer-history-archive",

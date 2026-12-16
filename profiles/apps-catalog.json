@@ -719,63 +719,97 @@
       "id": "fanpage-auto-reply",
       "name": "Chăm Sóc Fanpage AI",
       "category": "automation",
-      "badge": "SẮP RA MẮT",
+      "badge": "MỚI",
       "description": "Tự trả lời bình luận, inbox & tổng hợp báo cáo",
-      "version": "Mở rộng",
+      "version": "v1.0.0",
       "icon_bg": "#F0F9FF",
       "icon_fg": "#0284C7",
       "icon_path": "M 4,4 L 20,4 L 20,20 L 4,20 Z M 4,10 L 20,10 M 10,10 L 10,20",
-      "action_type": "coming_soon",
-      "note": "Sẵn sàng tích hợp module chăm sóc Fanpage & báo cáo tự động trong bản cập nhật tiếp theo.",
+      "action_type": "script",
+      "install_script": "modules/facebook-fanpage-auto-reply/installer/install-fanpage-auto-reply.ps1",
+      "unix_script": "modules/facebook-fanpage-auto-reply/installer/install_fanpage_auto_reply.py",
+      "detect_path": "%LOCALAPPDATA%\\EmTroLy\\Apps\\fanpage-auto-reply\\fanpage-auto-reply.runtime.json",
+      "unix_detect_path": "~/.local/share/installer_emtroly/apps/fanpage-auto-reply/fanpage-auto-reply.runtime.json",
+      "note": "Cài 1 chạm và mở thẳng Bảng điều khiển cục bộ (http://127.0.0.1:8825) → bấm Đăng nhập Facebook để tự lấy danh sách Fanpage cần chăm sóc & trả lời bình luận/inbox tự động. Chạy 100% trên máy cá nhân, tự nhường nhân viên 60 phút & gửi báo cáo Telegram.",
       "api_keys": [
         {
           "env_key": "META_ACCESS_TOKEN",
-          "label": "API Key 1 (Meta / Page Token)"
+          "label": "API Key 1 (Meta Page Access Token · dán trực tiếp hoặc tự điền qua OAuth)"
+        },
+        {
+          "env_key": "META_APP_ID",
+          "label": "API Key 2 (Meta App ID · chỉ cần khi kết nối OAuth / Webhook)"
+        },
+        {
+          "env_key": "META_APP_SECRET",
+          "label": "API Key 3 (Meta App Secret · chỉ cần khi kết nối OAuth / xác thực Webhook)"
         },
         {
           "env_key": "AI_REPLY_API_KEY",
-          "label": "API Key 2 (AI Trả lời ngoài)"
+          "label": "API Key 4 (AI Trả lời · bỏ trống để tự dùng AI của Em Trợ Lý)"
+        },
+        {
+          "env_key": "META_VERIFY_TOKEN",
+          "label": "API Key 5 (Webhook Verify Token · tự sinh khi cài đặt)"
         },
         {
           "env_key": "WEBHOOK_API_KEY",
-          "label": "API Key 3 (Webhook / CRM)"
+          "label": "API Key 6 (Webhook / CRM ngoài tùy chọn)"
+        }
+      ],
+      "connection_fields": [
+        {
+          "env_key": "META_PAGE_ID",
+          "label": "Facebook Page ID",
+          "type": "text",
+          "auto_from": "META_ACCESS_TOKEN"
         },
         {
-          "env_key": "EXTERNAL_API_KEY_4",
-          "label": "API Key 4 (Dịch vụ mở rộng)"
+          "env_key": "META_PAGE_NAME",
+          "label": "Tên Fanpage",
+          "type": "text",
+          "readonly": true,
+          "auto_from": "META_PAGE_ID"
         },
         {
-          "env_key": "EXTERNAL_API_KEY_5",
-          "label": "API Key 5 (Dịch vụ mở rộng)"
+          "env_key": "WEBHOOK_ENABLED",
+          "label": "Bật Local Webhook Server (true/false)",
+          "type": "text"
         },
         {
-          "env_key": "EXTERNAL_API_KEY_6",
-          "label": "API Key 6 (Dịch vụ mở rộng)"
+          "env_key": "DASHBOARD_PORT",
+          "label": "Cổng Bảng điều khiển cục bộ",
+          "type": "text"
+        },
+        {
+          "env_key": "DAILY_REPORT_TIME",
+          "label": "Giờ gửi báo cáo Telegram (HH:MM)",
+          "type": "text"
         }
       ],
       "base_urls": [
         {
           "env_key": "META_GRAPH_BASE_URL",
-          "label": "Base URL 1 (Meta Graph API URL)"
+          "label": "Base URL 1 (Meta Graph API · mặc định https://graph.facebook.com)"
         },
         {
           "env_key": "AI_REPLY_BASE_URL",
-          "label": "Base URL 2 (AI Trả lời Endpoint)"
+          "label": "Base URL 2 (AI Trả lời Endpoint · tùy chọn)"
         },
         {
           "env_key": "WEBHOOK_BASE_URL",
-          "label": "Base URL 3 (Webhook / CRM URL)"
+          "label": "Base URL 3 (Webhook / CRM ngoài · tùy chọn)"
         },
         {
-          "env_key": "EXTERNAL_BASE_URL_4",
+          "env_key": "FANPAGE_BASE_URL_4",
           "label": "Base URL 4 (Dịch vụ mở rộng)"
         },
         {
-          "env_key": "EXTERNAL_BASE_URL_5",
+          "env_key": "FANPAGE_BASE_URL_5",
           "label": "Base URL 5 (Dịch vụ mở rộng)"
         },
         {
-          "env_key": "EXTERNAL_BASE_URL_6",
+          "env_key": "FANPAGE_BASE_URL_6",
           "label": "Base URL 6 (Dịch vụ mở rộng)"
         }
       ]

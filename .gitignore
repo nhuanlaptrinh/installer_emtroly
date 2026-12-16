@@ -24,6 +24,7 @@ __pycache__/
 *.db
 customer_history/
 modules/video-factory-member/installer/app_oauth_config.json
+modules/facebook-fanpage-auto-reply/installer/app_oauth_config.json
 modules/video-factory-member/pending-video-approval.json
 modules/video-factory-member/unified-app-context.json
 
