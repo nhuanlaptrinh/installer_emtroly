@@ -8,6 +8,8 @@ import json
 import sys
 import threading
 import time
+from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
 
 from . import APP_VERSION
@@ -16,7 +18,7 @@ from .dashboard import create_dashboard_server
 from .database import FanpageDatabase
 from .engine import FanpageEngine
 from .graph_api import MetaGraphClient
-from .knowledge import ensure_default_knowledge
+from .knowledge import ensure_default_knowledge, list_knowledge_files, read_knowledge_file, save_knowledge_file
 from .reporter import generate_daily_report, maybe_send_scheduled_report
 from .webhook_server import create_webhook_server
 from .worker_manager import (
@@ -50,6 +52,10 @@ def cmd_init(app_root: Path | None) -> int:
 def cmd_status(app_root: Path | None) -> int:
     cfg = AppConfig.load(app_root)
     db = FanpageDatabase(cfg.db_path)
+    vn_tz = timezone(timedelta(hours=cfg.timezone_offset_hours))
+    today_str = datetime.now(vn_tz).strftime("%Y-%m-%d")
+    events_today = db.get_events_for_date(today_str, tz_offset_hours=cfg.timezone_offset_hours)
+    active_pauses = db.list_pauses(active_only=True)
     out = {
         "version": APP_VERSION,
         "app_root": str(cfg.app_root),
@@ -64,10 +70,138 @@ def cmd_status(app_root: Path | None) -> int:
         "webhook_enabled": cfg.webhook_enabled,
         "webhook_url": f"http://{cfg.webhook_host}:{cfg.webhook_port}/webhook/facebook",
         "dashboard_url": f"http://{cfg.dashboard_host}:{cfg.dashboard_port}",
-        "active_pauses": len(db.list_pauses(active_only=True)),
+        "active_pauses": len(active_pauses),
+        "paused_threads": [
+            {
+                "thread_id": str(p.get("thread_id") or ""),
+                "paused_until": str(p.get("paused_until") or ""),
+                "permanent": bool(p.get("permanent")),
+                "reason": str(p.get("reason") or ""),
+            }
+            for p in active_pauses[:10]
+        ],
+        "knowledge_files": len(list_knowledge_files(cfg.knowledge_dir)),
+        "today": {
+            "date": today_str,
+            "total": len(events_today),
+            "comments": sum(1 for e in events_today if e.get("channel") == "comment"),
+            "messages": sum(1 for e in events_today if e.get("channel") == "inbox"),
+            "replied": sum(1 for e in events_today if e.get("action_taken") == "replied"),
+            "dry_run_drafts": sum(1 for e in events_today if e.get("action_taken") == "dry_run"),
+        },
         "worker": get_worker_status(cfg.app_root),
     }
     print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_connect_token(app_root: Path | None, *, token: str, page_id: str) -> int:
+    env_path = ensure_initialized_env(app_root)
+    cfg = AppConfig.load(app_root)
+    raw_tok = (token or os.environ.get("FANPAGE_CONNECT_TOKEN", "") or cfg.meta_access_token).strip()
+    if not raw_tok:
+        print(json.dumps({"ok": False, "error": "Chưa có mã META_ACCESS_TOKEN để kết nối."}, ensure_ascii=False))
+        return 1
+    client = MetaGraphClient(
+        graph_base_url=cfg.meta_graph_base_url,
+        graph_version=cfg.meta_graph_version,
+    )
+    want_page = page_id.strip()
+    if want_page.isdigit() and len(want_page) <= 2 and cfg.meta_access_token:
+        # Allow selecting by 1-based index (e.g. /fanpage chon 1) when user has multiple pages
+        try:
+            managed = client.fetch_managed_pages(raw_tok)
+            idx = int(want_page) - 1
+            if 0 <= idx < len(managed):
+                want_page = managed[idx]["page_id"]
+        except Exception:
+            pass
+
+    res = client.resolve_smart_token(
+        raw_tok,
+        preferred_page_id=want_page,
+        app_id=cfg.meta_app_id,
+        app_secret=cfg.meta_app_secret,
+    )
+    safe_pages = [
+        {"index": i + 1, "page_id": p["page_id"], "page_name": p["page_name"]}
+        for i, p in enumerate(res.get("pages") or [])
+    ]
+    if res.get("mode") == "connected" and isinstance(res.get("page"), dict):
+        page = res["page"]
+        updates = {
+            "META_ACCESS_TOKEN": page["access_token"],
+            "META_PAGE_ID": page["page_id"],
+            "META_PAGE_NAME": page["page_name"],
+        }
+        if not cfg.brand_name or cfg.brand_name == "Fanpage":
+            updates["BRAND_NAME"] = page["page_name"]
+        update_env_file(env_path, updates)
+        db = FanpageDatabase(cfg.db_path)
+        db.log_activity("INFO", "token_connected_cli", f"Đã kết nối Fanpage {page['page_name']} ({page['page_id']})")
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "mode": "connected",
+                    "page_id": page["page_id"],
+                    "page_name": page["page_name"],
+                    "pages": safe_pages,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    # Multiple pages available: store upgraded user token so user can pick by index/ID next
+    update_env_file(env_path, {"META_ACCESS_TOKEN": raw_tok})
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "mode": "choose_page",
+                "pages": safe_pages,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_add_knowledge(app_root: Path | None, *, title: str, content: str, filename: str) -> int:
+    ensure_initialized_env(app_root)
+    cfg = AppConfig.load(app_root)
+    ensure_default_knowledge(cfg.knowledge_dir)
+    clean_title = (title or "Bổ sung kiến thức").strip()
+    clean_body = (content or "").strip()
+    if not clean_body:
+        print(json.dumps({"ok": False, "error": "Nội dung tri thức không được để trống."}, ensure_ascii=False))
+        return 1
+    target_name = (filename or "02_bo_sung_qua_bot.md").strip()
+    existing = ""
+    try:
+        existing = read_knowledge_file(cfg.knowledge_dir, target_name).rstrip()
+    except FileNotFoundError:
+        existing = "# Tri thức Fanpage bổ sung qua Trợ lý AI"
+    stamp = datetime.now(timezone(timedelta(hours=cfg.timezone_offset_hours))).strftime("%Y-%m-%d %H:%M")
+    block = f"\n\n## {clean_title} ({stamp})\n{clean_body}\n"
+    saved = save_knowledge_file(cfg.knowledge_dir, target_name, existing + block)
+    db = FanpageDatabase(cfg.db_path)
+    db.log_activity("INFO", "knowledge_added_bot", f"{saved.name}: {clean_title}")
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "file": saved.name,
+                "title": clean_title,
+                "knowledge_files": len(list_knowledge_files(cfg.knowledge_dir)),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 
@@ -204,8 +338,18 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("resume")
     sub.add_parser("dry-run")
     sub.add_parser("live")
+    sub.add_parser("activate")
     sub.add_parser("start-worker")
     sub.add_parser("stop-worker")
+
+    p_conn = sub.add_parser("connect-token")
+    p_conn.add_argument("--token", default="")
+    p_conn.add_argument("--page-id", default="")
+
+    p_kn = sub.add_parser("add-knowledge")
+    p_kn.add_argument("--title", default="Thông tin bổ sung")
+    p_kn.add_argument("--content", required=True)
+    p_kn.add_argument("--file", default="02_bo_sung_qua_bot.md")
 
     p_pt = sub.add_parser("pause-thread")
     p_pt.add_argument("thread_id")
@@ -241,6 +385,30 @@ def main(argv: list[str] | None = None) -> int:
         res = generate_daily_report(cfg, db, report_date=args.date, send_telegram=bool(args.telegram))
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
+    if args.command == "activate":
+        env_path = ensure_initialized_env(root)
+        update_env_file(env_path, {"DRY_RUN": "false", "PAUSED": "false"})
+        cfg = AppConfig.load(root)
+        st = ensure_worker_running(cfg.app_root)
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "dry_run": False,
+                    "paused": False,
+                    "page_id": cfg.meta_page_id,
+                    "page_name": cfg.meta_page_name or cfg.brand_name,
+                    "worker": st,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+    if args.command == "connect-token":
+        return cmd_connect_token(root, token=args.token, page_id=args.page_id)
+    if args.command == "add-knowledge":
+        return cmd_add_knowledge(root, title=args.title, content=args.content, filename=args.file)
     if args.command in {"pause", "resume", "dry-run", "live"}:
         env_path = ensure_initialized_env(root)
         key = "PAUSED" if args.command in {"pause", "resume"} else "DRY_RUN"

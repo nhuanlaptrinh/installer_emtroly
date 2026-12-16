@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import uuid
 import webbrowser
 
 
@@ -101,6 +102,13 @@ def copy_runtime_tree(target: Path) -> dict[str, Path]:
         shutil.rmtree(app_dst, ignore_errors=True)
     shutil.copytree(app_src, app_dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 
+    plugin_src = MODULE_DIR / "openclaw-plugin"
+    plugin_dst = target / "openclaw-plugin"
+    if plugin_src.is_dir():
+        if plugin_dst.exists():
+            shutil.rmtree(plugin_dst, ignore_errors=True)
+        shutil.copytree(plugin_src, plugin_dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
     inst_dst = target / "installer"
     inst_dst.mkdir(parents=True, exist_ok=True)
     shutil.copy2(MODULE_DIR / "installer" / "connect_fanpage.py", inst_dst / "connect_fanpage.py")
@@ -115,6 +123,8 @@ def copy_runtime_tree(target: Path) -> dict[str, Path]:
             break
 
     copied_files: dict[str, Path] = {"app_dir": app_dst, "connector": inst_dst / "connect_fanpage.py"}
+    if plugin_dst.is_dir():
+        copied_files["openclaw_plugin"] = plugin_dst
     for fname in (
         "launch-fanpage-connector.ps1",
         "launch-dashboard.ps1",
@@ -213,33 +223,153 @@ def sync_instance_skills(oc_root: Path, target: Path, env_file: Path) -> list[st
     marker_block = (
         "\n<!-- emtroly-fanpage-auto-reply:start -->\n"
         "## Chăm Sóc Fanpage AI (Bình luận, Inbox Messenger & Báo cáo hằng ngày)\n"
+        f"- Lệnh tắt nhanh trên Telegram/Zalo: `/fanpage`, `fanpage`, `/cskh`, `cskh` → ưu tiên đọc `skills/fanpage-auto-reply-windows/SKILL.md`.\n"
         f"- Thư mục ứng dụng & SQLite: `{target.as_posix()}` (`state.sqlite3`).\n"
-        f"- Tệp cấu hình `.env`: `{env_file.as_posix()}` (Meta Page Token, AI Key, Webhook Verify Token).\n"
-        f"- Bảng điều khiển Web cục bộ: `http://127.0.0.1:8825` (mở qua `{ (target / 'launch-dashboard.ps1').as_posix() }`).\n"
+        f"- Tệp cấu hình `.env`: `{env_file.as_posix()}` (chỉ cần 1 mã `META_ACCESS_TOKEN` duy nhất — tự nhận diện `META_PAGE_ID` & tên Fanpage, tự kế thừa khóa AI Em Trợ Lý).\n"
+        f"- Bảng điều khiển Web cục bộ: `http://127.0.0.1:8825` (mở qua `{(target / 'launch-dashboard.ps1').as_posix()}`).\n"
         "- Cơ chế an toàn: mặc định `DRY_RUN=true` và `PAUSED=true`; tự tạm dừng bot 60 phút khi nhân viên trực Page trả lời tay (`human takeover`), lưu lịch sử ẩn danh hash PSID và xuất báo cáo Markdown/CSV.\n"
         "<!-- emtroly-fanpage-auto-reply:end -->\n"
     )
-    ag_file = oc_root / "workspace" / "AGENTS.md"
-    try:
-        cur_txt = ag_file.read_text(encoding="utf-8") if ag_file.is_file() else ""
-        if "emtroly-fanpage-auto-reply:start" in cur_txt:
-            new_txt = re.sub(
-                r"\n?<!-- emtroly-fanpage-auto-reply:start -->.*?<!-- emtroly-fanpage-auto-reply:end -->\n?",
-                marker_block,
-                cur_txt,
-                flags=re.DOTALL,
-            ).rstrip() + "\n"
-        else:
-            new_txt = cur_txt.rstrip() + "\n" + marker_block
-        if vta is not None:
-            vta.write_text_resilient(ag_file, new_txt)
-        else:
-            ag_file.parent.mkdir(parents=True, exist_ok=True)
-            ag_file.write_text(new_txt, encoding="utf-8")
-    except OSError:
-        pass
+    for ws_sub in ("workspace", "workspace-video", "workspace-mc-video", "workspace-openmontage"):
+        ws_dir = oc_root / ws_sub
+        if ws_sub != "workspace" and not ws_dir.is_dir():
+            continue
+        if ws_sub != "workspace":
+            for name in copied:
+                src_sk = ws_skills / name
+                dst_sk = ws_dir / "skills" / name
+                if src_sk.is_dir():
+                    dst_sk.parent.mkdir(parents=True, exist_ok=True)
+                    if dst_sk.exists():
+                        shutil.rmtree(dst_sk, ignore_errors=True)
+                    shutil.copytree(src_sk, dst_sk)
+        ag_file = ws_dir / "AGENTS.md"
+        try:
+            cur_txt = ag_file.read_text(encoding="utf-8-sig") if ag_file.is_file() else ""
+            if "emtroly-fanpage-auto-reply:start" in cur_txt:
+                new_txt = re.sub(
+                    r"\n?<!-- emtroly-fanpage-auto-reply:start -->.*?<!-- emtroly-fanpage-auto-reply:end -->\n?",
+                    marker_block,
+                    cur_txt,
+                    flags=re.DOTALL,
+                ).rstrip() + "\n"
+            else:
+                new_txt = cur_txt.rstrip() + "\n" + marker_block
+            if vta is not None:
+                vta.write_text_resilient(ag_file, new_txt)
+            else:
+                ag_file.parent.mkdir(parents=True, exist_ok=True)
+                ag_file.write_text(new_txt, encoding="utf-8")
+        except OSError:
+            pass
 
+    register_openclaw_plugin(oc_root, target)
     return copied
+
+
+def register_openclaw_plugin(oc_root: Path, target: Path) -> bool:
+    plugin_dir = target / "openclaw-plugin"
+    cfg_path = oc_root / "openclaw.json"
+    if not (plugin_dir / "openclaw.plugin.json").is_file() or not cfg_path.is_file():
+        return False
+    try:
+        raw_txt = cfg_path.read_text(encoding="utf-8-sig")
+        cfg = json.loads(raw_txt)
+        if not isinstance(cfg, dict):
+            return False
+
+        plugins = cfg.setdefault("plugins", {})
+        if not isinstance(plugins, dict):
+            plugins = {}
+            cfg["plugins"] = plugins
+        load = plugins.setdefault("load", {})
+        if not isinstance(load, dict):
+            load = {}
+            plugins["load"] = load
+
+        plugin_posix = plugin_dir.resolve().as_posix()
+        plugin_win = str(plugin_dir.resolve())
+        existing_paths = [str(p) for p in (load.get("paths") or []) if str(p).strip()]
+        cleaned_paths = [
+            p for p in existing_paths
+            if p.replace("\\", "/").rstrip("/").lower() != plugin_posix.rstrip("/").lower()
+            and "fanpage-auto-reply/openclaw-plugin" not in p.replace("\\", "/").lower()
+        ]
+        cleaned_paths.append(plugin_posix if os.name != "nt" else plugin_win)
+        load["paths"] = cleaned_paths
+
+        allowed = plugins.get("allow")
+        if isinstance(allowed, list) and allowed and "fanpage-auto-reply" not in allowed:
+            allowed.append("fanpage-auto-reply")
+
+        tg_cfg = (cfg.get("channels") or {}).get("telegram") or {}
+        accounts = tg_cfg.get("accounts") if isinstance(tg_cfg, dict) else {}
+        default_acct = "default"
+        if isinstance(accounts, dict) and accounts and "default" not in accounts:
+            default_acct = next(iter(accounts.keys()))
+        owners = [str(x) for x in (tg_cfg.get("allowFrom") or []) if str(x).strip() and str(x).strip() != "*"]
+
+        entries = plugins.setdefault("entries", {})
+        entry = entries.setdefault("fanpage-auto-reply", {})
+        entry["enabled"] = True
+        hooks = entry.setdefault("hooks", {})
+        hooks.pop("allowPromptInjection", None)
+        hooks["allowPromptModification"] = False
+        p_cfg = entry.setdefault("config", {})
+        p_cfg.setdefault("accountId", default_acct)
+        if owners and not p_cfg.get("ownerIds"):
+            p_cfg["ownerIds"] = owners
+        p_cfg["fanpageAppDir"] = str(target.resolve())
+
+        bak_path = oc_root / "openclaw.json.bak-fanpage-auto-reply"
+        if not bak_path.is_file():
+            bak_path.write_text(raw_txt, encoding="utf-8")
+
+        tmp_cfg = cfg_path.with_name(f".{cfg_path.name}.{uuid.uuid4().hex}.tmp")
+        tmp_cfg.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp_cfg, cfg_path)
+        restrict_private_path(cfg_path)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def sync_telegram_slash_commands(roots: list[Path]) -> bool:
+    if os.environ.get("EMTROLY_DISABLE_TELEGRAM_NOTICE", "").strip() == "1":
+        return False
+    from app.config import discover_telegram_owners
+
+    token, _ = discover_telegram_owners(roots)
+    if not token or not re.fullmatch(r"[0-9]{5,}:[A-Za-z0-9_-]{20,}", token):
+        return False
+    try:
+        get_req = urllib.request.Request(
+            f"https://api.telegram.org/bot{token}/getMyCommands",
+            headers={"User-Agent": "EmTroLy-FanpageAI/2.0"},
+        )
+        with urllib.request.urlopen(get_req, timeout=10) as resp:
+            cur = (json.loads(resp.read().decode("utf-8")) or {}).get("result") or []
+        desired = [
+            {"command": "fanpage", "description": "Chăm Sóc Fanpage AI (bình luận, inbox & báo cáo)"},
+            {"command": "cskh", "description": "Viết tắt nhanh Chăm Sóc Fanpage AI"},
+        ]
+        seen = {c["command"] for c in desired}
+        for item in cur:
+            if isinstance(item, dict) and item.get("command") and item["command"] not in seen and len(desired) < 100:
+                desired.append({"command": str(item["command"]), "description": str(item.get("description") or "")})
+                seen.add(str(item["command"]))
+        body = json.dumps({"commands": desired}, ensure_ascii=False).encode("utf-8")
+        set_req = urllib.request.Request(
+            f"https://api.telegram.org/bot{token}/setMyCommands",
+            data=body,
+            headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": "EmTroLy-FanpageAI/2.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(set_req, timeout=10):
+            pass
+        return True
+    except Exception:
+        return False
 
 
 def restart_gateway_soft(oc_root: Path) -> bool:
@@ -271,7 +401,50 @@ def restart_gateway_soft(oc_root: Path) -> bool:
                     timeout=90,
                     creationflags=no_win,
                 )
-                return res.returncode == 0
+                if res.returncode == 0:
+                    return True
+            oc_cmd = shutil.which("openclaw.cmd") or shutil.which("openclaw")
+            if not oc_cmd:
+                npm_oc = Path(os.environ.get("APPDATA", "")) / "npm" / "openclaw.cmd"
+                if npm_oc.is_file():
+                    oc_cmd = str(npm_oc)
+            if oc_cmd:
+                env = os.environ.copy()
+                env["OPENCLAW_STATE_DIR"] = str(oc_root)
+                env["OPENCLAW_CONFIG_PATH"] = str(oc_root / "openclaw.json")
+                subprocess.run(
+                    [oc_cmd, "plugins", "registry", "--refresh"],
+                    cwd=str(oc_root),
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    creationflags=no_win,
+                )
+                res = subprocess.run(
+                    [oc_cmd, "gateway", "restart"],
+                    cwd=str(oc_root),
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    creationflags=no_win,
+                )
+                if res.returncode == 0:
+                    return True
+            gw_cmd = oc_root / "gateway.cmd"
+            if gw_cmd.is_file() and ps_exe.is_file():
+                subprocess.Popen(
+                    ["cmd.exe", "/c", str(gw_cmd)],
+                    cwd=str(oc_root),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=no_win | getattr(subprocess, "DETACHED_PROCESS", 0),
+                )
+                return True
     except (OSError, subprocess.SubprocessError):
         return False
     return False
@@ -427,7 +600,10 @@ def main(argv: list[str] | None = None) -> int:
         os.environ.get("EMTROLY_CALLER_SENDS_TG_NOTICE", "").strip() != "1"
         and os.environ.get("EMTROLY_DISABLE_TELEGRAM_NOTICE", "").strip() != "1"
     ):
+        sync_telegram_slash_commands(synced_roots)
         _notify_telegram_owners_direct(synced_roots, is_update=bool(args.update))
+    else:
+        sync_telegram_slash_commands(synced_roots)
     return 0
 
 

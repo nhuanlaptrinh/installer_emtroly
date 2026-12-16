@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -528,6 +529,11 @@ class FanpageCoreTests(unittest.TestCase):
 
             # Write user token into .env and verify --update preserves it
             update_env_file(app_dir / ".env", {"META_ACCESS_TOKEN": "keep_user_token"})
+            # Also test UTF-8 BOM openclaw.json resilience & plugin registration
+            (oc_root / "openclaw.json").write_bytes(
+                b"\xef\xbb\xbf"
+                + json.dumps({"commands": {"ownerAllowFrom": ["telegram:12345"]}}).encode("utf-8")
+            )
             res2 = subprocess.run(
                 [sys.executable, str(installer_py), "--update", "--no-restart"],
                 env=env,
@@ -537,6 +543,64 @@ class FanpageCoreTests(unittest.TestCase):
             )
             self.assertEqual(res2.returncode, 0, res2.stdout + res2.stderr)
             self.assertEqual(parse_env_file(app_dir / ".env").get("META_ACCESS_TOKEN"), "keep_user_token")
+            oc_cfg = json.loads((oc_root / "openclaw.json").read_text(encoding="utf-8"))
+            self.assertIn("fanpage-auto-reply", oc_cfg.get("plugins", {}).get("entries", {}))
+            self.assertTrue(oc_cfg["plugins"]["entries"]["fanpage-auto-reply"]["enabled"])
+            self.assertTrue((app_dir / "openclaw-plugin" / "openclaw.plugin.json").is_file())
+
+    def test_cli_add_knowledge_and_openclaw_plugin_commands(self) -> None:
+        res_kn = subprocess.run(
+            [
+                sys.executable,
+                "-X",
+                "utf8",
+                "-m",
+                "app.cli",
+                "--app-root",
+                str(self.root),
+                "add-knowledge",
+                "--title",
+                "Bảng giá 2026",
+                "--content",
+                "Gói Pro 599k/tháng, mở cửa 8h-22h.",
+            ],
+            cwd=str(MODULE_DIR),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(res_kn.returncode, 0, res_kn.stdout + res_kn.stderr)
+        kn_data = json.loads(res_kn.stdout)
+        self.assertTrue(kn_data["ok"])
+        self.assertTrue((self.root / "knowledge" / "02_bo_sung_qua_bot.md").is_file())
+
+        node_bin = shutil.which("node") or shutil.which("node.exe")
+        if not node_bin:
+            return
+        shutil.copytree(MODULE_DIR / "app", self.root / "app", dirs_exist_ok=True)
+        plugin_mjs = (MODULE_DIR / "openclaw-plugin" / "index.mjs").resolve().as_posix()
+        probe = (
+            f"import reg from 'file:///{plugin_mjs.lstrip('/')}';\n"
+            "const cmds = new Map();\n"
+            "reg({ registerCommand(c) { cmds.set(c.name, c); } });\n"
+            "if (!cmds.has('fanpage') || !cmds.has('cskh')) throw new Error('missing-commands');\n"
+            f"const cfg = {{ plugins: {{ entries: {{ 'fanpage-auto-reply': {{ config: {{ fanpageAppDir: {json.dumps(str(self.root))} }} }} }} }} }};\n"
+            "const r1 = await cmds.get('fanpage').handler({ args: '', config: cfg, isAuthorizedSender: true });\n"
+            "const r2 = await cmds.get('cskh').handler({ args: 'day Chính sách ship: Freeship đơn từ 300k', config: cfg, isAuthorizedSender: true });\n"
+            "console.log(JSON.stringify({ s1: r1.text, s2: r2.text }));\n"
+        )
+        node_res = subprocess.run(
+            [node_bin, "--input-type=module", "-e", probe],
+            env={**os.environ, "PYTHON": sys.executable},
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=25,
+        )
+        self.assertEqual(node_res.returncode, 0, node_res.stdout + node_res.stderr)
+        parsed = json.loads(node_res.stdout.strip())
+        self.assertIn("CHĂM SÓC FANPAGE AI", parsed["s1"])
+        self.assertIn("Đã lưu vào kho tri thức Fanpage", parsed["s2"])
 
 
 if __name__ == "__main__":
