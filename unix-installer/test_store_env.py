@@ -151,9 +151,10 @@ class StoreEnvTests(unittest.TestCase):
             expected_keys = [item["env_key"] for item in app["api_keys"]]
             self.assertEqual([slot["key_name"] for slot in state["slots"]], expected_keys)
             self.assertEqual([slot["label"] for slot in state["slots"]], [item["label"] for item in app["api_keys"]])
-            self.assertEqual(state["slots"][2]["key_value"], "oauth-client-id")
-            self.assertEqual(state["slots"][3]["key_value"], "oauth-client-secret")
-            self.assertEqual(state["other_vars"]["META_ACCESS_TOKEN"], "runtime-page-token")
+            self.assertEqual(state["slots"][0]["key_value"], "runtime-page-token")
+            self.assertEqual(state["slots"][1]["key_value"], "oauth-client-id")
+            self.assertEqual(state["slots"][2]["key_value"], "oauth-client-secret")
+            self.assertEqual(state["other_vars"]["META_PAGE_ID"], "runtime-page-id")
             self.assertEqual(state["other_vars"]["GOOGLE_OAUTH_REFRESH_TOKEN"], "runtime-google-refresh")
 
             saved = store_env.save_app_env_slots(

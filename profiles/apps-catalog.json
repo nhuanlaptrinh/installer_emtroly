@@ -72,28 +72,28 @@
       "note": "Kết nối một Google Sheet, bật từng kênh trong mỗi dòng và xem trước trước khi đăng. Facebook, YouTube và TikTok có trạng thái riêng.",
       "api_keys": [
         {
-          "env_key": "META_APP_ID",
-          "label": "Meta App ID · Kết nối Fanpage bằng Facebook"
-        },
-        {
-          "env_key": "META_APP_SECRET",
-          "label": "Meta App Secret · Kết nối Fanpage bằng Facebook"
+          "env_key": "META_ACCESS_TOKEN",
+          "label": "Facebook Page Token · Dán mã Generate Access Token (chỉ 1 ô cho Fanpage)"
         },
         {
           "env_key": "GOOGLE_OAUTH_CLIENT_ID",
-          "label": "Google OAuth Client ID · Tạo Google Sheet và kết nối YouTube"
+          "label": "Google OAuth Client ID · Bắt buộc để tạo & đọc Google Sheet / YouTube"
         },
         {
           "env_key": "GOOGLE_OAUTH_CLIENT_SECRET",
-          "label": "Google OAuth Client Secret · Tạo Google Sheet và kết nối YouTube"
+          "label": "Google OAuth Client Secret · Bắt buộc để tạo & đọc Google Sheet / YouTube"
         },
         {
           "env_key": "TIKTOK_CLIENT_KEY",
-          "label": "TikTok Client Key · Chỉ khi dùng TikTok"
+          "label": "TikTok Client Key · Chỉ khi dùng TikTok (bấm + để thêm)"
         },
         {
           "env_key": "TIKTOK_CLIENT_SECRET",
           "label": "TikTok Client Secret · Chỉ khi dùng TikTok"
+        },
+        {
+          "env_key": "SOCIAL_PUBLISHER_API_KEY_6",
+          "label": "Khóa mở rộng 6 · Tùy chọn dự phòng"
         }
       ],
       "connection_fields": [
@@ -719,63 +719,97 @@
       "id": "fanpage-auto-reply",
       "name": "Chăm Sóc Fanpage AI",
       "category": "automation",
-      "badge": "SẮP RA MẮT",
+      "badge": "MỚI",
       "description": "Tự trả lời bình luận, inbox & tổng hợp báo cáo",
-      "version": "Mở rộng",
+      "version": "v1.0.0",
       "icon_bg": "#F0F9FF",
       "icon_fg": "#0284C7",
       "icon_path": "M 4,4 L 20,4 L 20,20 L 4,20 Z M 4,10 L 20,10 M 10,10 L 10,20",
-      "action_type": "coming_soon",
-      "note": "Sẵn sàng tích hợp module chăm sóc Fanpage & báo cáo tự động trong bản cập nhật tiếp theo.",
+      "action_type": "script",
+      "install_script": "modules/facebook-fanpage-auto-reply/installer/install-fanpage-auto-reply.ps1",
+      "unix_script": "modules/facebook-fanpage-auto-reply/installer/install_fanpage_auto_reply.py",
+      "detect_path": "%LOCALAPPDATA%\\EmTroLy\\Apps\\fanpage-auto-reply\\fanpage-auto-reply.runtime.json",
+      "unix_detect_path": "~/.local/share/installer_emtroly/apps/fanpage-auto-reply/fanpage-auto-reply.runtime.json",
+      "note": "Chỉ cần 1 ô META_ACCESS_TOKEN (Generate Access Token) để tự động nhận Fanpage, trả lời bình luận/inbox & gửi báo cáo Telegram. Bấm + trong phần .env nếu muốn thêm khóa mở rộng.",
       "api_keys": [
         {
           "env_key": "META_ACCESS_TOKEN",
-          "label": "API Key 1 (Meta / Page Token)"
+          "label": "Meta Page Access Token · Dán mã Generate Access Token (chỉ cần 1 ô này là chạy)"
         },
         {
           "env_key": "AI_REPLY_API_KEY",
-          "label": "API Key 2 (AI Trả lời ngoài)"
+          "label": "AI Trả lời riêng · Tùy chọn (bỏ trống sẽ tự dùng AI của Em Trợ Lý)"
+        },
+        {
+          "env_key": "META_VERIFY_TOKEN",
+          "label": "Webhook Verify Token · Tùy chọn khi bật Tunnel Webhook"
         },
         {
           "env_key": "WEBHOOK_API_KEY",
-          "label": "API Key 3 (Webhook / CRM)"
+          "label": "Webhook / CRM ngoài · Tùy chọn mở rộng"
         },
         {
-          "env_key": "EXTERNAL_API_KEY_4",
-          "label": "API Key 4 (Dịch vụ mở rộng)"
+          "env_key": "META_APP_ID",
+          "label": "Meta App ID · Tùy chọn nâng cao (OAuth / chữ ký Webhook)"
         },
         {
-          "env_key": "EXTERNAL_API_KEY_5",
-          "label": "API Key 5 (Dịch vụ mở rộng)"
+          "env_key": "META_APP_SECRET",
+          "label": "Meta App Secret · Tùy chọn nâng cao (OAuth / chữ ký Webhook)"
+        }
+      ],
+      "connection_fields": [
+        {
+          "env_key": "META_PAGE_ID",
+          "label": "Facebook Page ID",
+          "type": "text",
+          "auto_from": "META_ACCESS_TOKEN"
         },
         {
-          "env_key": "EXTERNAL_API_KEY_6",
-          "label": "API Key 6 (Dịch vụ mở rộng)"
+          "env_key": "META_PAGE_NAME",
+          "label": "Tên Fanpage",
+          "type": "text",
+          "readonly": true,
+          "auto_from": "META_PAGE_ID"
+        },
+        {
+          "env_key": "WEBHOOK_ENABLED",
+          "label": "Bật Local Webhook Server (true/false)",
+          "type": "text"
+        },
+        {
+          "env_key": "DASHBOARD_PORT",
+          "label": "Cổng Bảng điều khiển cục bộ",
+          "type": "text"
+        },
+        {
+          "env_key": "DAILY_REPORT_TIME",
+          "label": "Giờ gửi báo cáo Telegram (HH:MM)",
+          "type": "text"
         }
       ],
       "base_urls": [
         {
           "env_key": "META_GRAPH_BASE_URL",
-          "label": "Base URL 1 (Meta Graph API URL)"
+          "label": "Base URL 1 (Meta Graph API · mặc định https://graph.facebook.com)"
         },
         {
           "env_key": "AI_REPLY_BASE_URL",
-          "label": "Base URL 2 (AI Trả lời Endpoint)"
+          "label": "Base URL 2 (AI Trả lời Endpoint · tùy chọn)"
         },
         {
           "env_key": "WEBHOOK_BASE_URL",
-          "label": "Base URL 3 (Webhook / CRM URL)"
+          "label": "Base URL 3 (Webhook / CRM ngoài · tùy chọn)"
         },
         {
-          "env_key": "EXTERNAL_BASE_URL_4",
+          "env_key": "FANPAGE_BASE_URL_4",
           "label": "Base URL 4 (Dịch vụ mở rộng)"
         },
         {
-          "env_key": "EXTERNAL_BASE_URL_5",
+          "env_key": "FANPAGE_BASE_URL_5",
           "label": "Base URL 5 (Dịch vụ mở rộng)"
         },
         {
-          "env_key": "EXTERNAL_BASE_URL_6",
+          "env_key": "FANPAGE_BASE_URL_6",
           "label": "Base URL 6 (Dịch vụ mở rộng)"
         }
       ]

@@ -56,7 +56,7 @@ CHANNEL_CONFIGS = {
     "facebook": {
         "label": "Facebook",
         "oauth_keys": ("META_APP_ID", "META_APP_SECRET"),
-        "runtime_key_groups": (("META_ACCESS_TOKEN", "META_PAGE_ID"),),
+        "runtime_key_groups": (("META_ACCESS_TOKEN",),),
     },
     "google": {
         "label": "Google Sheet & YouTube",
@@ -609,17 +609,53 @@ def get_youtube_channels(access_token: str) -> list[dict[str, str]]:
 def connect_facebook_with_page_token(env: dict[str, str]) -> dict[str, Any]:
     page_id = env.get("META_PAGE_ID", "").strip()
     page_token = env.get("META_ACCESS_TOKEN", "").strip()
-    if not page_id or not page_token:
-        raise RuntimeError("Cần cả META_ACCESS_TOKEN và META_PAGE_ID để dùng token Fanpage có sẵn.")
-    query = urllib.parse.urlencode(
-        {"fields": "id,name", "access_token": page_token}
-    )
-    page = json_request(
-        f"https://graph.facebook.com/{GRAPH_VERSION}/{urllib.parse.quote(page_id, safe='')}?{query}"
-    )
-    verified_id = str(page.get("id") or "")
+    if not page_token:
+        raise RuntimeError("Hãy điền META_ACCESS_TOKEN (Generate Access Token) để kết nối Fanpage.")
+
+    # Support User Access Token (auto-list all managed Fanpages & their Page Tokens)
+    try:
+        pages_qs = urllib.parse.urlencode(
+            {"access_token": page_token, "fields": "id,name,access_token,tasks", "limit": "100"}
+        )
+        pages_data = json_request(f"https://graph.facebook.com/{GRAPH_VERSION}/me/accounts?{pages_qs}")
+        raw_pages = pages_data.get("data")
+        pages: list[dict[str, Any]] = []
+        if isinstance(raw_pages, list):
+            for item in raw_pages:
+                if not isinstance(item, dict):
+                    continue
+                pid = str(item.get("id") or "").strip()
+                ptok = str(item.get("access_token") or "").strip()
+                if pid and ptok:
+                    pages.append(
+                        {
+                            "id": pid,
+                            "name": str(item.get("name") or pid),
+                            "access_token": ptok,
+                            "url": f"https://www.facebook.com/{pid}",
+                        }
+                    )
+        if pages:
+            if page_id:
+                matched = [p for p in pages if p["id"] == page_id]
+                if matched:
+                    pages = matched
+            return {
+                "ok": True,
+                "user_access_token": page_token,
+                "pages": pages,
+                "connected_at": now_iso(),
+            }
+    except RuntimeError:
+        pass
+
+    # Otherwise treat as direct Page Access Token (auto-discover Page ID via /me if blank)
+    target = urllib.parse.quote(page_id, safe="") if page_id else "me"
+    query = urllib.parse.urlencode({"fields": "id,name", "access_token": page_token})
+    page = json_request(f"https://graph.facebook.com/{GRAPH_VERSION}/{target}?{query}")
+    verified_id = str(page.get("id") or "").strip()
     if not verified_id:
-        raise RuntimeError("Page Access Token không trả về thông tin Fanpage.")
+        raise RuntimeError("META_ACCESS_TOKEN không trả về thông tin Fanpage hợp lệ.")
     return {
         "ok": True,
         "user_access_token": "",
@@ -636,7 +672,7 @@ def connect_facebook_with_page_token(env: dict[str, str]) -> dict[str, Any]:
 
 
 def connect_facebook(env: dict[str, str]) -> dict[str, Any]:
-    if has_env_values(env, ("META_ACCESS_TOKEN", "META_PAGE_ID")):
+    if env.get("META_ACCESS_TOKEN", "").strip():
         return connect_facebook_with_page_token(env)
     app_id, app_secret = facebook_config(env)
     state = secrets.token_urlsafe(32)

@@ -254,6 +254,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s modules/video-factory-member/tests -p 'test_*.py'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s modules/facebook-fanpage-auto-reply/tests -p 'test_*.py'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python native/skills/tao-tro-ly-openclaw-windows-macos-linux/scripts/test_local_native.py WindowsCliTests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -276,8 +278,10 @@ jobs:
                 app_secret = if ($env:FB_APP_SECRET) { $env:FB_APP_SECRET } else { "" }
               }
             }
-            $cfg | ConvertTo-Json -Depth 4 | Set-Content -Path "modules\video-factory-member\installer\app_oauth_config.json" -Encoding utf8
-            Write-Host "Injected Video Factory OAuth config from GitHub Secrets."
+            $cfgJson = $cfg | ConvertTo-Json -Depth 4
+            $cfgJson | Set-Content -Path "modules\video-factory-member\installer\app_oauth_config.json" -Encoding utf8
+            $cfgJson | Set-Content -Path "modules\facebook-fanpage-auto-reply\installer\app_oauth_config.json" -Encoding utf8
+            Write-Host "Injected Video Factory & Fanpage Auto Reply OAuth config from GitHub Secrets."
           }
 
       - name: Build native bundle

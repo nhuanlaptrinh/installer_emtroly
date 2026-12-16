@@ -1,11 +1,11 @@
 {
   "id": "facebook-fanpage-auto-reply",
-  "version": "1.0.0",
-  "description": "Facebook and Messenger fanpage reply workflows",
+  "version": "2.0.0",
+  "description": "Facebook Fanpage AI auto-reply for comments, Messenger inbox, human takeover pause, and daily reports",
   "tier": "optional",
   "requires": ["basic-assistant", "telegram-basic", "member-health-recovery"],
   "conflicts": [],
-  "platforms": ["docker", "linux"],
+  "platforms": ["docker", "linux", "windows"],
   "restart": ["openclaw-gateway"],
   "healthcheck": "builtin",
   "requires_external_credentials": true
