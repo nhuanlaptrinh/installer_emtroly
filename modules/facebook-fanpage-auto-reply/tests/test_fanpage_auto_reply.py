@@ -96,8 +96,26 @@ class FakeAIClient:
         self.fail = fail
         self.calls: list[dict] = []
 
-    def generate_reply(self, config, *, channel: str, customer_text: str, customer_name: str = "", post_context: str = "", recent_turns=None):
-        self.calls.append({"channel": channel, "customer_text": customer_text, "post_context": post_context})
+    def generate_reply(
+        self,
+        config,
+        *,
+        channel: str,
+        customer_text: str,
+        customer_name: str = "",
+        post_context: str = "",
+        recent_turns=None,
+        customer_memory_context: str = "",
+    ):
+        self.calls.append(
+            {
+                "channel": channel,
+                "customer_text": customer_text,
+                "customer_name": customer_name,
+                "post_context": post_context,
+                "customer_memory_context": customer_memory_context,
+            }
+        )
         if self.fail:
             return config.fallback_reply, True, "AI timeout"
         return self.reply, False, ""
@@ -387,6 +405,115 @@ class FanpageCoreTests(unittest.TestCase):
         self.assertIn("Nguyễn Văn An", csv_txt)
         self.assertIn("0911222333", csv_txt)
         self.assertIn("Cần bổ sung", csv_txt)
+
+    def test_returning_customer_memory_and_mood_guard_escalation(self) -> None:
+        now = datetime(2026, 12, 17, 4, 30, tzinfo=timezone.utc)
+        three_days_ago = (now - timedelta(days=3)).isoformat()
+        t_msg1 = (now - timedelta(minutes=3)).isoformat()
+        t_msg2 = (now - timedelta(minutes=2)).isoformat()
+        t_msg3 = (now - timedelta(minutes=1)).isoformat()
+        t_msg4 = now.isoformat()
+
+        # Seed prior interaction from 3 days ago on Comment where customer left their phone number
+        cust_id = "psid_vip_888"
+        cust_hash = hash_psid(cust_id, self.cfg.psid_salt)
+        self.db.record_event(
+            event_key="comment:old_c1",
+            channel="comment",
+            user_hash=cust_hash,
+            user_name="Lê Minh",
+            inbound_text="Tư vấn giúp anh khóa Python AI nhé, sđt 0933444555",
+            reply_text="Dạ em đã ghi nhận số Zalo của anh Minh ạ!",
+            status="replied",
+            created_at=three_days_ago,
+        )
+
+        # Step 1: Returning customer messages in Inbox + asks polite refund policy question (must NOT false-trigger Mood Guard)
+        graph = FakeGraphClient(
+            posts=[{"id": "p_mood", "message": "Khóa học Python"}],
+            comments_by_post={
+                "p_mood": [
+                    {
+                        "id": "cmt_angry_1",
+                        "message": "Shop lừa đảo treo đầu dê à, bực mình thật!",
+                        "from": {"id": "user_angry_99", "name": "Hoàng"},
+                        "created_time": t_msg1,
+                    }
+                ]
+            },
+            conversations=[
+                {
+                    "id": "conv_vip_888",
+                    "participants": {"data": [{"id": cust_id, "name": "Lê Minh"}, {"id": "page_100", "name": "Shop Demo AI"}]},
+                    "messages": {
+                        "data": [
+                            {"id": "m_vip_2", "message": "Chính sách hoàn tiền nếu bận lịch học thế nào em?", "from": {"id": cust_id, "name": "Lê Minh"}, "created_time": t_msg2},
+                            {"id": "m_vip_1", "message": "Em ơi hôm trước anh hỏi khóa học đó", "from": {"id": cust_id, "name": "Lê Minh"}, "created_time": t_msg1},
+                        ]
+                    },
+                }
+            ],
+        )
+        ai = FakeAIClient(reply="Dạ chào anh Lê Minh quay lại! Bên em đã có SĐT của anh và hỗ trợ bảo lưu linh hoạt ạ.")
+        engine = FanpageEngine(self.cfg, self.db, graph_client=graph, ai_client=ai)
+
+        with mock.patch("app.reporter.discover_telegram_owners", return_value=("12345:FAKE_TOKEN_VALUE_1234567890", ["999"])):
+            with mock.patch("app.reporter.send_telegram_text", return_value=1) as mocked_tg:
+                res1 = engine.process_poll_cycle(now=now)
+                # Angry comment triggered Mood Guard (1 escalation) -> NOT liked, personalized apology sent, Telegram alerted!
+                self.assertEqual(res1.get("mood_escalations"), 1)
+                self.assertNotIn("cmt_angry_1", graph.liked_comments)
+                self.assertEqual(len(graph.replied_comments), 1)
+                self.assertIn("xin lỗi anh/chị Hoàng", graph.replied_comments[0][1])
+                self.assertTrue(mocked_tg.called)
+                self.assertIn("KHÁCH ĐANG BỨC XÚC", mocked_tg.call_args[0][2])
+
+        # Verify Returning Customer Memory was injected into AI prompt AND polite "chính sách hoàn tiền" did NOT trigger Mood Guard
+        self.assertEqual(res1["inbox_replied"], 1)
+        vip_calls = [c for c in ai.calls if c["channel"] == "inbox"]
+        self.assertEqual(len(vip_calls), 1)
+        mem_prompt = vip_calls[0]["customer_memory_context"]
+        self.assertIn("HỒ SƠ TRÍ NHỚ KHÁCH QUEN", mem_prompt)
+        self.assertIn("0933444555", mem_prompt)
+        self.assertIn("TUYỆT ĐỐI KHÔNG xin lại số điện thoại", mem_prompt)
+        self.assertIn("Tư vấn giúp anh khóa Python AI", mem_prompt)
+
+        # Step 2: Now customer Lê Minh gets upset in Inbox -> Mood Guard apologizes, includes his historical phone 0933444555 in Telegram alert, and pauses conv_vip_888!
+        graph.conversations[0]["messages"]["data"].insert(
+            0,
+            {
+                "id": "m_vip_3_upset",
+                "message": "Sao bên shop làm ăn kiểu gì gọi mãi không nghe vậy!",
+                "from": {"id": cust_id, "name": "Lê Minh"},
+                "created_time": t_msg3,
+            },
+        )
+        with mock.patch("app.reporter.discover_telegram_owners", return_value=("12345:FAKE_TOKEN_VALUE_1234567890", ["999"])):
+            with mock.patch("app.reporter.send_telegram_text", return_value=1) as mocked_tg2:
+                res2 = engine.process_poll_cycle(now=now)
+                self.assertEqual(res2.get("mood_escalations"), 1)
+                self.assertTrue(mocked_tg2.called)
+                tg_alert_2 = mocked_tg2.call_args[0][2]
+                self.assertIn("Lê Minh", tg_alert_2)
+                self.assertIn("0933444555", tg_alert_2)  # Historical phone surfaced automatically!
+                self.assertIn("làm ăn kiểu gì", tg_alert_2)
+
+        self.assertIn("xin lỗi anh/chị Lê Minh", graph.sent_inbox[-1][1])
+        self.assertTrue(self.db.get_pause_state(cust_id, now=now + timedelta(minutes=10))["paused"])
+
+        # Step 3: Follow-up message 1 minute later stays paused for human manager takeover
+        graph.conversations[0]["messages"]["data"].insert(
+            0,
+            {
+                "id": "m_vip_4_after",
+                "message": "Kiểm tra giúp anh ngay nhé",
+                "from": {"id": cust_id, "name": "Lê Minh"},
+                "created_time": t_msg4,
+            },
+        )
+        res3 = engine.process_poll_cycle(now=now + timedelta(minutes=1))
+        self.assertEqual(res3["inbox_paused"], 1)
+        self.assertEqual(res3["inbox_replied"], 0)
 
     def test_dashboard_api_csrf_knowledge_and_settings(self) -> None:
         srv = create_dashboard_server(self.root, host="127.0.0.1", port=0, csrf_token="csrf_demo_123")

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -86,6 +87,7 @@ class FanpageDatabase:
                 );
                 CREATE INDEX IF NOT EXISTS idx_events_created ON processed_events(created_at);
                 CREATE INDEX IF NOT EXISTS idx_events_sent_id ON processed_events(sent_message_id);
+                CREATE INDEX IF NOT EXISTS idx_events_user_hash ON processed_events(user_hash, created_at);
 
                 CREATE TABLE IF NOT EXISTS conversation_pauses (
                     thread_id TEXT PRIMARY KEY,
@@ -315,6 +317,87 @@ class FanpageDatabase:
                 (max(1, min(500, limit)),),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    def get_customer_memory(self, user_hash: str, *, limit: int = 6) -> dict[str, Any]:
+        clean_hash = str(user_hash or "").strip()
+        if not clean_hash or clean_hash in {"unknown", "psid_unknown"}:
+            return {
+                "is_returning": False,
+                "user_hash": clean_hash,
+                "known_name": "",
+                "known_phones": [],
+                "total_prior_turns": 0,
+                "prior_channels": [],
+                "first_seen_at": "",
+                "last_seen_at": "",
+                "recent_history": [],
+            }
+        with self._tx() as conn:
+            rows = conn.execute(
+                """
+                SELECT channel, user_name, inbound_text, reply_text, status, created_at
+                FROM processed_events
+                WHERE user_hash = ?
+                  AND channel IN ('comment', 'inbox')
+                  AND dry_run = 0
+                  AND status NOT IN ('x', 'failed')
+                ORDER BY created_at ASC
+                """,
+                (clean_hash,),
+            ).fetchall()
+        if not rows:
+            return {
+                "is_returning": False,
+                "user_hash": clean_hash,
+                "known_name": "",
+                "known_phones": [],
+                "total_prior_turns": 0,
+                "prior_channels": [],
+                "first_seen_at": "",
+                "last_seen_at": "",
+                "recent_history": [],
+            }
+
+        phone_re = re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,10}(?!\d)")
+        known_name = ""
+        known_phones: list[str] = []
+        prior_channels: list[str] = []
+        history_all: list[dict[str, str]] = []
+
+        for r in rows:
+            uname = str(r["user_name"] or "").strip()
+            if uname:
+                known_name = uname
+            ch = str(r["channel"] or "")
+            ch_vi = "Bình luận" if ch == "comment" else "Inbox"
+            if ch_vi not in prior_channels:
+                prior_channels.append(ch_vi)
+            inbound = str(r["inbound_text"] or "").strip()
+            for m in phone_re.finditer(inbound):
+                ph = re.sub(r"[\s.\-]+", "", m.group(0))
+                if ph and ph not in known_phones:
+                    known_phones.append(ph)
+            history_all.append(
+                {
+                    "channel": ch,
+                    "inbound_text": inbound,
+                    "reply_text": str(r["reply_text"] or "").strip(),
+                    "status": str(r["status"] or ""),
+                    "created_at": str(r["created_at"] or ""),
+                }
+            )
+
+        return {
+            "is_returning": True,
+            "user_hash": clean_hash,
+            "known_name": known_name,
+            "known_phones": known_phones,
+            "total_prior_turns": len(rows),
+            "prior_channels": prior_channels,
+            "first_seen_at": str(rows[0]["created_at"] or ""),
+            "last_seen_at": str(rows[-1]["created_at"] or ""),
+            "recent_history": history_all[-max(1, limit):],
+        }
 
     def get_events_for_date(self, report_date_local: str, tz_offset_hours: float = 7.0) -> list[dict[str, Any]]:
         tz = timezone(timedelta(hours=tz_offset_hours))

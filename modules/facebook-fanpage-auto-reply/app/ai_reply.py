@@ -25,6 +25,7 @@ class AIReplyClient:
         customer_name: str = "",
         post_context: str = "",
         recent_turns: list[dict[str, str]] | None = None,
+        customer_memory_context: str = "",
     ) -> tuple[str, bool, str]:
         """Return (reply_text, used_fallback, error_detail)."""
         api_key = config.ai_reply_api_key.strip()
@@ -45,6 +46,8 @@ class AIReplyClient:
         ]
         if kb_context:
             system_parts.append(f"Kho tri thức tham khảo:\n{kb_context}")
+        if customer_memory_context:
+            system_parts.append(customer_memory_context)
         if post_context:
             system_parts.append(f"Nội dung bài viết khách đang bình luận:\n{post_context[:800]}")
 
