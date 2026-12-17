@@ -600,7 +600,192 @@ class FanpageCoreTests(unittest.TestCase):
         self.assertEqual(node_res.returncode, 0, node_res.stdout + node_res.stderr)
         parsed = json.loads(node_res.stdout.strip())
         self.assertIn("CHĂM SÓC FANPAGE AI", parsed["s1"])
-        self.assertIn("Đã lưu vào kho tri thức Fanpage", parsed["s2"])
+        self.assertIn("OPENCLAW WORKSPACE", parsed["s2"])
+
+    def test_workspace_per_page_isolation_docx_xlsx_pdf_upload_and_sheet_sync(self) -> None:
+        import base64
+        import http.server
+        import zipfile
+        import zlib
+
+        ws_dir = self.root / "mock_openclaw_workspace"
+        ws_dir.mkdir(parents=True)
+        env_ws = {**os.environ, "EMTROLY_FANPAGE_WORKSPACE_DIR": str(ws_dir), "PYTHON": sys.executable}
+
+        # 1. Page A (Đào tạo lập trình) vs Page B (Phòng khám) must have isolated Workspace folders & Roles
+        update_env_file(self.root / ".env", {"META_PAGE_ID": "page_edu_101", "META_PAGE_NAME": "Học Viện Code"})
+        r_role_a = subprocess.run(
+            [sys.executable, "-X", "utf8", "-m", "app.cli", "--app-root", str(self.root), "set-role", "--role", "khoa-hoc"],
+            cwd=str(MODULE_DIR),
+            env=env_ws,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(r_role_a.returncode, 0, r_role_a.stdout + r_role_a.stderr)
+        role_a_json = json.loads(r_role_a.stdout)
+        self.assertTrue(role_a_json["in_openclaw_workspace"])
+        self.assertEqual(role_a_json["role_preset"], "education")
+
+        # Create real .docx, .xlsx, and FlateDecode .pdf files and import them into Page A's OpenClaw Workspace
+        docx_path = self.root / "Lo_trinh_Python.docx"
+        with zipfile.ZipFile(docx_path, "w") as zf:
+            zf.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+                "<w:p><w:r><w:t>Khóa Python Thực Chiến 2026</w:t></w:r></w:p>"
+                "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Gói học</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Học phí</w:t></w:r></w:p></w:tc></w:tr>"
+                "<w:tr><w:tc><w:p><w:r><w:t>Kèm 1-1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>2.500.000đ</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+                "</w:body></w:document>",
+            )
+
+        xlsx_path = self.root / "Lich_khai_giang.xlsx"
+        with zipfile.ZipFile(xlsx_path, "w") as zf:
+            zf.writestr(
+                "xl/sharedStrings.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                "<si><t>Lớp</t></si><si><t>Lịch học</t></si><si><t>Python Tối T3-T5</t></si><si><t>19h30 - 21h30</t></si></sst>",
+            )
+            zf.writestr(
+                "xl/workbook.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="KhaiGiang" sheetId="1"/></sheets></workbook>',
+            )
+            zf.writestr(
+                "xl/worksheets/sheet1.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+                '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+                '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2" t="s"><v>3</v></c></row>'
+                "</sheetData></worksheet>",
+            )
+
+        pdf_stream = zlib.compress(b"BT /F1 12 Tf (Chinh sach bao luu khoa hoc 6 thang mien phi) Tj ET")
+        pdf_bytes = b"%PDF-1.4\n1 0 obj << /Length " + str(len(pdf_stream)).encode() + b" >>\nstream\n" + pdf_stream + b"\nendstream\nendobj\n%%EOF"
+        pdf_path = self.root / "Chinh_sach.pdf"
+        pdf_path.write_bytes(pdf_bytes)
+
+        for doc_p in (docx_path, xlsx_path, pdf_path):
+            r_imp = subprocess.run(
+                [sys.executable, "-X", "utf8", "-m", "app.cli", "--app-root", str(self.root), "import-file", "--path", str(doc_p)],
+                cwd=str(MODULE_DIR),
+                env=env_ws,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(r_imp.returncode, 0, r_imp.stdout + r_imp.stderr)
+            imp_json = json.loads(r_imp.stdout)
+            self.assertTrue(Path(imp_json["saved_path"]).is_file())
+            self.assertIn("fanpage-knowledge", imp_json["saved_path"])
+
+        page_a_ws = ws_dir / "fanpage-knowledge" / "page_edu_101"
+        self.assertTrue((page_a_ws / "doc_Lo_trinh_Python.md").is_file())
+        self.assertIn("2.500.000đ", (page_a_ws / "doc_Lo_trinh_Python.md").read_text(encoding="utf-8"))
+        self.assertIn("Python Tối T3-T5", (page_a_ws / "doc_Lich_khai_giang.md").read_text(encoding="utf-8"))
+        self.assertIn("Chinh sach bao luu", (page_a_ws / "doc_Chinh_sach.md").read_text(encoding="utf-8"))
+        # Verify mirror copy & Workspace index README.md
+        self.assertTrue((self.root / "knowledge" / "page_edu_101" / "doc_Lo_trinh_Python.md").is_file())
+        self.assertTrue((ws_dir / "fanpage-knowledge" / "README.md").is_file())
+
+        # 2. Switch to Page B (Phòng khám) -> must NOT mix Page A's course documents or role!
+        update_env_file(self.root / ".env", {"META_PAGE_ID": "page_clinic_202", "META_PAGE_NAME": "Phòng Khám Tâm An"})
+
+        # Mock a zero-OAuth Google Sheet CSV endpoint with Role row + Q&A rows
+        csv_payload = (
+            "Nhóm,Tình huống,Hướng dẫn trả lời,Trạng thái\n"
+            "Vai trò,Bạn là lễ tân đặt lịch Phòng Khám Tâm An. Xin SĐT và giờ hẹn.,BẬT,BẬT\n"
+            "Đặt lịch,Khám tổng quát giá bao nhiêu?,Gói khám tổng quát là 450.000đ làm việc 7h30-19h00.,BẬT\n"
+            "Nội bộ,Tin nháp chưa công bố,Không dùng dòng này,TẮT\n"
+        ).encode("utf-8")
+
+        class SheetMockHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                return
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Length", str(len(csv_payload)))
+                self.end_headers()
+                self.wfile.write(csv_payload)
+
+        sheet_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SheetMockHandler)
+        t_sh = threading.Thread(target=sheet_srv.serve_forever, daemon=True)
+        t_sh.start()
+        try:
+            mock_url = f"http://127.0.0.1:{sheet_srv.server_address[1]}/sheet.csv"
+            r_sh = subprocess.run(
+                [sys.executable, "-X", "utf8", "-m", "app.cli", "--app-root", str(self.root), "sync-sheet", "--url", mock_url],
+                cwd=str(MODULE_DIR),
+                env=env_ws,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(r_sh.returncode, 0, r_sh.stdout + r_sh.stderr)
+            page_b_ws = ws_dir / "fanpage-knowledge" / "page_clinic_202"
+            synced_md = (page_b_ws / "00_google_sheet_tri_thuc.md").read_text(encoding="utf-8")
+            self.assertIn("450.000đ", synced_md)
+            self.assertNotIn("Không dùng dòng này", synced_md)
+            self.assertFalse((page_b_ws / "doc_Lo_trinh_Python.md").exists())
+
+            # Also verify Dashboard /api/knowledge/upload writes straight into Page B's OpenClaw Workspace
+            with mock.patch.dict(os.environ, {"EMTROLY_FANPAGE_WORKSPACE_DIR": str(ws_dir)}):
+                dash_srv = create_dashboard_server(self.root, host="127.0.0.1", port=0, csrf_token="csrf_ws")
+                t_d = threading.Thread(target=dash_srv.serve_forever, daemon=True)
+                t_d.start()
+                try:
+                    dport = dash_srv.server_address[1]
+                    up_body = json.dumps(
+                        {
+                            "filename": "Quy_trinh_kham.txt",
+                            "data_base64": base64.b64encode("Nhịn ăn sáng trước khi xét nghiệm máu 8 tiếng.".encode("utf-8")).decode("ascii"),
+                        }
+                    ).encode("utf-8")
+                    up_req = urllib.request.Request(
+                        f"http://127.0.0.1:{dport}/api/knowledge/upload",
+                        data=up_body,
+                        headers={"Content-Type": "application/json", "X-CSRF-Token": "csrf_ws"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(up_req, timeout=10) as resp:
+                        up_res = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(up_res["ok"])
+                    self.assertTrue((page_b_ws / "Quy_trinh_kham.txt").is_file())
+                finally:
+                    dash_srv.shutdown()
+                    dash_srv.server_close()
+
+            # Also verify OpenClaw plugin auto-imports Telegram attached .docx straight into Workspace!
+            node_bin = shutil.which("node") or shutil.which("node.exe")
+            if node_bin:
+                shutil.copytree(MODULE_DIR / "app", self.root / "app", dirs_exist_ok=True)
+                plugin_mjs = (MODULE_DIR / "openclaw-plugin" / "index.mjs").resolve().as_posix()
+                att_probe = (
+                    f"import reg from 'file:///{plugin_mjs.lstrip('/')}';\n"
+                    "const cmds = new Map();\n"
+                    "reg({ registerCommand(c) { cmds.set(c.name, c); } });\n"
+                    f"const cfg = {{ plugins: {{ entries: {{ 'fanpage-auto-reply': {{ config: {{ fanpageAppDir: {json.dumps(str(self.root))} }} }} }} }} }};\n"
+                    f"const r = await cmds.get('fanpage').handler({{ args: '', attachments: [{{ path: {json.dumps(str(docx_path))}, filename: 'Tai_lieu_Telegram.docx' }}], config: cfg, isAuthorizedSender: true }});\n"
+                    "console.log(r.text);\n"
+                )
+                n_res = subprocess.run(
+                    [node_bin, "--input-type=module", "-e", att_probe],
+                    env=env_ws,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=25,
+                )
+                self.assertEqual(n_res.returncode, 0, n_res.stdout + n_res.stderr)
+                self.assertIn("OPENCLAW WORKSPACE", n_res.stdout)
+                self.assertTrue((page_b_ws / "doc_Tai_lieu_Telegram.md").is_file())
+        finally:
+            sheet_srv.shutdown()
+            sheet_srv.server_close()
 
 
 if __name__ == "__main__":

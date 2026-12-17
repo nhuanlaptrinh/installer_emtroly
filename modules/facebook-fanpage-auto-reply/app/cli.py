@@ -16,10 +16,20 @@ from . import APP_VERSION
 from .config import AppConfig, ensure_initialized_env, update_env_file
 from .dashboard import create_dashboard_server
 from .database import FanpageDatabase
+from .doc_importer import extract_document_to_markdown
 from .engine import FanpageEngine
 from .graph_api import MetaGraphClient
-from .knowledge import ensure_default_knowledge, list_knowledge_files, read_knowledge_file, save_knowledge_file
+from .knowledge import (
+    ROLE_PRESETS,
+    ensure_default_knowledge,
+    list_knowledge_files,
+    read_knowledge_file,
+    resolve_role_preset,
+    save_knowledge_file,
+    save_page_profile,
+)
 from .reporter import generate_daily_report, maybe_send_scheduled_report
+from .sheet_sync import fetch_remote_knowledge
 from .webhook_server import create_webhook_server
 from .worker_manager import (
     acquire_worker_lock,
@@ -81,6 +91,12 @@ def cmd_status(app_root: Path | None) -> int:
             for p in active_pauses[:10]
         ],
         "knowledge_files": len(list_knowledge_files(cfg.knowledge_dir)),
+        "knowledge_dir": str(cfg.knowledge_dir),
+        "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
+        "role_preset": cfg.role_preset,
+        "role_label": ROLE_PRESETS.get(cfg.role_preset, {}).get("label", cfg.role_preset),
+        "knowledge_sheet_url": cfg.knowledge_sheet_url,
+        "last_sheet_sync_at": cfg.last_sheet_sync_at,
         "today": {
             "date": today_str,
             "total": len(events_today),
@@ -173,7 +189,7 @@ def cmd_connect_token(app_root: Path | None, *, token: str, page_id: str) -> int
 def cmd_add_knowledge(app_root: Path | None, *, title: str, content: str, filename: str) -> int:
     ensure_initialized_env(app_root)
     cfg = AppConfig.load(app_root)
-    ensure_default_knowledge(cfg.knowledge_dir)
+    ensure_default_knowledge(cfg.knowledge_dir, mirror_dirs=cfg.mirror_dirs)
     clean_title = (title or "Bổ sung kiến thức").strip()
     clean_body = (content or "").strip()
     if not clean_body:
@@ -187,16 +203,167 @@ def cmd_add_knowledge(app_root: Path | None, *, title: str, content: str, filena
         existing = "# Tri thức Fanpage bổ sung qua Trợ lý AI"
     stamp = datetime.now(timezone(timedelta(hours=cfg.timezone_offset_hours))).strftime("%Y-%m-%d %H:%M")
     block = f"\n\n## {clean_title} ({stamp})\n{clean_body}\n"
-    saved = save_knowledge_file(cfg.knowledge_dir, target_name, existing + block)
+    saved = save_knowledge_file(cfg.knowledge_dir, target_name, existing + block, mirror_dirs=cfg.mirror_dirs)
     db = FanpageDatabase(cfg.db_path)
-    db.log_activity("INFO", "knowledge_added_bot", f"{saved.name}: {clean_title}")
+    db.log_activity("INFO", "knowledge_added_bot", f"{saved}: {clean_title}")
     print(
         json.dumps(
             {
                 "ok": True,
                 "file": saved.name,
+                "saved_path": str(saved.resolve()),
+                "knowledge_dir": str(cfg.knowledge_dir),
+                "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
                 "title": clean_title,
                 "knowledge_files": len(list_knowledge_files(cfg.knowledge_dir)),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_import_file(app_root: Path | None, *, file_path: str, orig_name: str = "") -> int:
+    ensure_initialized_env(app_root)
+    cfg = AppConfig.load(app_root)
+    ensure_default_knowledge(cfg.knowledge_dir, mirror_dirs=cfg.mirror_dirs)
+    src = Path(file_path).expanduser()
+    if not src.is_file():
+        print(json.dumps({"ok": False, "error": f"Không tìm thấy tệp: {file_path}"}, ensure_ascii=False))
+        return 1
+    raw = src.read_bytes()
+    display_name = (orig_name or src.name).strip()
+    target_name, md_text = extract_document_to_markdown(display_name, raw)
+    saved = save_knowledge_file(cfg.knowledge_dir, target_name, md_text, mirror_dirs=cfg.mirror_dirs)
+    db = FanpageDatabase(cfg.db_path)
+    db.log_activity("INFO", "knowledge_file_imported", f"{display_name} -> {saved}")
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "source_file": display_name,
+                "file": saved.name,
+                "saved_path": str(saved.resolve()),
+                "knowledge_dir": str(cfg.knowledge_dir),
+                "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
+                "chars": len(md_text),
+                "knowledge_files": len(list_knowledge_files(cfg.knowledge_dir)),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_sync_sheet(app_root: Path | None, *, sheet_url: str) -> int:
+    ensure_initialized_env(app_root)
+    cfg = AppConfig.load(app_root)
+    ensure_default_knowledge(cfg.knowledge_dir, mirror_dirs=cfg.mirror_dirs)
+    eff_url = (sheet_url or cfg.knowledge_sheet_url).strip()
+    if not eff_url:
+        print(json.dumps({"ok": False, "error": "Chưa có Link Google Sheet / Google Docs để đồng bộ."}, ensure_ascii=False))
+        return 1
+    fetched = fetch_remote_knowledge(eff_url, tz_offset_hours=cfg.timezone_offset_hours)
+    saved = save_knowledge_file(
+        cfg.knowledge_dir,
+        fetched["filename"],
+        fetched["markdown"],
+        mirror_dirs=cfg.mirror_dirs,
+    )
+    now_iso = datetime.now(timezone.utc).isoformat()
+    prof_updates: dict[str, str] = {
+        "page_id": cfg.meta_page_id,
+        "page_name": cfg.meta_page_name or cfg.brand_name,
+        "knowledge_sheet_url": eff_url,
+        "last_sheet_sync_at": now_iso,
+    }
+    if fetched.get("extracted_role"):
+        prof_updates["system_prompt"] = str(fetched["extracted_role"])
+        prof_updates["role_preset"] = "custom"
+    save_page_profile(cfg.knowledge_dir, prof_updates, mirror_dirs=cfg.mirror_dirs)
+    db = FanpageDatabase(cfg.db_path)
+    db.log_activity("INFO", "knowledge_sheet_synced", f"{eff_url} -> {saved}")
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "kind": fetched["kind"],
+                "url": eff_url,
+                "file": saved.name,
+                "saved_path": str(saved.resolve()),
+                "knowledge_dir": str(cfg.knowledge_dir),
+                "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
+                "rows_count": fetched["rows_count"],
+                "extracted_role": bool(fetched.get("extracted_role")),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_set_role(app_root: Path | None, *, role_spec: str) -> int:
+    ensure_initialized_env(app_root)
+    cfg = AppConfig.load(app_root)
+    clean = (role_spec or "").strip()
+    if not clean:
+        print(json.dumps({"ok": False, "error": "Vui lòng nhập tên mẫu vai trò hoặc mô tả chức năng Fanpage."}, ensure_ascii=False))
+        return 1
+    preset = resolve_role_preset(clean)
+    if preset and preset[0] != "custom":
+        preset_key, prompt_txt = preset
+    else:
+        preset_key, prompt_txt = "custom", clean
+    prof = save_page_profile(
+        cfg.knowledge_dir,
+        {
+            "page_id": cfg.meta_page_id,
+            "page_name": cfg.meta_page_name or cfg.brand_name,
+            "role_preset": preset_key,
+            "system_prompt": prompt_txt,
+        },
+        mirror_dirs=cfg.mirror_dirs,
+    )
+    db = FanpageDatabase(cfg.db_path)
+    db.log_activity("INFO", "page_role_updated", f"{cfg.meta_page_id or 'default'}: {preset_key}")
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "page_id": cfg.meta_page_id,
+                "page_name": cfg.meta_page_name or cfg.brand_name,
+                "role_preset": preset_key,
+                "role_label": ROLE_PRESETS.get(preset_key, {}).get("label", preset_key),
+                "system_prompt": prof.get("system_prompt", ""),
+                "knowledge_dir": str(cfg.knowledge_dir),
+                "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_list_knowledge(app_root: Path | None) -> int:
+    cfg = AppConfig.load(app_root)
+    files = list_knowledge_files(cfg.knowledge_dir)
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "page_id": cfg.meta_page_id,
+                "page_name": cfg.meta_page_name or cfg.brand_name,
+                "knowledge_dir": str(cfg.knowledge_dir),
+                "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
+                "role_preset": cfg.role_preset,
+                "role_label": ROLE_PRESETS.get(cfg.role_preset, {}).get("label", cfg.role_preset),
+                "system_prompt": cfg.system_prompt,
+                "knowledge_sheet_url": cfg.knowledge_sheet_url,
+                "files": files,
             },
             ensure_ascii=False,
             indent=2,
@@ -373,6 +540,18 @@ def main(argv: list[str] | None = None) -> int:
     p_kn.add_argument("--content", required=True)
     p_kn.add_argument("--file", default="02_bo_sung_qua_bot.md")
 
+    p_imp = sub.add_parser("import-file")
+    p_imp.add_argument("--path", required=True)
+    p_imp.add_argument("--name", default="")
+
+    p_sh = sub.add_parser("sync-sheet")
+    p_sh.add_argument("--url", default="")
+
+    p_role = sub.add_parser("set-role")
+    p_role.add_argument("--role", required=True)
+
+    sub.add_parser("list-knowledge")
+
     p_pt = sub.add_parser("pause-thread")
     p_pt.add_argument("thread_id")
     p_pt.add_argument("--permanent", action="store_true")
@@ -431,6 +610,14 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_connect_token(root, token=args.token, page_id=args.page_id)
     if args.command == "add-knowledge":
         return cmd_add_knowledge(root, title=args.title, content=args.content, filename=args.file)
+    if args.command == "import-file":
+        return cmd_import_file(root, file_path=args.path, orig_name=args.name)
+    if args.command == "sync-sheet":
+        return cmd_sync_sheet(root, sheet_url=args.url)
+    if args.command == "set-role":
+        return cmd_set_role(root, role_spec=args.role)
+    if args.command == "list-knowledge":
+        return cmd_list_knowledge(root)
     if args.command in {"pause", "resume", "dry-run", "live"}:
         env_path = ensure_initialized_env(root)
         key = "PAUSED" if args.command in {"pause", "resume"} else "DRY_RUN"

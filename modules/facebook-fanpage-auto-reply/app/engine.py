@@ -13,6 +13,8 @@ from .config import AppConfig, update_env_file
 from .database import FanpageDatabase, hash_psid, parse_iso, utc_now
 from .graph_api import MetaGraphClient
 from .history_archive import append_conversation_turn
+from .knowledge import save_knowledge_file, save_page_profile
+from .sheet_sync import fetch_remote_knowledge
 
 
 PHONE_PATTERN = re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,10}(?!\d)")
@@ -338,6 +340,29 @@ class FanpageEngine:
         current = now or utc_now()
         dry_run = self.config.dry_run if dry_run_override is None else dry_run_override
 
+        if self.config.knowledge_sheet_url:
+            last_sync = parse_iso(self.config.last_sheet_sync_at)
+            if last_sync is None or (current - last_sync) >= timedelta(minutes=5):
+                try:
+                    fetched = fetch_remote_knowledge(
+                        self.config.knowledge_sheet_url,
+                        tz_offset_hours=self.config.timezone_offset_hours,
+                    )
+                    save_knowledge_file(
+                        self.config.knowledge_dir,
+                        fetched["filename"],
+                        fetched["markdown"],
+                        mirror_dirs=self.config.mirror_dirs,
+                    )
+                    prof_upd: dict[str, Any] = {"last_sheet_sync_at": current.isoformat()}
+                    if fetched.get("extracted_role"):
+                        prof_upd["system_prompt"] = str(fetched["extracted_role"])
+                        self.config.system_prompt = str(fetched["extracted_role"])
+                    save_page_profile(self.config.knowledge_dir, prof_upd, mirror_dirs=self.config.mirror_dirs)
+                    self.config.last_sheet_sync_at = current.isoformat()
+                except Exception as exc:
+                    self.db.log_activity("WARN", "auto_sheet_sync_warn", str(exc))
+
         if self.config.auto_reply_comments:
             try:
                 posts = self.graph.fetch_recent_posts(
@@ -533,6 +558,29 @@ class FanpageEngine:
 
         current = now or utc_now()
         dry_run = self.config.dry_run if dry_run_override is None else dry_run_override
+
+        if self.config.knowledge_sheet_url:
+            last_sync = parse_iso(self.config.last_sheet_sync_at)
+            if last_sync is None or (current - last_sync) >= timedelta(minutes=5):
+                try:
+                    fetched = fetch_remote_knowledge(
+                        self.config.knowledge_sheet_url,
+                        tz_offset_hours=self.config.timezone_offset_hours,
+                    )
+                    save_knowledge_file(
+                        self.config.knowledge_dir,
+                        fetched["filename"],
+                        fetched["markdown"],
+                        mirror_dirs=self.config.mirror_dirs,
+                    )
+                    prof_upd: dict[str, Any] = {"last_sheet_sync_at": current.isoformat()}
+                    if fetched.get("extracted_role"):
+                        prof_upd["system_prompt"] = str(fetched["extracted_role"])
+                        self.config.system_prompt = str(fetched["extracted_role"])
+                    save_page_profile(self.config.knowledge_dir, prof_upd, mirror_dirs=self.config.mirror_dirs)
+                    self.config.last_sheet_sync_at = current.isoformat()
+                except Exception as exc:
+                    self.db.log_activity("WARN", "auto_sheet_sync_warn", str(exc))
 
         for entry in list(payload.get("entry") or []):
             for event in list(entry.get("messaging") or []):

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import base64
+from datetime import datetime, timezone
 import hmac
 import http.server
 import json
@@ -15,16 +17,21 @@ from typing import Any
 from . import APP_VERSION
 from .config import AppConfig, parse_env_file, update_env_file
 from .database import FanpageDatabase
+from .doc_importer import extract_document_to_markdown
 from .engine import FanpageEngine
 from .graph_api import MetaGraphClient
 from .knowledge import (
+    ROLE_PRESETS,
     delete_knowledge_file,
     ensure_default_knowledge,
     list_knowledge_files,
     read_knowledge_file,
+    resolve_role_preset,
     save_knowledge_file,
+    save_page_profile,
 )
 from .reporter import current_local_dt, generate_daily_report
+from .sheet_sync import fetch_remote_knowledge
 from .worker_manager import ensure_worker_running, get_worker_status, stop_worker
 
 
@@ -196,8 +203,22 @@ DASHBOARD_HTML = """<!doctype html>
           <div><label>Giờ gửi báo cáo Telegram (HH:MM)</label><input id="reportTime" /></div>
           <div><label>Tên thương hiệu / Fanpage</label><input id="brandName" /></div>
         </div>
-        <label>Prompt hệ thống cho AI</label>
-        <textarea id="systemPrompt" style="min-height:90px"></textarea>
+        <div class="grid" style="grid-template-columns: 260px 1fr; margin-top:8px">
+          <div>
+            <label>Chức năng / Vai trò riêng của Fanpage này</label>
+            <select id="rolePresetSelect" onchange="applyRolePreset()">
+              <option value="custom">Tùy chỉnh riêng theo Fanpage</option>
+              <option value="education">Đào tạo &amp; Tư vấn khóa học</option>
+              <option value="sales">Bán hàng &amp; Chốt đơn</option>
+              <option value="booking">Đặt lịch Dịch vụ / Phòng khám / Spa</option>
+              <option value="support">CSKH &amp; Hỗ trợ kỹ thuật</option>
+            </select>
+          </div>
+          <div>
+            <label>Prompt hệ thống (Vai trò, xưng hô &amp; quy trình của riêng Page này)</label>
+            <textarea id="systemPrompt" style="min-height:90px"></textarea>
+          </div>
+        </div>
         <label>Tin nhắn dự phòng khi AI bận / lỗi</label>
         <input id="fallbackReply" />
         <details style="margin-top:10px">
@@ -215,9 +236,25 @@ DASHBOARD_HTML = """<!doctype html>
     </section>
 
     <section id="tab-knowledge" class="hidden">
+      <div class="card" style="margin-bottom:14px">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px">
+          <div>
+            <h3 style="margin:0">Kho tri thức riêng của Fanpage (Đồng bộ trực tiếp vào OpenClaw Workspace)</h3>
+            <div class="muted" style="margin-top:4px">Nơi lưu thực tế trên máy: <code id="kbDirBadge">...</code></div>
+          </div>
+          <div class="row">
+            <input type="file" id="kbUploadInput" multiple accept=".docx,.xlsx,.csv,.tsv,.pdf,.md,.txt,.json,.html" style="display:none" onchange="uploadKbFiles(this)" />
+            <button class="primary" onclick="document.getElementById('kbUploadInput').click()">📤 Tải file lên (.docx, .xlsx, .csv, .pdf, .txt, .md)</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px; gap:8px; flex-wrap:wrap">
+          <input id="sheetSyncUrl" placeholder="Dán 1 Link Google Sheet hoặc Google Docs (chế độ 'Ai có link đều xem được' — không cần API Key)" style="flex:1; min-width:280px" />
+          <button class="soft" onclick="syncGoogleSheet()">🔗 Đồng bộ Google Sheet / Docs ngay</button>
+        </div>
+      </div>
       <div class="card">
         <div class="row" style="justify-content:space-between; margin-bottom:10px">
-          <h3 style="margin:0">Tệp tri thức (.md / .txt)</h3>
+          <h3 style="margin:0">Tệp tri thức đang có (.md / .txt)</h3>
           <div class="row">
             <input id="newKbName" placeholder="vd: 02_bang_gia.md" style="width:200px" />
             <button class="soft" onclick="createKb()">+ Tạo tệp mới</button>
@@ -487,6 +524,15 @@ DASHBOARD_HTML = """<!doctype html>
       document.getElementById("reportTime").value = st.daily_report_time;
       document.getElementById("brandName").value = st.brand_name;
       document.getElementById("systemPrompt").value = st.system_prompt;
+      if (document.getElementById("rolePresetSelect")) {
+        document.getElementById("rolePresetSelect").value = st.role_preset || "custom";
+      }
+      if (document.getElementById("kbDirBadge")) {
+        document.getElementById("kbDirBadge").textContent = st.knowledge_dir || "";
+      }
+      if (document.getElementById("sheetSyncUrl") && st.knowledge_sheet_url && !document.getElementById("sheetSyncUrl").value) {
+        document.getElementById("sheetSyncUrl").value = st.knowledge_sheet_url;
+      }
       document.getElementById("fallbackReply").value = st.fallback_reply;
       document.getElementById("customAiBaseUrl").value = st.raw_ai_base_url || "";
       document.getElementById("customAiModel").value = st.ai_reply_model || "";
@@ -514,6 +560,7 @@ DASHBOARD_HTML = """<!doctype html>
           HUMAN_PAUSE_MINUTES: document.getElementById("humanPauseMinutes").value,
           DAILY_REPORT_TIME: document.getElementById("reportTime").value,
           BRAND_NAME: document.getElementById("brandName").value,
+          ROLE_PRESET: document.getElementById("rolePresetSelect") ? document.getElementById("rolePresetSelect").value : "custom",
           SYSTEM_PROMPT: document.getElementById("systemPrompt").value,
           FALLBACK_REPLY: document.getElementById("fallbackReply").value,
           AI_REPLY_BASE_URL: document.getElementById("customAiBaseUrl").value.trim(),
@@ -533,6 +580,62 @@ DASHBOARD_HTML = """<!doctype html>
         const res = await api("/api/action", { method: "POST", body: JSON.stringify({ action }) });
         toast(res.message || "Đã thực thi.");
         await refreshAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    const ROLE_PRESET_PROMPTS = __ROLE_PRESETS_JSON__;
+
+    function applyRolePreset() {
+      const sel = document.getElementById("rolePresetSelect").value;
+      if (sel && sel !== "custom" && ROLE_PRESET_PROMPTS[sel]) {
+        document.getElementById("systemPrompt").value = ROLE_PRESET_PROMPTS[sel];
+      }
+    }
+
+    async function uploadKbFiles(inputEl) {
+      const files = Array.from(inputEl.files || []);
+      if (!files.length) return;
+      let okCount = 0;
+      for (const f of files) {
+        try {
+          const buf = await f.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = "";
+          for (let i = 0; i < bytes.length; i += 8192) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+          }
+          const b64 = btoa(binary);
+          const res = await api("/api/knowledge/upload", {
+            method: "POST",
+            body: JSON.stringify({ filename: f.name, data_base64: b64 }),
+          });
+          activeKb = res.name;
+          okCount += 1;
+        } catch (e) {
+          toast("Lỗi tải tệp " + f.name + ": " + e.message);
+        }
+      }
+      inputEl.value = "";
+      if (okCount > 0) {
+        await loadKbList();
+        if (activeKb) await openKb(activeKb);
+        toast("Đã nạp " + okCount + " tệp vào OpenClaw Workspace!");
+      }
+    }
+
+    async function syncGoogleSheet() {
+      const url = document.getElementById("sheetSyncUrl").value.trim();
+      if (!url) { toast("Hãy dán Link Google Sheet hoặc Google Docs trước."); return; }
+      try {
+        const res = await api("/api/knowledge/sync-sheet", {
+          method: "POST",
+          body: JSON.stringify({ url }),
+        });
+        activeKb = res.file;
+        await loadKbList();
+        await openKb(activeKb);
+        await refreshAll();
+        toast("Đã đồng bộ " + res.rows_count + " mục từ Google vào OpenClaw Workspace!");
       } catch (e) { toast(e.message); }
     }
 
@@ -670,6 +773,7 @@ def _allowed_settings_keys() -> set[str]:
         "DAILY_REPORT_TIME",
         "DAILY_REPORT_TELEGRAM",
         "BRAND_NAME",
+        "ROLE_PRESET",
         "SYSTEM_PROMPT",
         "FALLBACK_REPLY",
         "AI_REPLY_API_KEY",
@@ -845,7 +949,7 @@ def create_dashboard_server(
                 length = int(self.headers.get("Content-Length") or "0")
             except ValueError:
                 raise ValueError("Invalid Content-Length")
-            if length <= 0 or length > 1024 * 1024:
+            if length <= 0 or length > 16 * 1024 * 1024:
                 raise ValueError("Body size invalid")
             raw = self.rfile.read(length).decode("utf-8")
             data = json.loads(raw)
@@ -861,7 +965,12 @@ def create_dashboard_server(
             db = FanpageDatabase(cur_cfg.db_path)
 
             if path == "/":
-                page_html = DASHBOARD_HTML.replace("__CSRF_TOKEN_JSON__", json.dumps(token))
+                presets_map = {k: v["prompt"] for k, v in ROLE_PRESETS.items() if v.get("prompt")}
+                page_html = (
+                    DASHBOARD_HTML
+                    .replace("__CSRF_TOKEN_JSON__", json.dumps(token))
+                    .replace("__ROLE_PRESETS_JSON__", json.dumps(presets_map, ensure_ascii=False))
+                )
                 self._send_html(page_html)
                 return
 
@@ -909,7 +1018,12 @@ def create_dashboard_server(
                         "human_pause_minutes": cur_cfg.human_pause_minutes,
                         "daily_report_time": cur_cfg.daily_report_time,
                         "brand_name": cur_cfg.brand_name,
+                        "role_preset": cur_cfg.role_preset,
                         "system_prompt": cur_cfg.system_prompt,
+                        "knowledge_dir": str(cur_cfg.knowledge_dir),
+                        "in_openclaw_workspace": bool(cur_cfg.workspace_knowledge_dir),
+                        "knowledge_sheet_url": cur_cfg.knowledge_sheet_url,
+                        "last_sheet_sync_at": cur_cfg.last_sheet_sync_at,
                         "fallback_reply": cur_cfg.fallback_reply,
                         "raw_ai_base_url": raw_env.get("AI_REPLY_BASE_URL", ""),
                         "ai_reply_model": cur_cfg.ai_reply_model,
@@ -1106,10 +1220,24 @@ def create_dashboard_server(
                 if not updates:
                     self._send_json(400, {"error": "Không có trường hợp lệ để cập nhật"})
                     return
-                update_env_file(cur_cfg.env_path, updates)
+                role_preset_val = updates.pop("ROLE_PRESET", "").strip()
+                if updates:
+                    update_env_file(cur_cfg.env_path, updates)
+                prof_updates: dict[str, Any] = {}
+                if "SYSTEM_PROMPT" in updates:
+                    prof_updates["system_prompt"] = updates["SYSTEM_PROMPT"]
+                if "BRAND_NAME" in updates:
+                    prof_updates["brand_name"] = updates["BRAND_NAME"]
+                if role_preset_val:
+                    resolved_rp = resolve_role_preset(role_preset_val)
+                    prof_updates["role_preset"] = resolved_rp[0] if resolved_rp else "custom"
+                if prof_updates:
+                    prof_updates["page_id"] = cur_cfg.meta_page_id
+                    prof_updates["page_name"] = cur_cfg.meta_page_name or cur_cfg.brand_name
+                    save_page_profile(cur_cfg.knowledge_dir, prof_updates, mirror_dirs=cur_cfg.mirror_dirs)
                 if str(updates.get("PAUSED", "")).strip().lower() == "false":
                     ensure_worker_running(cur_cfg.app_root)
-                db.log_activity("INFO", "settings_updated", ", ".join(sorted(updates.keys())))
+                db.log_activity("INFO", "settings_updated", ", ".join(sorted(body.keys())))
                 self._send_json(200, {"ok": True})
                 return
 
@@ -1117,9 +1245,58 @@ def create_dashboard_server(
                 name = str(body.get("name") or "").strip()
                 content = str(body.get("content") or "")
                 try:
-                    saved = save_knowledge_file(cur_cfg.knowledge_dir, name, content)
-                    self._send_json(200, {"ok": True, "name": saved.name})
+                    saved = save_knowledge_file(cur_cfg.knowledge_dir, name, content, mirror_dirs=cur_cfg.mirror_dirs)
+                    self._send_json(200, {"ok": True, "name": saved.name, "saved_path": str(saved.resolve())})
                 except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                return
+
+            if path == "/api/knowledge/upload":
+                fname = str(body.get("filename") or "").strip()
+                b64_data = str(body.get("data_base64") or "").strip()
+                if not fname or not b64_data:
+                    self._send_json(400, {"error": "Thiếu tên tệp hoặc dữ liệu tải lên."})
+                    return
+                try:
+                    raw_bytes = base64.b64decode(b64_data)
+                    target_name, md_text = extract_document_to_markdown(fname, raw_bytes)
+                    saved = save_knowledge_file(cur_cfg.knowledge_dir, target_name, md_text, mirror_dirs=cur_cfg.mirror_dirs)
+                    db.log_activity("INFO", "knowledge_uploaded_web", f"{fname} -> {saved}")
+                    self._send_json(200, {"ok": True, "name": saved.name, "saved_path": str(saved.resolve()), "chars": len(md_text)})
+                except Exception as exc:
+                    self._send_json(400, {"error": str(exc)})
+                return
+
+            if path == "/api/knowledge/sync-sheet":
+                sheet_url = str(body.get("url") or "").strip()
+                try:
+                    fetched = fetch_remote_knowledge(sheet_url, tz_offset_hours=cur_cfg.timezone_offset_hours)
+                    saved = save_knowledge_file(
+                        cur_cfg.knowledge_dir,
+                        fetched["filename"],
+                        fetched["markdown"],
+                        mirror_dirs=cur_cfg.mirror_dirs,
+                    )
+                    prof_upd: dict[str, Any] = {
+                        "page_id": cur_cfg.meta_page_id,
+                        "page_name": cur_cfg.meta_page_name or cur_cfg.brand_name,
+                        "knowledge_sheet_url": sheet_url,
+                        "last_sheet_sync_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    if fetched.get("extracted_role"):
+                        prof_upd["system_prompt"] = str(fetched["extracted_role"])
+                    save_page_profile(cur_cfg.knowledge_dir, prof_upd, mirror_dirs=cur_cfg.mirror_dirs)
+                    db.log_activity("INFO", "knowledge_sheet_synced_web", f"{sheet_url} -> {saved}")
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "file": saved.name,
+                            "saved_path": str(saved.resolve()),
+                            "rows_count": fetched["rows_count"],
+                        },
+                    )
+                except Exception as exc:
                     self._send_json(400, {"error": str(exc)})
                 return
 
@@ -1226,7 +1403,7 @@ def create_dashboard_server(
             name = (qs.get("name") or [""])[0].strip()
             cur_cfg = AppConfig.load(app_root)
             try:
-                deleted = delete_knowledge_file(cur_cfg.knowledge_dir, name)
+                deleted = delete_knowledge_file(cur_cfg.knowledge_dir, name, mirror_dirs=cur_cfg.mirror_dirs)
             except ValueError as exc:
                 self._send_json(400, {"error": str(exc)})
                 return
