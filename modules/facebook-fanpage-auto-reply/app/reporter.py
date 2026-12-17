@@ -163,6 +163,41 @@ def send_hot_lead_alert(
     return send_telegram_text(token, owners, msg) > 0
 
 
+def send_mood_escalation_alert(
+    config: AppConfig,
+    *,
+    channel: str,
+    customer_name: str,
+    user_hash: str,
+    thread_id: str,
+    matched_phrase: str,
+    category: str,
+    inbound_text: str,
+    apology_reply: str,
+    known_phones: list[str] | None = None,
+) -> bool:
+    if not config.mood_guard_enabled:
+        return False
+    token, owners = discover_telegram_owners()
+    if not token or not owners:
+        return False
+    ch_label = "Bình luận bài viết" if channel == "comment" else "Hộp thư Messenger"
+    cname = (customer_name or "").strip() or "Khách Fanpage"
+    phone_line = f"• SĐT đã biết: {', '.join(known_phones)}\n" if known_phones else ""
+    msg = (
+        f"🚨 KHÁCH ĐANG BỨC XÚC / KHIẾU NẠI — CẦN NGƯỜI HỖ TRỢ NGAY!\n"
+        f"• Fanpage: {config.brand_name}\n"
+        f"• Khách hàng: {cname} ({user_hash})\n"
+        f"{phone_line}"
+        f"• Kênh: {ch_label} (Mã luồng: {thread_id})\n"
+        f"• Tín hiệu cảm xúc: {category} (\"{matched_phrase}\")\n"
+        f"• Khách nhắn: \"{(inbound_text or '').strip()[:300]}\"\n"
+        f"• Bot đã xin lỗi khéo: \"{(apology_reply or '').strip()[:240]}\"\n"
+        f"⏸️ Đã tự động TẠM DỪNG AI {config.human_pause_minutes} phút ở luồng này để Quản lý trực tiếp xử lý."
+    )
+    return send_telegram_text(token, owners, msg) > 0
+
+
 def generate_daily_report(
     config: AppConfig,
     db: FanpageDatabase,
@@ -180,6 +215,7 @@ def generate_daily_report(
     inbox_dry_run = sum(1 for e in events if e["channel"] == "inbox" and e["status"] == "dry_run")
     inbox_paused = sum(1 for e in events if e["channel"] == "inbox" and e["status"] == "paused")
     human_takeovers = sum(1 for e in events if e["channel"] == "inbox_staff")
+    mood_escalations = sum(1 for e in events if str(e.get("error") or "").startswith("mood_guard:"))
     failed_count = sum(1 for e in events if e["status"] == "failed")
 
     keyword_counter: Counter[str] = Counter()
@@ -215,9 +251,12 @@ def generate_daily_report(
                 "turns": 0,
                 "phones": [],
                 "staff_takeover": False,
+                "mood_escalated": False,
                 "interactions": [],
             },
         )
+        if str(ev.get("error") or "").startswith("mood_guard:"):
+            cust["mood_escalated"] = True
         if uname and (cust["customer_name"].startswith("Khách (") or not cust["customer_name"]):
             cust["customer_name"] = uname
         ch_vi = "Bình luận" if ch == "comment" else "Inbox"
@@ -278,6 +317,7 @@ def generate_daily_report(
         "inbox_dry_run": inbox_dry_run,
         "inbox_paused": inbox_paused,
         "human_takeovers": human_takeovers,
+        "mood_escalations": mood_escalations,
         "failed": failed_count,
         "top_keywords": top_keywords,
         "hot_leads": hot_leads[:20],
@@ -302,9 +342,10 @@ def generate_daily_report(
     for idx, c in enumerate(customers_list, 1):
         ph_badge = f" · 📞 SĐT: **{', '.join(c['phones'])}**" if c["phones"] else ""
         tk_badge = " · 🤝 Nhân viên đã tiếp quản" if c["staff_takeover"] else ""
+        md_badge = " · 🚨 **Cần chăm sóc đặc biệt (Khách bức xúc)**" if c.get("mood_escalated") else ""
         header = (
             f"### {idx}. {c['customer_name']} (`{c['user_hash']}`)\n"
-            f"- Kênh: {', '.join(c['channels'])} · Số lượt tương tác: **{c['turns']}**{ph_badge}{tk_badge}"
+            f"- Kênh: {', '.join(c['channels'])} · Số lượt tương tác: **{c['turns']}**{ph_badge}{tk_badge}{md_badge}"
         )
         turn_lines = [
             f"  - `[{it['time'][-8:]} · {it['channel']}]` **Khách**: {it['question'][:200]}\n"

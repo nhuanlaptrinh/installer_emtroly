@@ -190,6 +190,8 @@ DASHBOARD_HTML = """<!doctype html>
             <label><input type="checkbox" id="chkPrivateReply" style="width:auto"> Nhắn riêng (Private Reply) khi khách bình luận</label>
             <label><input type="checkbox" id="chkHidePhone" style="width:auto"> Tự ẩn bình luận chứa Số điện thoại</label>
             <label><input type="checkbox" id="chkHotLeadAlert" style="width:auto"> Báo nóng về Telegram ngay khi khách để lại SĐT</label>
+            <label><input type="checkbox" id="chkReturningMemory" style="width:auto"> Trí nhớ Khách quen (nhớ chủ đề cũ &amp; không xin lại SĐT đã có)</label>
+            <label><input type="checkbox" id="chkMoodGuard" style="width:auto"> Phanh cảm xúc (xin lỗi khéo, dừng AI &amp; báo gấp khi khách bức xúc)</label>
           </div>
           <div>
             <label><input type="checkbox" id="chkWebhook" style="width:auto"> Bật Local Webhook Server (dùng với Tunnel cá nhân)</label>
@@ -223,6 +225,8 @@ DASHBOARD_HTML = """<!doctype html>
         </div>
         <label>Tin nhắn dự phòng khi AI bận / lỗi</label>
         <input id="fallbackReply" />
+        <label>Câu xin lỗi khéo khi khách bức xúc / khiếu nại (dùng <code>{name}</code> để tự chèn tên khách)</label>
+        <input id="moodApologyReply" />
         <details style="margin-top:10px">
           <summary>Tùy chọn nâng cao: Dùng AI API Key riêng (bỏ trống sẽ tự dùng AI của Em Trợ Lý)</summary>
           <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); padding-top:6px">
@@ -520,6 +524,8 @@ DASHBOARD_HTML = """<!doctype html>
       document.getElementById("chkPrivateReply").checked = !!st.private_reply_on_comment;
       document.getElementById("chkHidePhone").checked = !!st.hide_phone_comments;
       if (document.getElementById("chkHotLeadAlert")) document.getElementById("chkHotLeadAlert").checked = st.hot_lead_telegram_alert !== false;
+      if (document.getElementById("chkReturningMemory")) document.getElementById("chkReturningMemory").checked = st.returning_customer_memory !== false;
+      if (document.getElementById("chkMoodGuard")) document.getElementById("chkMoodGuard").checked = st.mood_guard_enabled !== false;
       document.getElementById("chkWebhook").checked = !!st.webhook_enabled;
       document.getElementById("webhookLocalUrl").value = "http://" + st.webhook_host + ":" + st.webhook_port + "/webhook/facebook";
       document.getElementById("verifyTokenBox").value = st.verify_token || "";
@@ -538,6 +544,7 @@ DASHBOARD_HTML = """<!doctype html>
         document.getElementById("sheetSyncUrl").value = st.knowledge_sheet_url;
       }
       document.getElementById("fallbackReply").value = st.fallback_reply;
+      if (document.getElementById("moodApologyReply")) document.getElementById("moodApologyReply").value = st.mood_apology_reply || "";
       document.getElementById("customAiBaseUrl").value = st.raw_ai_base_url || "";
       document.getElementById("customAiModel").value = st.ai_reply_model || "";
 
@@ -561,6 +568,8 @@ DASHBOARD_HTML = """<!doctype html>
           PRIVATE_REPLY_ON_COMMENT: document.getElementById("chkPrivateReply").checked ? "true" : "false",
           HIDE_PHONE_COMMENTS: document.getElementById("chkHidePhone").checked ? "true" : "false",
           HOT_LEAD_TELEGRAM_ALERT: document.getElementById("chkHotLeadAlert") && document.getElementById("chkHotLeadAlert").checked ? "true" : "false",
+          RETURNING_CUSTOMER_MEMORY: document.getElementById("chkReturningMemory") && document.getElementById("chkReturningMemory").checked ? "true" : "false",
+          MOOD_GUARD_ENABLED: document.getElementById("chkMoodGuard") && document.getElementById("chkMoodGuard").checked ? "true" : "false",
           WEBHOOK_ENABLED: document.getElementById("chkWebhook").checked ? "true" : "false",
           POLL_INTERVAL_SECONDS: document.getElementById("pollInterval").value,
           HUMAN_PAUSE_MINUTES: document.getElementById("humanPauseMinutes").value,
@@ -569,6 +578,7 @@ DASHBOARD_HTML = """<!doctype html>
           ROLE_PRESET: document.getElementById("rolePresetSelect") ? document.getElementById("rolePresetSelect").value : "custom",
           SYSTEM_PROMPT: document.getElementById("systemPrompt").value,
           FALLBACK_REPLY: document.getElementById("fallbackReply").value,
+          MOOD_APOLOGY_REPLY: document.getElementById("moodApologyReply") ? document.getElementById("moodApologyReply").value : "",
           AI_REPLY_BASE_URL: document.getElementById("customAiBaseUrl").value.trim(),
           AI_REPLY_MODEL: document.getElementById("customAiModel").value.trim(),
         };
@@ -775,6 +785,9 @@ def _allowed_settings_keys() -> set[str]:
         "PRIVATE_REPLY_ON_COMMENT",
         "HIDE_PHONE_COMMENTS",
         "HOT_LEAD_TELEGRAM_ALERT",
+        "RETURNING_CUSTOMER_MEMORY",
+        "MOOD_GUARD_ENABLED",
+        "MOOD_APOLOGY_REPLY",
         "WEBHOOK_ENABLED",
         "POLL_INTERVAL_SECONDS",
         "HUMAN_PAUSE_MINUTES",
@@ -1020,6 +1033,9 @@ def create_dashboard_server(
                         "private_reply_on_comment": cur_cfg.private_reply_on_comment,
                         "hide_phone_comments": cur_cfg.hide_phone_comments,
                         "hot_lead_telegram_alert": cur_cfg.hot_lead_telegram_alert,
+                        "returning_customer_memory": cur_cfg.returning_customer_memory,
+                        "mood_guard_enabled": cur_cfg.mood_guard_enabled,
+                        "mood_apology_reply": cur_cfg.mood_apology_reply,
                         "webhook_enabled": cur_cfg.webhook_enabled,
                         "webhook_host": cur_cfg.webhook_host,
                         "webhook_port": cur_cfg.webhook_port,

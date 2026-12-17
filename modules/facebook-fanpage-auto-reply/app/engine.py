@@ -10,11 +10,16 @@ from typing import Any
 from . import BOT_ECHO_METADATA
 from .ai_reply import AIReplyClient, forward_crm_webhook
 from .config import AppConfig, update_env_file
+from .customer_care import (
+    build_returning_customer_prompt,
+    detect_negative_mood,
+    format_apology_reply,
+)
 from .database import FanpageDatabase, hash_psid, parse_iso, utc_now
 from .graph_api import MetaGraphClient
 from .history_archive import append_conversation_turn
 from .knowledge import save_knowledge_file, save_page_profile
-from .reporter import extract_phone_numbers, send_hot_lead_alert
+from .reporter import extract_phone_numbers, send_hot_lead_alert, send_mood_escalation_alert
 from .sheet_sync import fetch_remote_knowledge
 
 
@@ -71,6 +76,32 @@ class FanpageEngine:
             return
 
         user_hash = hash_psid(sender_id or sender_name, self.config.psid_salt)
+        if user_hash != "psid_unknown":
+            user_pause = self.db.get_pause_state(f"user:{user_hash}", now=now)
+            if user_pause["paused"]:
+                self.db.record_event(
+                    event_key=event_key,
+                    channel="comment",
+                    item_id=comment_id,
+                    thread_id=comment_id,
+                    user_hash=user_hash,
+                    user_name=sender_name,
+                    inbound_text=message,
+                    reply_text="",
+                    status="paused",
+                    error=user_pause["reason"],
+                    dry_run=dry_run,
+                )
+                return
+
+        memory = (
+            self.db.get_customer_memory(user_hash)
+            if (self.config.returning_customer_memory or self.config.mood_guard_enabled)
+            else {}
+        )
+        if not sender_name and memory.get("known_name"):
+            sender_name = str(memory["known_name"])
+
         hidden_phone = False
         if self.config.hide_phone_comments and contains_phone_number(message) and not dry_run:
             try:
@@ -79,20 +110,38 @@ class FanpageEngine:
             except Exception as exc:
                 self.db.log_activity("WARN", "hide_comment_error", f"{comment_id}: {exc}")
 
-        if not dry_run and self.config.auto_like_comments and hasattr(self.graph, "like_comment"):
+        mood = detect_negative_mood(message) if self.config.mood_guard_enabled else {"triggered": False}
+        is_mood_escalated = bool(mood.get("triggered"))
+
+        if not dry_run and not is_mood_escalated and self.config.auto_like_comments and hasattr(self.graph, "like_comment"):
             try:
                 self.graph.like_comment(comment_id, self.config.meta_access_token)
                 stats["comments_liked"] = stats.get("comments_liked", 0) + 1
             except Exception as l_exc:
                 self.db.log_activity("WARN", "like_comment_error", f"{comment_id}: {l_exc}")
 
-        reply_text, used_fallback, ai_err = self.ai.generate_reply(
-            self.config,
-            channel="comment",
-            customer_text=message,
-            customer_name=sender_name,
-            post_context=post_context,
-        )
+        if is_mood_escalated:
+            reply_text = format_apology_reply(self.config.mood_apology_reply, sender_name)
+            used_fallback = False
+            ai_err = f"mood_guard:{mood['matched_phrase']}"
+        else:
+            memory_ctx = (
+                build_returning_customer_prompt(
+                    memory,
+                    current_channel="comment",
+                    tz_offset_hours=self.config.timezone_offset_hours,
+                )
+                if self.config.returning_customer_memory
+                else ""
+            )
+            reply_text, used_fallback, ai_err = self.ai.generate_reply(
+                self.config,
+                channel="comment",
+                customer_text=message,
+                customer_name=sender_name,
+                post_context=post_context,
+                customer_memory_context=memory_ctx,
+            )
 
         sent_id = ""
         status = "dry_run" if dry_run else "replied"
@@ -167,7 +216,38 @@ class FanpageEngine:
                 "dry_run": dry_run,
             },
         )
-        if not dry_run and self.config.hot_lead_telegram_alert:
+        if not dry_run and is_mood_escalated:
+            pause_key = f"user:{user_hash}" if user_hash != "psid_unknown" else comment_id
+            self.db.set_timed_pause(
+                pause_key,
+                user_hash=user_hash,
+                minutes=self.config.human_pause_minutes,
+                reason=f"mood_guard:{mood['matched_phrase']}",
+                now=now,
+            )
+            stats["mood_escalations"] = stats.get("mood_escalations", 0) + 1
+            self.db.log_activity(
+                "WARN",
+                "mood_guard_escalated",
+                f"comment {comment_id} ({sender_name or user_hash}): {mood['matched_phrase']}",
+            )
+            known_phones = list(dict.fromkeys(extract_phone_numbers(message) + list(memory.get("known_phones") or [])))
+            try:
+                send_mood_escalation_alert(
+                    self.config,
+                    channel="comment",
+                    customer_name=sender_name,
+                    user_hash=user_hash,
+                    thread_id=pause_key,
+                    matched_phrase=str(mood["matched_phrase"]),
+                    category=str(mood["category"]),
+                    inbound_text=message,
+                    apology_reply=reply_text,
+                    known_phones=known_phones,
+                )
+            except Exception:
+                pass
+        elif not dry_run and self.config.hot_lead_telegram_alert:
             phones = extract_phone_numbers(message)
             if phones:
                 try:
@@ -207,6 +287,10 @@ class FanpageEngine:
 
         user_hash = hash_psid(sender_psid, self.config.psid_salt)
         pause_state = self.db.get_pause_state(thread_id, now=now)
+        if not pause_state["paused"] and user_hash != "psid_unknown":
+            user_pause = self.db.get_pause_state(f"user:{user_hash}", now=now)
+            if user_pause["paused"]:
+                pause_state = user_pause
         if pause_state["paused"]:
             self.db.record_event(
                 event_key=event_key,
@@ -233,6 +317,14 @@ class FanpageEngine:
             stats["inbox_paused"] += 1
             return
 
+        memory = (
+            self.db.get_customer_memory(user_hash)
+            if (self.config.returning_customer_memory or self.config.mood_guard_enabled)
+            else {}
+        )
+        if not sender_name and memory.get("known_name"):
+            sender_name = str(memory["known_name"])
+
         if not dry_run and hasattr(self.graph, "send_typing_indicator"):
             try:
                 self.graph.send_typing_indicator(
@@ -244,13 +336,31 @@ class FanpageEngine:
             except Exception:
                 pass
 
-        reply_text, used_fallback, ai_err = self.ai.generate_reply(
-            self.config,
-            channel="inbox",
-            customer_text=text,
-            customer_name=sender_name,
-            recent_turns=recent_turns,
-        )
+        mood = detect_negative_mood(text) if self.config.mood_guard_enabled else {"triggered": False}
+        is_mood_escalated = bool(mood.get("triggered"))
+        if is_mood_escalated:
+            reply_text = format_apology_reply(self.config.mood_apology_reply, sender_name)
+            used_fallback = False
+            ai_err = f"mood_guard:{mood['matched_phrase']}"
+        else:
+            memory_ctx = (
+                build_returning_customer_prompt(
+                    memory,
+                    current_channel="inbox",
+                    recent_turns=recent_turns,
+                    tz_offset_hours=self.config.timezone_offset_hours,
+                )
+                if self.config.returning_customer_memory
+                else ""
+            )
+            reply_text, used_fallback, ai_err = self.ai.generate_reply(
+                self.config,
+                channel="inbox",
+                customer_text=text,
+                customer_name=sender_name,
+                recent_turns=recent_turns,
+                customer_memory_context=memory_ctx,
+            )
 
         sent_id = ""
         status = "dry_run" if dry_run else "replied"
@@ -320,7 +430,37 @@ class FanpageEngine:
                 "dry_run": dry_run,
             },
         )
-        if not dry_run and self.config.hot_lead_telegram_alert:
+        if not dry_run and is_mood_escalated:
+            self.db.set_timed_pause(
+                thread_id,
+                user_hash=user_hash,
+                minutes=self.config.human_pause_minutes,
+                reason=f"mood_guard:{mood['matched_phrase']}",
+                now=now,
+            )
+            stats["mood_escalations"] = stats.get("mood_escalations", 0) + 1
+            self.db.log_activity(
+                "WARN",
+                "mood_guard_escalated",
+                f"inbox {thread_id} ({sender_name or user_hash}): {mood['matched_phrase']}",
+            )
+            known_phones = list(dict.fromkeys(extract_phone_numbers(text) + list(memory.get("known_phones") or [])))
+            try:
+                send_mood_escalation_alert(
+                    self.config,
+                    channel="inbox",
+                    customer_name=sender_name,
+                    user_hash=user_hash,
+                    thread_id=thread_id,
+                    matched_phrase=str(mood["matched_phrase"]),
+                    category=str(mood["category"]),
+                    inbound_text=text,
+                    apology_reply=reply_text,
+                    known_phones=known_phones,
+                )
+            except Exception:
+                pass
+        elif not dry_run and self.config.hot_lead_telegram_alert:
             phones = extract_phone_numbers(text)
             if phones:
                 try:
