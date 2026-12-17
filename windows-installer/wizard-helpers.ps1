@@ -4664,7 +4664,7 @@ function Format-EmTroLyInstallNoticeMessage {
   $verb = if ($IsUpdate) { 'cập nhật xong' } else { 'cài xong' }
   $guide = switch ($AppId.Trim().ToLowerInvariant()) {
     'social-auto-publisher' { '👉 Lệnh tắt: dangbai (hoặc /dangbai, dbdk) — Anh/chị điền khóa kết nối (.env) trong Kho ứng dụng rồi nhắn dangbai để lên lịch đăng Fanpage, YouTube, TikTok.' }
-    'fanpage-auto-reply'    { '👉 Lệnh tắt: fanpage (hoặc /fanpage) — Anh/chị kết nối Fanpage trong Kho ứng dụng (.env) rồi mở Bảng điều khiển tại http://127.0.0.1:8825 để bật trả lời bình luận, inbox & báo cáo.' }
+    'fanpage-auto-reply'    { '👉 Lệnh tắt: fanpage (hoặc /fanpage) — Anh/chị dán META_ACCESS_TOKEN trong Kho ứng dụng (.env) rồi nhắn ngay tại đây (hoặc gõ /fanpage) để bật trả lời bình luận, inbox, nạp tri thức & nhận báo cáo.' }
     'mc-video'              { '👉 Lệnh tắt: mcvideo (hoặc /mcvideo, vdmc) — Anh/chị gửi video tự quay hoặc nhắn "mcvideo 20s [chủ đề]" để dựng MC AI & hậu kỳ Karaoke ngay tại đây.' }
     'openmontage-video'     { '👉 Lệnh tắt: videodohoa (hoặc /videodohoa, vdh) — Anh/chị nhắn "vdh 24s [chủ đề]" để dựng video đồ họa đa cảnh hoặc ghép clip ngay tại đây.' }
     'video-factory-ai'      { '👉 Lệnh tắt: videongan (hoặc /videongan, vdn) — Anh/chị nhắn "vdn 20s [chủ đề]" ngay tại đây để sản xuất video ngắn Reels/TikTok.' }

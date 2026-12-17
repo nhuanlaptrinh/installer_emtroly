@@ -939,7 +939,9 @@ class FanpageCoreTests(unittest.TestCase):
                     f"const r = await cmds.get('fanpage').handler({{ args: '', attachments: [{{ path: {json.dumps(str(docx_path))}, filename: 'Tai_lieu_Telegram.docx' }}], config: cfg, isAuthorizedSender: true }});\n"
                     "const nlTool = tools.get('fanpage_ai_manager').create({ config: cfg, isAuthorizedSender: true });\n"
                     "const nlRes = await nlTool.execute('call_1', { action: 'add_knowledge', title: 'Hỏi tự nhiên', content: 'Khám buổi tối đến 20h00' });\n"
-                    "console.log(JSON.stringify({ att: r.text, nl: nlRes.details }));\n"
+                    "const cfgRes = await nlTool.execute('call_2', { action: 'configure', mood_apology_reply: 'Dạ phòng khám xin lỗi {name} ạ!', hide_phone: true });\n"
+                    "const stCmd = await cmds.get('fanpage').handler({ args: '', config: cfg, isAuthorizedSender: true });\n"
+                    "console.log(JSON.stringify({ att: r.text, nl: nlRes.details, cfg: cfgRes.details, st: stCmd.text }));\n"
                 )
                 n_res = subprocess.run(
                     [node_bin, "--input-type=module", "-e", att_probe],
@@ -953,6 +955,10 @@ class FanpageCoreTests(unittest.TestCase):
                 n_out = json.loads(n_res.stdout.strip())
                 self.assertIn("OPENCLAW WORKSPACE", n_out["att"])
                 self.assertTrue(n_out["nl"]["in_openclaw_workspace"])
+                self.assertTrue(n_out["cfg"]["hide_phone_comments"])
+                self.assertEqual(n_out["cfg"]["mood_apology_reply"], "Dạ phòng khám xin lỗi {name} ạ!")
+                self.assertNotIn("8825", n_out["st"])
+                self.assertIn("Nhớ khách quen BẬT", n_out["st"])
                 self.assertTrue((page_b_ws / "doc_Tai_lieu_Telegram.md").is_file())
                 self.assertIn("20h00", (page_b_ws / "02_bo_sung_qua_bot.md").read_text(encoding="utf-8"))
         finally:
