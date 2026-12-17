@@ -759,7 +759,7 @@ class FanpageCoreTests(unittest.TestCase):
                     dash_srv.shutdown()
                     dash_srv.server_close()
 
-            # Also verify OpenClaw plugin auto-imports Telegram attached .docx straight into Workspace!
+            # Also verify OpenClaw plugin auto-imports Telegram attached .docx AND exposes native natural-language tool fanpage_ai_manager!
             node_bin = shutil.which("node") or shutil.which("node.exe")
             if node_bin:
                 shutil.copytree(MODULE_DIR / "app", self.root / "app", dirs_exist_ok=True)
@@ -767,10 +767,14 @@ class FanpageCoreTests(unittest.TestCase):
                 att_probe = (
                     f"import reg from 'file:///{plugin_mjs.lstrip('/')}';\n"
                     "const cmds = new Map();\n"
-                    "reg({ registerCommand(c) { cmds.set(c.name, c); } });\n"
+                    "const tools = new Map();\n"
+                    "reg({ registerCommand(c) { cmds.set(c.name, c); }, registerTool(spec, meta) { tools.set(meta.name, spec); } });\n"
+                    "if (!tools.has('fanpage_ai_manager')) throw new Error('missing-nl-tool');\n"
                     f"const cfg = {{ plugins: {{ entries: {{ 'fanpage-auto-reply': {{ config: {{ fanpageAppDir: {json.dumps(str(self.root))} }} }} }} }} }};\n"
                     f"const r = await cmds.get('fanpage').handler({{ args: '', attachments: [{{ path: {json.dumps(str(docx_path))}, filename: 'Tai_lieu_Telegram.docx' }}], config: cfg, isAuthorizedSender: true }});\n"
-                    "console.log(r.text);\n"
+                    "const nlTool = tools.get('fanpage_ai_manager').create({ config: cfg, isAuthorizedSender: true });\n"
+                    "const nlRes = await nlTool.execute('call_1', { action: 'add_knowledge', title: 'Hỏi tự nhiên', content: 'Khám buổi tối đến 20h00' });\n"
+                    "console.log(JSON.stringify({ att: r.text, nl: nlRes.details }));\n"
                 )
                 n_res = subprocess.run(
                     [node_bin, "--input-type=module", "-e", att_probe],
@@ -781,8 +785,11 @@ class FanpageCoreTests(unittest.TestCase):
                     timeout=25,
                 )
                 self.assertEqual(n_res.returncode, 0, n_res.stdout + n_res.stderr)
-                self.assertIn("OPENCLAW WORKSPACE", n_res.stdout)
+                n_out = json.loads(n_res.stdout.strip())
+                self.assertIn("OPENCLAW WORKSPACE", n_out["att"])
+                self.assertTrue(n_out["nl"]["in_openclaw_workspace"])
                 self.assertTrue((page_b_ws / "doc_Tai_lieu_Telegram.md").is_file())
+                self.assertIn("20h00", (page_b_ws / "02_bo_sung_qua_bot.md").read_text(encoding="utf-8"))
         finally:
             sheet_srv.shutdown()
             sheet_srv.server_close()
