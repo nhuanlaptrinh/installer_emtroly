@@ -430,9 +430,11 @@ class AppConfig:
     dry_run: bool = True
     paused: bool = True
     auto_reply_comments: bool = True
+    auto_like_comments: bool = True
     auto_reply_inbox: bool = True
     private_reply_on_comment: bool = False
     hide_phone_comments: bool = False
+    hot_lead_telegram_alert: bool = True
     poll_interval_seconds: int = 5
     human_pause_minutes: int = 60
     lookback_hours: int = 24
@@ -580,9 +582,11 @@ class AppConfig:
             dry_run=_as_bool(env.get("DRY_RUN"), True),
             paused=_as_bool(env.get("PAUSED"), True),
             auto_reply_comments=_as_bool(env.get("AUTO_REPLY_COMMENTS"), True),
+            auto_like_comments=_as_bool(env.get("AUTO_LIKE_COMMENTS"), True),
             auto_reply_inbox=_as_bool(env.get("AUTO_REPLY_INBOX"), True),
             private_reply_on_comment=_as_bool(env.get("PRIVATE_REPLY_ON_COMMENT"), False),
             hide_phone_comments=_as_bool(env.get("HIDE_PHONE_COMMENTS"), False),
+            hot_lead_telegram_alert=_as_bool(env.get("HOT_LEAD_TELEGRAM_ALERT"), True),
             poll_interval_seconds=_as_int(env.get("POLL_INTERVAL_SECONDS"), 5, minimum=3, maximum=3600),
             human_pause_minutes=_as_int(env.get("HUMAN_PAUSE_MINUTES"), 60, minimum=1, maximum=1440),
             lookback_hours=_as_int(env.get("LOOKBACK_HOURS"), 24, minimum=1, maximum=720),
@@ -615,9 +619,11 @@ def ensure_initialized_env(app_root: str | Path | None = None) -> Path:
         "DRY_RUN": "true",
         "PAUSED": "true",
         "AUTO_REPLY_COMMENTS": "true",
+        "AUTO_LIKE_COMMENTS": "true",
         "AUTO_REPLY_INBOX": "true",
         "PRIVATE_REPLY_ON_COMMENT": "false",
         "HIDE_PHONE_COMMENTS": "false",
+        "HOT_LEAD_TELEGRAM_ALERT": "true",
         "POLL_INTERVAL_SECONDS": "5",
         "HUMAN_PAUSE_MINUTES": "60",
         "LOOKBACK_HOURS": "24",

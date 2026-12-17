@@ -1,19 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Daily Markdown/CSV report generator and Telegram Owner notifier."""
+"""Per-customer daily Markdown/CSV report generator, knowledge-gap detector, and instant Hot Lead Telegram notifier."""
 
 from __future__ import annotations
 
-import csv
-import json
-import re
-import urllib.request
 from collections import Counter
+import csv
 from datetime import datetime, timedelta, timezone
+import json
+import os
 from pathlib import Path
+import re
 from typing import Any
+import urllib.request
+import uuid
 
 from .config import AppConfig, discover_telegram_owners
-from .database import FanpageDatabase
+from .database import FanpageDatabase, parse_iso
 
 
 STOPWORDS = {
@@ -21,20 +23,56 @@ STOPWORDS = {
     "với", "nhé", "không", "được", "như", "nào", "anh", "chị", "của", "tư", "vấn",
 }
 
+PHONE_EXTRACT_RE = re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,10}(?!\d)")
+
+KNOWLEDGE_GAP_PHRASES = (
+    "chưa có thông tin",
+    "không có thông tin",
+    "chưa thể xác nhận",
+    "ngoài phạm vi tài liệu",
+    "ngoài kho tri thức",
+    "hiện trợ lý đang bận",
+    "chưa rõ thông tin",
+)
+
+
+def extract_phone_numbers(text: str) -> list[str]:
+    if not text:
+        return []
+    found: list[str] = []
+    for m in PHONE_EXTRACT_RE.finditer(text):
+        cleaned = re.sub(r"[\s.\-]+", "", m.group(0))
+        if cleaned and cleaned not in found:
+            found.append(cleaned)
+    return found
+
+
+def is_knowledge_gap_reply(reply_text: str) -> bool:
+    low = (reply_text or "").lower()
+    return any(p in low for p in KNOWLEDGE_GAP_PHRASES)
+
 
 def current_local_dt(tz_offset_hours: float = 7.0) -> datetime:
     return datetime.now(timezone(timedelta(hours=tz_offset_hours)))
 
 
+def _format_local_time(iso_str: str, tz_offset_hours: float = 7.0) -> str:
+    dt = parse_iso(iso_str)
+    if not dt:
+        return str(iso_str or "")[:19]
+    tz = timezone(timedelta(hours=tz_offset_hours))
+    return dt.astimezone(tz).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def send_telegram_text(token: str, owners: list[str], text: str) -> int:
-    if not token or not owners:
+    if not token or not owners or os.environ.get("EMTROLY_DISABLE_TELEGRAM_NOTICE", "").strip() == "1":
         return 0
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     sent = 0
     for oid in owners:
         try:
             body = json.dumps(
-                {"chat_id": oid, "text": text, "disable_web_page_preview": True},
+                {"chat_id": oid, "text": text[:3900], "disable_web_page_preview": True},
                 ensure_ascii=False,
             ).encode("utf-8")
             req = urllib.request.Request(
@@ -48,6 +86,81 @@ def send_telegram_text(token: str, owners: list[str], text: str) -> int:
         except Exception:
             pass
     return sent
+
+
+def send_telegram_document(token: str, owners: list[str], file_path: Path, caption: str = "") -> int:
+    if (
+        not token
+        or not owners
+        or not file_path.is_file()
+        or os.environ.get("EMTROLY_DISABLE_TELEGRAM_NOTICE", "").strip() == "1"
+    ):
+        return 0
+    url = f"https://api.telegram.org/bot{token}/sendDocument"
+    raw_file = file_path.read_bytes()
+    sent = 0
+    for oid in owners:
+        try:
+            boundary = f"----EmTroLyReport{uuid.uuid4().hex}"
+            parts: list[bytes] = []
+            for k, v in (("chat_id", str(oid)), ("caption", caption[:950])):
+                if not v:
+                    continue
+                parts.append(
+                    f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8")
+                )
+            parts.append(
+                (
+                    f"--{boundary}\r\n"
+                    f"Content-Disposition: form-data; name=\"document\"; filename=\"{file_path.name}\"\r\n"
+                    "Content-Type: text/csv; charset=utf-8\r\n\r\n"
+                ).encode("utf-8")
+                + raw_file
+                + f"\r\n--{boundary}--\r\n".encode("utf-8")
+            )
+            body = b"".join(parts)
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                resp.read(65536)
+            sent += 1
+        except Exception:
+            pass
+    return sent
+
+
+def send_hot_lead_alert(
+    config: AppConfig,
+    *,
+    channel: str,
+    customer_name: str,
+    user_hash: str,
+    phones: list[str],
+    inbound_text: str,
+    reply_text: str,
+    hidden_comment: bool = False,
+) -> bool:
+    if not phones or not config.hot_lead_telegram_alert:
+        return False
+    token, owners = discover_telegram_owners()
+    if not token or not owners:
+        return False
+    ch_label = "Bình luận bài viết" + (" (Đã tự ẩn SĐT chống cướp khách)" if hidden_comment else "") if channel == "comment" else "Hộp thư Messenger"
+    cname = (customer_name or "").strip() or "Khách Fanpage"
+    msg = (
+        f"🔥 KHÁCH NÓNG ĐỂ LẠI SĐT TRÊN FANPAGE!\n"
+        f"• Fanpage: {config.brand_name}\n"
+        f"• Khách hàng: {cname} ({user_hash})\n"
+        f"• Kênh: {ch_label}\n"
+        f"• SĐT / Zalo: {', '.join(phones)}\n"
+        f"• Khách nhắn: \"{(inbound_text or '').strip()[:280]}\"\n"
+        f"• AI đã đáp: \"{(reply_text or '').strip()[:240]}\""
+    )
+    return send_telegram_text(token, owners, msg) > 0
 
 
 def generate_daily_report(
@@ -70,19 +183,95 @@ def generate_daily_report(
     failed_count = sum(1 for e in events if e["status"] == "failed")
 
     keyword_counter: Counter[str] = Counter()
+    customers_map: dict[str, dict[str, Any]] = {}
+    hot_leads: list[dict[str, str]] = []
+    knowledge_gaps: list[dict[str, str]] = []
+
     for ev in events:
-        if ev["channel"] not in {"comment", "inbox"}:
+        ch = str(ev.get("channel") or "")
+        uhash = str(ev.get("user_hash") or "unknown")
+        uname = str(ev.get("user_name") or "").strip()
+        inbound = str(ev.get("inbound_text") or "").strip()
+        reply = str(ev.get("reply_text") or "").strip()
+        local_ts = _format_local_time(str(ev.get("created_at") or ""), config.timezone_offset_hours)
+
+        if ch == "inbox_staff":
+            if uhash in customers_map:
+                customers_map[uhash]["staff_takeover"] = True
             continue
-        for tok in re.findall(r"[\w\u00C0-\u1EF9]{3,}", str(ev.get("inbound_text") or "").lower()):
+        if ch not in {"comment", "inbox"}:
+            continue
+
+        for tok in re.findall(r"[\w\u00C0-\u1EF9]{3,}", inbound.lower()):
             if tok not in STOPWORDS and not tok.isdigit():
                 keyword_counter[tok] += 1
 
+        cust = customers_map.setdefault(
+            uhash,
+            {
+                "user_hash": uhash,
+                "customer_name": uname or f"Khách ({uhash})",
+                "channels": [],
+                "turns": 0,
+                "phones": [],
+                "staff_takeover": False,
+                "interactions": [],
+            },
+        )
+        if uname and (cust["customer_name"].startswith("Khách (") or not cust["customer_name"]):
+            cust["customer_name"] = uname
+        ch_vi = "Bình luận" if ch == "comment" else "Inbox"
+        if ch_vi not in cust["channels"]:
+            cust["channels"].append(ch_vi)
+        cust["turns"] += 1
+
+        phones = extract_phone_numbers(inbound)
+        for ph in phones:
+            if ph not in cust["phones"]:
+                cust["phones"].append(ph)
+                hot_leads.append(
+                    {
+                        "time": local_ts,
+                        "customer_name": cust["customer_name"],
+                        "user_hash": uhash,
+                        "channel": ch_vi,
+                        "phone": ph,
+                        "question": inbound[:180],
+                    }
+                )
+
+        is_gap = is_knowledge_gap_reply(reply)
+        if is_gap and inbound:
+            knowledge_gaps.append(
+                {
+                    "time": local_ts,
+                    "customer_name": cust["customer_name"],
+                    "channel": ch_vi,
+                    "question": inbound[:220],
+                }
+            )
+
+        cust["interactions"].append(
+            {
+                "time": local_ts,
+                "channel": ch_vi,
+                "question": inbound,
+                "reply": reply,
+                "status": str(ev.get("status") or ""),
+                "is_gap": is_gap,
+            }
+        )
+
+    customers_list = list(customers_map.values())
     top_keywords = [{"keyword": k, "count": v} for k, v in keyword_counter.most_common(8)]
     summary = {
         "report_date": target_date,
         "page_name": config.brand_name,
         "page_id": config.meta_page_id,
         "total_events": len(events),
+        "unique_customers": len(customers_list),
+        "hot_leads_count": len(hot_leads),
+        "knowledge_gaps_count": len(knowledge_gaps),
         "comments_replied": comments_replied,
         "comments_dry_run": comments_dry_run,
         "inbox_replied": inbox_replied,
@@ -91,6 +280,8 @@ def generate_daily_report(
         "human_takeovers": human_takeovers,
         "failed": failed_count,
         "top_keywords": top_keywords,
+        "hot_leads": hot_leads[:20],
+        "knowledge_gaps": knowledge_gaps[:20],
     }
 
     config.reports_dir.mkdir(parents=True, exist_ok=True)
@@ -98,30 +289,87 @@ def generate_daily_report(
     csv_path = config.reports_dir / f"report-{target_date}.csv"
 
     kw_lines = "\n".join(f"- `{item['keyword']}`: {item['count']} lượt" for item in top_keywords) or "- (Chưa có dữ liệu từ khóa)"
+
+    lead_lines = (
+        "\n".join(
+            f"- **{ld['customer_name']}** (`{ld['phone']}` · {ld['channel']} lúc {ld['time'][-8:]}): \"{ld['question']}\""
+            for ld in hot_leads
+        )
+        or "- (Chưa có khách để lại SĐT hôm nay)"
+    )
+
+    cust_blocks: list[str] = []
+    for idx, c in enumerate(customers_list, 1):
+        ph_badge = f" · 📞 SĐT: **{', '.join(c['phones'])}**" if c["phones"] else ""
+        tk_badge = " · 🤝 Nhân viên đã tiếp quản" if c["staff_takeover"] else ""
+        header = (
+            f"### {idx}. {c['customer_name']} (`{c['user_hash']}`)\n"
+            f"- Kênh: {', '.join(c['channels'])} · Số lượt tương tác: **{c['turns']}**{ph_badge}{tk_badge}"
+        )
+        turn_lines = [
+            f"  - `[{it['time'][-8:]} · {it['channel']}]` **Khách**: {it['question'][:200]}\n"
+            f"    ↳ **AI**: {it['reply'][:220]}"
+            for it in c["interactions"][:10]
+        ]
+        cust_blocks.append(header + "\n" + "\n".join(turn_lines))
+    customers_section = "\n\n".join(cust_blocks) or "- (Chưa có tương tác khách hàng trong ngày)"
+
+    gap_lines = (
+        "\n".join(
+            f"- [{g['channel']} · {g['customer_name']}]: **\"{g['question']}\"**"
+            for g in knowledge_gaps
+        )
+        or "- (Tất cả câu hỏi hôm nay đều đã có thông tin trong Kho tri thức)"
+    )
+
     md_text = (
         f"# Báo cáo Chăm Sóc Fanpage AI — {target_date}\n\n"
         f"- **Fanpage**: {config.brand_name} (`{config.meta_page_id or 'chưa gắn ID'}`)\n"
+        f"- **Tổng số khách hàng độc lập**: **{len(customers_list)} khách**\n"
+        f"- **Khách để lại SĐT / Zalo**: **{len(hot_leads)} lượt**\n"
         f"- **Bình luận đã trả lời**: {comments_replied} (xem trước: {comments_dry_run})\n"
         f"- **Inbox đã trả lời**: {inbox_replied} (xem trước: {inbox_dry_run})\n"
-        f"- **Inbox nhường nhân viên (tạm dừng)**: {inbox_paused}\n"
-        f"- **Số lần nhân viên tiếp quản**: {human_takeovers}\n"
-        f"- **Lỗi gửi API**: {failed_count}\n\n"
-        f"## Từ khóa khách quan tâm nhiều\n{kw_lines}\n"
+        f"- **Inbox nhường nhân viên (tạm dừng)**: {inbox_paused} · **Nhân viên tiếp quản**: {human_takeovers}\n"
+        f"- **Câu hỏi mới chưa có trong Kho tri thức**: {len(knowledge_gaps)} · **Lỗi API**: {failed_count}\n\n"
+        f"## 🔥 Khách hàng để lại Số điện thoại hôm nay\n{lead_lines}\n\n"
+        f"## 👥 Chi tiết gom theo từng Khách hàng ({len(customers_list)} khách)\n{customers_section}\n\n"
+        f"## ❓ Câu hỏi mới chưa có trong Kho tri thức (Gợi ý bổ sung vào Sheet / Workspace)\n{gap_lines}\n\n"
+        f"## 🔎 Từ khóa khách quan tâm nhiều\n{kw_lines}\n"
     )
     md_path.write_text(md_text, encoding="utf-8", newline="\n")
 
     with csv_path.open("w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["Thời gian (UTC)", "Kênh", "Mã khách ẩn danh", "Trạng thái", "Chế độ thử", "Nội dung khách", "Phản hồi AI", "Lỗi"])
+        writer.writerow([
+            "Thời gian (Giờ VN)",
+            "Tên khách hàng",
+            "Mã khách",
+            "Kênh",
+            "SĐT khách để lại",
+            "Cần bổ sung tri thức",
+            "Trạng thái",
+            "Nội dung khách hỏi",
+            "Phản hồi của AI",
+            "Ghi chú / Lỗi",
+        ])
         for ev in events:
+            ch = str(ev.get("channel") or "")
+            inbound = str(ev.get("inbound_text") or "")
+            reply = str(ev.get("reply_text") or "")
+            phones = ", ".join(extract_phone_numbers(inbound))
+            gap_flag = "Cần bổ sung" if ch in {"comment", "inbox"} and is_knowledge_gap_reply(reply) else ""
+            uname = str(ev.get("user_name") or "").strip() or f"Khách ({ev.get('user_hash', '')})"
+            ch_vi = "Bình luận" if ch == "comment" else ("Inbox" if ch == "inbox" else "Nhân viên tiếp quản")
             writer.writerow([
-                ev.get("created_at", ""),
-                ev.get("channel", ""),
+                _format_local_time(str(ev.get("created_at") or ""), config.timezone_offset_hours),
+                uname,
                 ev.get("user_hash", ""),
+                ch_vi,
+                phones,
+                gap_flag,
                 ev.get("status", ""),
-                "Có" if ev.get("dry_run") else "Không",
-                ev.get("inbound_text", ""),
-                ev.get("reply_text", ""),
+                inbound,
+                reply,
                 ev.get("error", ""),
             ])
 
@@ -130,15 +378,35 @@ def generate_daily_report(
         token, owners = discover_telegram_owners()
         if token and owners:
             kw_short = ", ".join(f"{x['keyword']} ({x['count']})" for x in top_keywords[:5]) or "chưa có"
+            cust_lines_tg = []
+            for idx, c in enumerate(customers_list[:10], 1):
+                ph_str = f" | 📞 {', '.join(c['phones'])}" if c["phones"] else ""
+                sample_q = c["interactions"][-1]["question"][:75] if c["interactions"] else ""
+                cust_lines_tg.append(f"  {idx}. {c['customer_name']} ({', '.join(c['channels'])}, {c['turns']} câu{ph_str}): \"{sample_q}\"")
+            cust_summary_tg = "\n".join(cust_lines_tg) or "  (Chưa có khách tương tác hôm nay)"
+            gap_summary_tg = ""
+            if knowledge_gaps:
+                gap_items = "\n".join(f"  • \"{g['question'][:85]}\"" for g in knowledge_gaps[:5])
+                gap_summary_tg = f"\n\n❓ Câu hỏi mới cần bổ sung tri thức ({len(knowledge_gaps)}):\n{gap_items}"
+
             tg_msg = (
-                f"📊 Báo cáo Chăm Sóc Fanpage AI ({target_date})\n"
+                f"📊 BÁO CÁO FANPAGE THEO KHÁCH HÀNG ({target_date})\n"
                 f"• Fanpage: {config.brand_name}\n"
-                f"• Bình luận: {comments_replied} đã trả lời (thử: {comments_dry_run})\n"
-                f"• Inbox: {inbox_replied} đã trả lời (thử: {inbox_dry_run}, nhường nhân viên: {inbox_paused})\n"
-                f"• Nhân viên tiếp quản: {human_takeovers} lượt | Lỗi: {failed_count}\n"
-                f"• Chủ đề nổi bật: {kw_short}"
+                f"• Tổng khách độc lập: {len(customers_list)} khách (Để lại SĐT: {len(hot_leads)})\n"
+                f"• Bình luận đã trả lời: {comments_replied} · Inbox đã trả lời: {inbox_replied}\n"
+                f"• Nhân viên tiếp quản: {human_takeovers} lượt · Lỗi: {failed_count}\n"
+                f"• Từ khóa nổi bật: {kw_short}\n\n"
+                f"👥 Tóm tắt từng khách hàng:\n{cust_summary_tg}"
+                f"{gap_summary_tg}"
             )
             tg_sent = send_telegram_text(token, owners, tg_msg) > 0
+            if len(events) > 0:
+                send_telegram_document(
+                    token,
+                    owners,
+                    csv_path,
+                    caption=f"📎 File Excel chi tiết từng khách Fanpage {config.brand_name} ({target_date})",
+                )
 
     db.save_daily_report(
         report_date=target_date,
@@ -148,7 +416,22 @@ def generate_daily_report(
         sent_telegram=tg_sent,
     )
     return {
+        "report_date": target_date,
         "summary": summary,
+        "unique_customers": len(customers_list),
+        "hot_leads": hot_leads[:20],
+        "knowledge_gaps": knowledge_gaps[:20],
+        "customers": [
+            {
+                "customer_name": c["customer_name"],
+                "user_hash": c["user_hash"],
+                "channels": c["channels"],
+                "turns": c["turns"],
+                "phones": c["phones"],
+                "last_question": c["interactions"][-1]["question"][:120] if c["interactions"] else "",
+            }
+            for c in customers_list[:15]
+        ],
         "markdown_path": str(md_path),
         "csv_path": str(csv_path),
         "sent_telegram": tg_sent,

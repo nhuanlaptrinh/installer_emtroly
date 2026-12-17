@@ -42,6 +42,7 @@ class FakeGraphClient:
         self.comments_by_post = comments_by_post or {}
         self.conversations = conversations or []
         self.replied_comments: list[tuple[str, str]] = []
+        self.liked_comments: list[str] = []
         self.hidden_comments: list[str] = []
         self.private_replies: list[tuple[str, str]] = []
         self.sent_inbox: list[tuple[str, str, str]] = []
@@ -68,6 +69,10 @@ class FakeGraphClient:
     def reply_to_comment(self, comment_id: str, message: str, access_token: str):
         self.replied_comments.append((comment_id, message))
         return {"id": f"reply_{comment_id}"}
+
+    def like_comment(self, comment_id: str, access_token: str):
+        self.liked_comments.append(comment_id)
+        return {"success": True}
 
     def hide_comment(self, comment_id: str, access_token: str):
         self.hidden_comments.append(comment_id)
@@ -174,14 +179,22 @@ class FanpageCoreTests(unittest.TestCase):
         res_dry = engine.process_poll_cycle(dry_run_override=True, now=now)
         self.assertEqual(res_dry["comments_dry_run"], 1)
         self.assertEqual(graph.replied_comments, [])
+        self.assertEqual(graph.liked_comments, [])
 
-        # Clear dry-run record and run LIVE
+        # Clear dry-run record and run LIVE (also verify auto-like + instant hot-lead Telegram alert)
         self.db.record_event(event_key="comment:cmt_1", channel="comment", status="x")  # reset via fresh id below
         graph.comments_by_post["post_1"].append(
             {"id": "cmt_2", "message": "Gọi cho anh số 0987654321 nhé", "from": {"id": "user_77", "name": "Minh"}, "created_time": created}
         )
-        res_live = engine.process_poll_cycle(dry_run_override=False, now=now)
+        with mock.patch("app.reporter.discover_telegram_owners", return_value=("12345:FAKE_TOKEN_VALUE_1234567890", ["999"])):
+            with mock.patch("app.reporter.send_telegram_text", return_value=1) as mocked_hot_tg:
+                res_live = engine.process_poll_cycle(dry_run_override=False, now=now)
+                self.assertTrue(mocked_hot_tg.called)
+                alert_text = mocked_hot_tg.call_args[0][2]
+                self.assertIn("0987654321", alert_text)
+                self.assertIn("Minh", alert_text)
         self.assertEqual(res_live["comments_replied"], 1)
+        self.assertEqual(graph.liked_comments, ["cmt_2"])
         self.assertEqual(graph.hidden_comments, ["cmt_2"])
         self.assertEqual(len(graph.private_replies), 1)
 
@@ -328,27 +341,52 @@ class FanpageCoreTests(unittest.TestCase):
             event_key="comment:r1",
             channel="comment",
             user_hash="psid_aaa",
-            inbound_text="Cho hỏi học phí Python",
+            user_name="Nguyễn Văn An",
+            inbound_text="Cho hỏi học phí Python, sđt mình 0911222333",
             reply_text="Dạ học phí đang ưu đãi ạ",
+            status="replied",
+        )
+        self.db.record_event(
+            event_key="msg:r1b",
+            channel="inbox",
+            user_hash="psid_aaa",
+            user_name="Nguyễn Văn An",
+            inbound_text="Có dạy lập trình Rust không shop?",
+            reply_text="Dạ hiện tại bên em chưa có thông tin về khóa Rust, em xin phép ghi nhận ạ.",
             status="replied",
         )
         self.db.record_event(
             event_key="msg:r2",
             channel="inbox",
             user_hash="psid_bbb",
+            user_name="Trần Thị Bình",
             inbound_text="Tư vấn khóa học Python",
             reply_text="",
             status="paused",
         )
         with mock.patch("app.reporter.discover_telegram_owners", return_value=("12345:FAKE_TOKEN_VALUE_1234567890", ["999"])):
             with mock.patch("app.reporter.send_telegram_text", return_value=1) as mocked_tg:
-                res = generate_daily_report(self.cfg, self.db, report_date=today, send_telegram=True)
-                self.assertTrue(res["sent_telegram"])
-                self.assertTrue(mocked_tg.called)
+                with mock.patch("app.reporter.send_telegram_document", return_value=1) as mocked_doc:
+                    res = generate_daily_report(self.cfg, self.db, report_date=today, send_telegram=True)
+                    self.assertTrue(res["sent_telegram"])
+                    self.assertTrue(mocked_tg.called)
+                    self.assertTrue(mocked_doc.called)
+        self.assertEqual(res["unique_customers"], 2)
+        self.assertEqual(len(res["hot_leads"]), 1)
+        self.assertEqual(res["hot_leads"][0]["phone"], "0911222333")
+        self.assertEqual(len(res["knowledge_gaps"]), 1)
+        self.assertIn("Rust", res["knowledge_gaps"][0]["question"])
         self.assertTrue(Path(res["markdown_path"]).is_file())
+        md_txt = Path(res["markdown_path"]).read_text(encoding="utf-8")
+        self.assertIn("Nguyễn Văn An", md_txt)
+        self.assertIn("0911222333", md_txt)
         csv_bytes = Path(res["csv_path"]).read_bytes()
         self.assertTrue(csv_bytes.startswith(b"\xef\xbb\xbf"))
-        self.assertIn("psid_aaa", csv_bytes.decode("utf-8-sig"))
+        csv_txt = csv_bytes.decode("utf-8-sig")
+        self.assertIn("psid_aaa", csv_txt)
+        self.assertIn("Nguyễn Văn An", csv_txt)
+        self.assertIn("0911222333", csv_txt)
+        self.assertIn("Cần bổ sung", csv_txt)
 
     def test_dashboard_api_csrf_knowledge_and_settings(self) -> None:
         srv = create_dashboard_server(self.root, host="127.0.0.1", port=0, csrf_token="csrf_demo_123")

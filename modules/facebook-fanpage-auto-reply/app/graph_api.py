@@ -251,6 +251,14 @@ class MetaGraphClient:
         )
         return list(data.get("data") or [])
 
+    def like_comment(self, comment_id: str, access_token: str) -> dict[str, Any]:
+        return self.request_json(
+            f"{comment_id}/likes",
+            method="POST",
+            access_token=access_token,
+            form_body={},
+        )
+
     def reply_to_comment(self, comment_id: str, message: str, access_token: str) -> dict[str, Any]:
         return self.request_json(
             f"{comment_id}/comments",
