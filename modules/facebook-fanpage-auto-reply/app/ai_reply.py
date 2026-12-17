@@ -79,22 +79,46 @@ class AIReplyClient:
         last_err = ""
         for idx, (cur_key, cur_base, cur_model) in enumerate(attempts):
             endpoint = f"{cur_base.rstrip('/')}/chat/completions"
-            payload = {
+            use_fast_reasoning = any(
+                cur_model.lower().startswith(pfx)
+                for pfx in ("gpt-6", "gpt-5", "o1", "o3", "o4")
+            )
+            payload: dict[str, Any] = {
                 "model": cur_model,
                 "messages": messages,
                 "temperature": 0.4,
-                "max_tokens": 450,
+                "max_tokens": 320,
             }
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            if use_fast_reasoning:
+                payload["reasoning_effort"] = "low"
             headers = {
                 "Content-Type": "application/json; charset=utf-8",
                 "Authorization": f"Bearer {cur_key}",
                 "User-Agent": "EmTroLy-FanpageAI/2.0",
             }
-            req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    raw = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+                try:
+                    req = urllib.request.Request(
+                        endpoint,
+                        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                        headers=headers,
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                        raw = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+                except urllib.error.HTTPError as first_http_err:
+                    if first_http_err.code == 400 and "reasoning_effort" in payload:
+                        payload.pop("reasoning_effort", None)
+                        req_retry = urllib.request.Request(
+                            endpoint,
+                            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                            headers=headers,
+                            method="POST",
+                        )
+                        with urllib.request.urlopen(req_retry, timeout=self.timeout) as resp:
+                            raw = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+                    else:
+                        raise
                 data = json.loads(raw)
                 choices = data.get("choices") or []
                 if not choices:

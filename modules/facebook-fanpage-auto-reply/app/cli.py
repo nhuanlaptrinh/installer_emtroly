@@ -433,6 +433,7 @@ def cmd_run_loop(app_root: Path | None) -> int:
     db = FanpageDatabase(cfg.db_path)
     ensure_default_knowledge(cfg.knowledge_dir)
     webhook_srv = None
+    last_comment_poll_ts = 0.0
 
     try:
         while True:
@@ -451,16 +452,22 @@ def cmd_run_loop(app_root: Path | None) -> int:
                 webhook_srv.server_close()
                 webhook_srv = None
 
+            now_mono = time.monotonic()
+            comment_interval = max(15.0, float(cur_cfg.poll_interval_seconds))
+            should_poll_comments = (now_mono - last_comment_poll_ts) >= comment_interval
+            if should_poll_comments:
+                last_comment_poll_ts = now_mono
+
             engine = FanpageEngine(cur_cfg, cur_db)
             cycle_res = {}
             try:
-                cycle_res = engine.process_poll_cycle()
+                cycle_res = engine.process_poll_cycle(include_comments=should_poll_comments)
                 maybe_send_scheduled_report(cur_cfg, cur_db)
             except Exception as exc:
                 cur_db.log_activity("ERROR", "run_loop_error", str(exc))
                 cycle_res = {"error": str(exc)}
             write_heartbeat(cur_cfg.app_root, cycle_res)
-            time.sleep(max(5, cur_cfg.poll_interval_seconds))
+            time.sleep(max(3, cur_cfg.poll_interval_seconds))
     except KeyboardInterrupt:
         return 0
     finally:

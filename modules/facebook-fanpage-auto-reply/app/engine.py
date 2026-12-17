@@ -78,6 +78,17 @@ class FanpageEngine:
             except Exception as exc:
                 self.db.log_activity("WARN", "hide_comment_error", f"{comment_id}: {exc}")
 
+        if not dry_run and hasattr(self.graph, "send_typing_indicator"):
+            try:
+                self.graph.send_typing_indicator(
+                    self.config.meta_page_id,
+                    sender_psid,
+                    self.config.meta_access_token,
+                    "typing_on",
+                )
+            except Exception:
+                pass
+
         reply_text, used_fallback, ai_err = self.ai.generate_reply(
             self.config,
             channel="comment",
@@ -209,6 +220,17 @@ class FanpageEngine:
             stats["inbox_paused"] += 1
             return
 
+        if not dry_run and hasattr(self.graph, "send_typing_indicator"):
+            try:
+                self.graph.send_typing_indicator(
+                    self.config.meta_page_id,
+                    sender_psid,
+                    self.config.meta_access_token,
+                    "typing_on",
+                )
+            except Exception:
+                pass
+
         reply_text, used_fallback, ai_err = self.ai.generate_reply(
             self.config,
             channel="inbox",
@@ -291,6 +313,7 @@ class FanpageEngine:
         *,
         dry_run_override: bool | None = None,
         force: bool = False,
+        include_comments: bool = True,
         now: datetime | None = None,
     ) -> dict[str, Any]:
         stats = {
@@ -363,38 +386,7 @@ class FanpageEngine:
                 except Exception as exc:
                     self.db.log_activity("WARN", "auto_sheet_sync_warn", str(exc))
 
-        if self.config.auto_reply_comments:
-            try:
-                posts = self.graph.fetch_recent_posts(
-                    self.config.meta_page_id,
-                    self.config.meta_access_token,
-                    limit=8,
-                )
-                for post in posts:
-                    post_id = str(post.get("id") or "")
-                    if not post_id:
-                        continue
-                    post_msg = str(post.get("message") or "")
-                    comments = self.graph.fetch_post_comments(post_id, self.config.meta_access_token, limit=25)
-                    for cmt in comments:
-                        if cmt.get("is_hidden"):
-                            continue
-                        frm = cmt.get("from") or {}
-                        self._handle_comment_item(
-                            comment_id=str(cmt.get("id") or ""),
-                            sender_id=str(frm.get("id") or ""),
-                            sender_name=str(frm.get("name") or ""),
-                            message=str(cmt.get("message") or ""),
-                            created_time=str(cmt.get("created_time") or ""),
-                            post_context=post_msg,
-                            dry_run=dry_run,
-                            now=current,
-                            stats=stats,
-                        )
-            except Exception as exc:
-                stats["errors"] += 1
-                self.db.log_activity("ERROR", "poll_comments_error", str(exc))
-
+        # 1. Prioritize Messenger Inbox FIRST for near-instant (<5s) conversational latency
         if self.config.auto_reply_inbox:
             try:
                 try:
@@ -406,7 +398,6 @@ class FanpageEngine:
                 except Exception as first_exc:
                     if "read_mailbox" not in str(first_exc) and "(#298)" not in str(first_exc):
                         raise
-                    # Self-heal when META_ACCESS_TOKEN was a User Token saved with User ID instead of Page Token
                     pages = self.graph.fetch_managed_pages(self.config.meta_access_token)
                     if not pages:
                         raise
@@ -453,7 +444,6 @@ class FanpageEngine:
                     thread_id = customer_psid
                     user_hash = hash_psid(customer_psid, self.config.psid_salt)
 
-                    # Check if a human staff member sent a reply outside the bot
                     latest_page_msg = None
                     for m in reversed(ordered):
                         if str((m.get("from") or {}).get("id") or "") == self.config.meta_page_id:
@@ -534,6 +524,58 @@ class FanpageEngine:
             except Exception as exc:
                 stats["errors"] += 1
                 self.db.log_activity("ERROR", "poll_inbox_error", str(exc))
+
+        # 2. Poll Post Comments via 1 batched Graph API request (fallback to per-post for test mocks)
+        if include_comments and self.config.auto_reply_comments:
+            try:
+                batched_ok = False
+                posts: list[dict[str, Any]] = []
+                if hasattr(self.graph, "fetch_recent_posts_with_comments"):
+                    try:
+                        posts = self.graph.fetch_recent_posts_with_comments(
+                            self.config.meta_page_id,
+                            self.config.meta_access_token,
+                            post_limit=8,
+                            comment_limit=20,
+                        )
+                        batched_ok = True
+                    except Exception:
+                        batched_ok = False
+                if not batched_ok:
+                    posts = self.graph.fetch_recent_posts(
+                        self.config.meta_page_id,
+                        self.config.meta_access_token,
+                        limit=8,
+                    )
+                for post in posts:
+                    post_id = str(post.get("id") or "")
+                    if not post_id:
+                        continue
+                    post_msg = str(post.get("message") or "")
+                    if batched_ok and "comments" in post:
+                        comments = list(((post.get("comments") or {}).get("data")) or [])
+                    elif batched_ok:
+                        comments = []
+                    else:
+                        comments = self.graph.fetch_post_comments(post_id, self.config.meta_access_token, limit=25)
+                    for cmt in comments:
+                        if cmt.get("is_hidden"):
+                            continue
+                        frm = cmt.get("from") or {}
+                        self._handle_comment_item(
+                            comment_id=str(cmt.get("id") or ""),
+                            sender_id=str(frm.get("id") or ""),
+                            sender_name=str(frm.get("name") or ""),
+                            message=str(cmt.get("message") or ""),
+                            created_time=str(cmt.get("created_time") or ""),
+                            post_context=post_msg,
+                            dry_run=dry_run,
+                            now=current,
+                            stats=stats,
+                        )
+            except Exception as exc:
+                stats["errors"] += 1
+                self.db.log_activity("ERROR", "poll_comments_error", str(exc))
 
         return stats
 

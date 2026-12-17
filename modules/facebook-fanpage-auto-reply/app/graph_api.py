@@ -218,6 +218,26 @@ class MetaGraphClient:
         )
         return list(data.get("data") or [])
 
+    def fetch_recent_posts_with_comments(
+        self,
+        page_id: str,
+        access_token: str,
+        *,
+        post_limit: int = 8,
+        comment_limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        fields = (
+            "id,message,created_time,"
+            f"comments.filter(stream).order(reverse_chronological).limit({int(comment_limit)})"
+            "{id,message,from,created_time,is_hidden,parent}"
+        )
+        data = self.request_json(
+            f"{page_id}/posts",
+            access_token=access_token,
+            params={"fields": fields, "limit": post_limit},
+        )
+        return list(data.get("data") or [])
+
     def fetch_post_comments(self, post_id: str, access_token: str, limit: int = 25) -> list[dict[str, Any]]:
         data = self.request_json(
             f"{post_id}/comments",
@@ -275,6 +295,26 @@ class MetaGraphClient:
             },
         )
         return list(data.get("data") or [])
+
+    def send_typing_indicator(
+        self,
+        page_id: str,
+        recipient_psid: str,
+        access_token: str,
+        action: str = "typing_on",
+    ) -> None:
+        try:
+            self.request_json(
+                f"{page_id}/messages",
+                method="POST",
+                access_token=access_token,
+                json_body={
+                    "recipient": {"id": recipient_psid},
+                    "sender_action": action,
+                },
+            )
+        except Exception:
+            pass
 
     def send_inbox_message(
         self,
