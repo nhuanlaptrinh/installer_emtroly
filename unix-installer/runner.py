@@ -136,7 +136,7 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
         raise RuntimeError("Provider returned a different model")
     if values_checked["base_url"] == "https://codex.anhlaptrinh.vn/v1":
         try:
-            license_gate.save_license_key(values_checked["ai_api_key"])
+            license_gate.save_license_key(values_checked["ai_api_key"], home=home)
         except OSError:
             pass
 
@@ -654,7 +654,7 @@ def install_components(components, values, source, progress=lambda message: None
     values_checked["model"] = verified_model
     if values_checked["base_url"] == "https://codex.anhlaptrinh.vn/v1":
         try:
-            license_gate.save_license_key(values_checked["ai_api_key"])
+            license_gate.save_license_key(values_checked["ai_api_key"], home=home)
         except OSError:
             pass
 

@@ -29,8 +29,12 @@ foreach ($candidate in @(
 }
 if (-not $python) { throw 'Không tìm thấy Python để cài Higgsfield MCP.' }
 
-$argsList = @('-X', 'utf8', $scriptPath, '--telegram-mode', $TelegramMode, '--bot-token', $BotToken, '--owner-ids', $OwnerIds, '--group-ids', $GroupIds)
-if ($TelegramConfig) { $argsList += @('--telegram-config', $TelegramConfig) }
+$argsList = @('-X', 'utf8', $scriptPath)
+if ($TelegramMode) { $argsList += "--telegram-mode=$TelegramMode" }
+if ($BotToken) { $argsList += "--bot-token=$BotToken" }
+if ($OwnerIds) { $argsList += "--owner-ids=$OwnerIds" }
+if ($GroupIds) { $argsList += "--group-ids=$GroupIds" }
+if ($TelegramConfig) { $argsList += "--telegram-config=$TelegramConfig" }
 if ($Update) { $argsList += '--update' }
 if ($ConfigureOnly) { $argsList += '--configure-only' }
 & $python @argsList

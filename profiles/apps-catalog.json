@@ -749,6 +749,39 @@
       ]
     },
     {
+      "id": "beatapi-video-mcp",
+      "name": "Muse Video 2 (BeatAPI MCP)",
+      "category": "media",
+      "badge": "MỚI",
+      "description": "Tạo video 720p có âm thanh gốc đồng bộ bằng Muse Video 2 (BeatAPI MCP) qua OpenClaw và Bot Telegram riêng",
+      "version": "1.0.0",
+      "icon_bg": "#ECFDF5",
+      "icon_fg": "#059669",
+      "icon_path": "M 4,6 L 15,6 L 15,18 L 4,18 Z M 15,10 L 20,7 L 20,17 L 15,14 Z",
+      "action_type": "script",
+      "install_script": "modules/beatapi-video-mcp/installer/install-beatapi-mcp.ps1",
+      "unix_script": "modules/beatapi-video-mcp/installer/install_beatapi_mcp.py",
+      "detect_path": "%USERPROFILE%\\openclaw\\module-state\\beatapi-video-mcp.json",
+      "unix_detect_path": "~/.openclaw-member-emtroly/module-state/beatapi-video-mcp.json",
+      "note": "Mua khóa tại https://beatapi.io/dashboard/apikeys rồi dán BEATAPI_API_KEY và Bot Telegram riêng trong cửa sổ cấu hình. Mặc định dùng Owner ID của Em Trợ Lý và gọi model:muse-video-2 qua BeatAPI MCP.",
+      "api_keys": [
+        { "env_key": "BEATAPI_API_KEY", "label": "BeatAPI API Key · Lấy tại beatapi.io/dashboard/apikeys (bắt buộc để tạo video)" },
+        { "env_key": "BEATAPI_RESERVED_KEY_2", "label": "Dành chỗ mở rộng 2" },
+        { "env_key": "BEATAPI_RESERVED_KEY_3", "label": "Dành chỗ mở rộng 3" },
+        { "env_key": "BEATAPI_RESERVED_KEY_4", "label": "Dành chỗ mở rộng 4" },
+        { "env_key": "BEATAPI_RESERVED_KEY_5", "label": "Dành chỗ mở rộng 5" },
+        { "env_key": "BEATAPI_RESERVED_KEY_6", "label": "Dành chỗ mở rộng 6" }
+      ],
+      "base_urls": [
+        { "env_key": "BEATAPI_MCP_URL", "label": "MCP URL (mặc định https://beatapi.io/mcp)" },
+        { "env_key": "BEATAPI_RESERVED_URL_2", "label": "Dành chỗ mở rộng 2" },
+        { "env_key": "BEATAPI_RESERVED_URL_3", "label": "Dành chỗ mở rộng 3" },
+        { "env_key": "BEATAPI_RESERVED_URL_4", "label": "Dành chỗ mở rộng 4" },
+        { "env_key": "BEATAPI_RESERVED_URL_5", "label": "Dành chỗ mở rộng 5" },
+        { "env_key": "BEATAPI_RESERVED_URL_6", "label": "Dành chỗ mở rộng 6" }
+      ]
+    },
+    {
       "id": "fanpage-auto-reply",
       "name": "Chăm Sóc Fanpage AI",
       "category": "automation",

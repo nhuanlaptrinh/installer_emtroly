@@ -1668,6 +1668,23 @@ def main():
         store_env_status_var.set(
             f"✓ Đã lưu {res['configured_count']}/6 API Key & {res['configured_url_count']}/6 Base URL vào {res['env_path']}"
         )
+        if str(app_item.get("id") or "") == "beatapi-video-mcp":
+            sync_sp = source / "modules/beatapi-video-mcp/installer/install_beatapi_mcp.py"
+            inst_r = find_installed_instance_root(_current_store_member())
+            if sync_sp.is_file() and inst_r and (inst_r / "module-state/beatapi-video-mcp.json").is_file():
+                env_s = _build_unix_store_env(str(sync_sp.parent))
+                if (inst_r / "openclaw.json").is_file():
+                    env_s["OPENCLAW_CONFIG_PATH"] = str(inst_r / "openclaw.json")
+                py_s = _resolve_unix_store_python()
+                cmd_s = (
+                    python_exec.command(sync_sp, "--sync-env-only")
+                    if (py_s == [sys.executable] and getattr(sys, "frozen", False))
+                    else [*py_s, str(sync_sp), "--sync-env-only"]
+                )
+                threading.Thread(
+                    target=lambda: subprocess.run(cmd_s, cwd=str(sync_sp.parent.parent), env=env_s, stdin=subprocess.DEVNULL, capture_output=True, timeout=60, check=False),
+                    daemon=True,
+                ).start()
         refresh_store_view()
 
     env_top = tk.Frame(store_env_frame, bg=C_CARD)
@@ -3237,9 +3254,9 @@ def main():
                 return True
             if (Path.home() / ".local/share/installer_emtroly/apps/video-factory-ai/video-factory/make_reel.py").is_file():
                 return True
-        if app_item.get("id") == "higgsfield-video-mcp":
+        if app_item.get("id") in ("higgsfield-video-mcp", "beatapi-video-mcp"):
             ir = find_installed_instance_root(_current_store_member())
-            if ir and (ir / "module-state/higgsfield-video-mcp.json").is_file():
+            if ir and (ir / f"module-state/{app_item.get('id')}.json").is_file():
                 return True
         if act_type == "skill-pack":
             return _is_unix_skill_pack_installed((app_item.get("skill_pack_id") or app_item.get("id") or "").strip())
@@ -3264,6 +3281,7 @@ def main():
             "mc-video": "phongbanai-video/telegram.json",
             "openmontage-video": "openmontage-video/telegram.json",
             "higgsfield-video-mcp": "higgsfield-video-mcp/telegram.json",
+            "beatapi-video-mcp": "beatapi-video-mcp/telegram.json",
         }.get(app_id_val, "openmontage-video/telegram.json")
         saved_tg = {}
         if inst_root and (inst_root / tg_rel).is_file():
@@ -3277,11 +3295,12 @@ def main():
         dlg.configure(bg=C_CARD)
         dlg.transient(window)
         dlg.grab_set()
-        dlg.geometry("620x420")
+        dlg.geometry("620x485" if app_id_val == "beatapi-video-mcp" else "620x420")
 
-        default_mode = "separate_bot" if app_id_val == "higgsfield-video-mcp" else "existing_bot"
+        default_mode = "separate_bot" if app_id_val in ("higgsfield-video-mcp", "beatapi-video-mcp") else "existing_bot"
         mode_var = tk.StringVar(value=str(saved_tg.get("mode") or default_mode))
         tok_var = tk.StringVar(value="")
+        beatapi_key_var = tk.StringVar(value="")
         inherit_ids = bool(saved_tg.get("inherit_emtroly_ids", True))
         init_owners = "" if inherit_ids else ",".join(saved_tg.get("custom_owner_ids") or saved_tg.get("owner_ids") or [])
         init_groups = "" if inherit_ids else ",".join(saved_tg.get("custom_group_ids") or saved_tg.get("group_ids") or [])
@@ -3312,10 +3331,21 @@ def main():
         tk.Label(frm, text="Telegram Owner ID riêng (tùy chọn — bỏ trống tự kế thừa):", font=font_small_b, bg=C_CARD, fg=C_TEXT2).grid(row=5, column=0, sticky="w")
         ttk.Entry(frm, textvariable=owner_var).grid(row=6, column=0, sticky="ew", pady=(2, 8))
         tk.Label(frm, text="Telegram Group ID riêng (tùy chọn, VD -1001234567890 — bỏ trống tự kế thừa):", font=font_small_b, bg=C_CARD, fg=C_TEXT2).grid(row=7, column=0, sticky="w")
-        ttk.Entry(frm, textvariable=group_var).grid(row=8, column=0, sticky="ew", pady=(2, 14))
+        ttk.Entry(frm, textvariable=group_var).grid(row=8, column=0, sticky="ew", pady=(2, 8 if app_id_val == "beatapi-video-mcp" else 14))
+        next_row = 9
+        if app_id_val == "beatapi-video-mcp":
+            tk.Label(
+                frm,
+                text="BeatAPI API Key (lấy tại beatapi.io/dashboard/apikeys — bỏ trống giữ khóa đã lưu):",
+                font=font_small_b,
+                bg=C_CARD,
+                fg=C_TEXT2,
+            ).grid(row=9, column=0, sticky="w")
+            ttk.Entry(frm, textvariable=beatapi_key_var, show="*").grid(row=10, column=0, sticky="ew", pady=(2, 14))
+            next_row = 11
 
         btn_row = tk.Frame(frm, bg=C_CARD)
-        btn_row.grid(row=9, column=0, sticky="e")
+        btn_row.grid(row=next_row, column=0, sticky="e")
 
         def _submit():
             raw_owners = [x.strip() for x in owner_var.get().replace(";", ",").split(",") if x.strip()]
@@ -3341,6 +3371,8 @@ def main():
                 "owner_ids": ",".join(raw_owners),
                 "group_ids": ",".join(raw_groups),
             }
+            if app_id_val == "beatapi-video-mcp" and beatapi_key_var.get().strip():
+                cfg_payload["beatapi_api_key"] = beatapi_key_var.get().strip()
             fd, tmp_cfg = tempfile.mkstemp(prefix="emtroly-vid-tg-", suffix=".json")
             os.close(fd)
             Path(tmp_cfg).write_text(json.dumps(cfg_payload, ensure_ascii=False), encoding="utf-8")
@@ -3417,8 +3449,8 @@ def main():
 
     def invoke_store_app(app_item, installed, force_reinstall=False, configure_telegram=False):
         act_type = (app_item.get("action_type") or "coming_soon").strip().lower()
-        if app_item.get("id") in ("mc-video", "openmontage-video", "higgsfield-video-mcp") and (
-            app_item.get("id") == "higgsfield-video-mcp" or configure_telegram or not installed or force_reinstall
+        if app_item.get("id") in ("mc-video", "openmontage-video", "higgsfield-video-mcp", "beatapi-video-mcp") and (
+            app_item.get("id") in ("higgsfield-video-mcp", "beatapi-video-mcp") or configure_telegram or not installed or force_reinstall
         ):
             open_video_app_telegram_dialog(app_item, installed, force_reinstall=force_reinstall)
             return

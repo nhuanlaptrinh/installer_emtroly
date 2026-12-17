@@ -1498,8 +1498,27 @@ function Save-EmTroLyLicenseKey {
     }
   }
 
+  $skipHostAppSync = ($env:EMTROLY_SKIP_APP_KEY_SYNC -eq '1')
+  if (-not $skipHostAppSync -and $env:USERPROFILE) {
+    try {
+      $realHostProfile = [Environment]::GetFolderPath('UserProfile')
+      $isUnmockedHostProfile = (
+        $realHostProfile -and
+        ([IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\') -ieq [IO.Path]::GetFullPath($realHostProfile).TrimEnd('\'))
+      )
+      if ($isUnmockedHostProfile) {
+        $tempRootFull = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+        $localAppFull = if ($env:LOCALAPPDATA) { [IO.Path]::GetFullPath($env:LOCALAPPDATA).TrimEnd('\') } else { '' }
+        $localInTemp = ($localAppFull -and $localAppFull.StartsWith($tempRootFull + '\', [System.StringComparison]::OrdinalIgnoreCase))
+        if (-not [string]::IsNullOrWhiteSpace($env:EMTROLY_TEST_MACHINE_ID) -or $localInTemp) {
+          $skipHostAppSync = $true
+        }
+      }
+    } catch { }
+  }
+
   $prevSecretKey = ($PreviousApiKey | Out-String).Trim()
-  if ($env:USERPROFILE) {
+  if (-not $skipHostAppSync -and $env:USERPROFILE) {
     $secFile = Join-Path $env:USERPROFILE 'openclaw\member-provider.secret'
     if (Test-Path -LiteralPath $secFile -PathType Leaf) {
       try {
@@ -1513,10 +1532,10 @@ function Save-EmTroLyLicenseKey {
 
   # Sync video app .env keys that were tracking the previous EmTroLy key (never clobber unrelated custom keys)
   $syncEnvTargets = @()
-  if ($env:LOCALAPPDATA) {
+  if (-not $skipHostAppSync -and $env:LOCALAPPDATA) {
     $syncEnvTargets += @{ Path = (Join-Path $env:LOCALAPPDATA 'EmTroLy\Apps\mc-video\raw-editor\.env'); Key = 'PBAI_CODEX_API_KEY' }
   }
-  if ($env:USERPROFILE) {
+  if (-not $skipHostAppSync -and $env:USERPROFILE) {
     $syncEnvTargets += @{ Path = (Join-Path $env:USERPROFILE 'openclaw\video-factory\.env'); Key = 'TOKEN_CODEX_API_KEY' }
   }
   foreach ($item in $syncEnvTargets) {
@@ -2974,7 +2993,7 @@ function Get-EmTroLyAppEnvState {
   } else {
     ''
   }
-  $pinCatalogSlotNames = ($appId -in @('social-auto-publisher', 'fanpage-auto-reply'))
+  $pinCatalogSlotNames = ($appId -in @('social-auto-publisher', 'fanpage-auto-reply', 'beatapi-video-mcp'))
   $keySpecs = @(Resolve-EmTroLyAppApiKeySpecs -App $AppOrId)
   $urlSpecs = @(Resolve-EmTroLyAppBaseUrlSpecs -App $AppOrId)
   $paths = Resolve-EmTroLyAppEnvPaths -AppOrId $AppOrId
@@ -3122,7 +3141,7 @@ function Save-EmTroLyAppEnvSlots {
   } else {
     ''
   }
-  $pinCatalogSlotNames = ($appId -in @('social-auto-publisher', 'fanpage-auto-reply'))
+  $pinCatalogSlotNames = ($appId -in @('social-auto-publisher', 'fanpage-auto-reply', 'beatapi-video-mcp'))
   $keySpecs = @(Resolve-EmTroLyAppApiKeySpecs -App $AppOrId)
   $urlSpecs = @(Resolve-EmTroLyAppBaseUrlSpecs -App $AppOrId)
   $paths = Resolve-EmTroLyAppEnvPaths -AppOrId $AppOrId
@@ -4650,6 +4669,8 @@ function Format-EmTroLyInstallNoticeMessage {
     switch ($AppId.Trim().ToLowerInvariant()) {
       'social-auto-publisher' { 'Đăng Bài Đa Kênh' }
       'fanpage-auto-reply'    { 'Chăm Sóc Fanpage AI' }
+      'beatapi-video-mcp'     { 'Muse Video 2 (BeatAPI MCP)' }
+      'higgsfield-video-mcp'  { 'Higgsfield Video MCP' }
       'mc-video'              { 'Video Người Dẫn AI' }
       'openmontage-video'     { 'Video Đồ Họa Studio' }
       'video-factory-ai'      { 'Video Ngắn AI' }
@@ -4665,6 +4686,8 @@ function Format-EmTroLyInstallNoticeMessage {
   $guide = switch ($AppId.Trim().ToLowerInvariant()) {
     'social-auto-publisher' { '👉 Lệnh tắt: dangbai (hoặc /dangbai, dbdk) — Anh/chị điền khóa kết nối (.env) trong Kho ứng dụng rồi nhắn dangbai để lên lịch đăng Fanpage, YouTube, TikTok.' }
     'fanpage-auto-reply'    { '👉 Lệnh tắt: fanpage (hoặc /fanpage) — Anh/chị dán META_ACCESS_TOKEN trong Kho ứng dụng (.env) rồi nhắn ngay tại đây (hoặc gõ /fanpage) để bật trả lời bình luận, inbox, nạp tri thức & nhận báo cáo.' }
+    'beatapi-video-mcp'     { '👉 Lệnh tắt: musevideo (hoặc /musevideo, beatapi) — Dán BEATAPI_API_KEY và nhắn yêu cầu tạo video 720p có âm thanh ngay trong Bot Telegram riêng.' }
+    'higgsfield-video-mcp'  { '👉 Lệnh tắt: higgsfield (hoặc /higgsfield, hfvideo) — Kết nối OAuth Higgsfield rồi nhắn yêu cầu tạo video trong Bot Telegram riêng.' }
     'mc-video'              { '👉 Lệnh tắt: mcvideo (hoặc /mcvideo, vdmc) — Anh/chị gửi video tự quay hoặc nhắn "mcvideo 20s [chủ đề]" để dựng MC AI & hậu kỳ Karaoke ngay tại đây.' }
     'openmontage-video'     { '👉 Lệnh tắt: videodohoa (hoặc /videodohoa, vdh) — Anh/chị nhắn "vdh 24s [chủ đề]" để dựng video đồ họa đa cảnh hoặc ghép clip ngay tại đây.' }
     'video-factory-ai'      { '👉 Lệnh tắt: videongan (hoặc /videongan, vdn) — Anh/chị nhắn "vdn 20s [chủ đề]" ngay tại đây để sản xuất video ngắn Reels/TikTok.' }

@@ -169,6 +169,33 @@ class GuiDiagnosticsTests(unittest.TestCase):
             self.assertIn("PBAI_CODEX_API_KEY=sk-new-emtroly-key-222222", mc_env.read_text(encoding="utf-8"))
             self.assertIn("TOKEN_CODEX_API_KEY=sk-custom-unrelated-key-999", vf_env.read_text(encoding="utf-8"))
 
+    def test_save_license_key_in_isolated_test_env_never_touches_unmocked_host_home(self):
+        import os
+        import tempfile
+        from unittest.mock import patch
+        import license_gate
+
+        with tempfile.TemporaryDirectory() as td_cfg, tempfile.TemporaryDirectory() as td_host:
+            host_home = Path(td_host).resolve()
+            host_secret = host_home / "openclaw" / "member-provider.secret"
+            host_secret.parent.mkdir(parents=True)
+            host_secret.write_text("sk-real-host-secret-must-stay\n", encoding="utf-8")
+            cfg_path = Path(td_cfg).resolve()
+
+            def fake_is_under_temp(p: Path) -> bool:
+                rp = Path(p).resolve()
+                return rp == cfg_path or cfg_path in rp.parents
+
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg_path), "EMTROLY_TEST_MACHINE_ID": "iso-guard-1"}), \
+                    patch.object(license_gate.Path, "home", return_value=host_home), \
+                    patch.object(license_gate, "_is_under_temp", side_effect=fake_is_under_temp):
+                res = license_gate.sync_api_key_to_local_apps("sk-test-should-not-leak-999")
+                self.assertEqual(res, {"synced_secrets": 0, "synced_envs": 0})
+                saved = license_gate.save_license_key("sk-test-should-not-leak-999")
+                self.assertTrue(saved.is_file())
+                self.assertEqual(license_gate.get_saved_license_key(), "sk-test-should-not-leak-999")
+                self.assertEqual(host_secret.read_text(encoding="utf-8").strip(), "sk-real-host-secret-must-stay")
+
     def test_zalo_addons_frozen_python_guard(self):
         import importlib.util
         from unittest.mock import patch

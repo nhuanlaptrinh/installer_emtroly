@@ -14,7 +14,7 @@ URL_SLOT_META_PREFIX = "# emtroly-url-slots:"
 ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ENV_ASSIGN_RE = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
 SAFE_APP_ID_RE = re.compile(r"[^A-Za-z0-9_-]+")
-PINNED_CATALOG_SLOT_APP_IDS = {"social-auto-publisher", "fanpage-auto-reply"}
+PINNED_CATALOG_SLOT_APP_IDS = {"social-auto-publisher", "fanpage-auto-reply", "beatapi-video-mcp"}
 
 
 def data_root(home: Path | None = None) -> Path:

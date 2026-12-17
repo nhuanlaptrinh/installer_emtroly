@@ -63,7 +63,7 @@ it may incur image-generation charges. No Python/curl image helper is installed.
 ### Public Zalo chat default — 2026-10-16
 
 Installer releases use the calendar format `YYYY.MM.DD`; the current installer
-release is `2026.12.18.2`. The bundled OpenClaw runtime remains tracked separately
+release is `2026.12.18.3`. The bundled OpenClaw runtime remains tracked separately
 as `2026.12.12` in `MANIFEST.txt`.
 
 New Zalo onboarding sets `dmPolicy=open` and includes `*` in `allowFrom` at
@@ -496,6 +496,24 @@ openclaw mcp doctor higgsfield --probe
 Không đưa OAuth token vào module, workspace, log hoặc release. Trình cài chỉ
 lưu định nghĩa MCP và trạng thái `pending_owner_login` cho tới khi OAuth được
 ủy quyền thành công.
+
+## Muse Video 2 (BeatAPI MCP)
+
+Module tùy chọn `beatapi-video-mcp` kết nối OpenClaw tới cổng MCP chính thức của
+BeatAPI tại `https://beatapi.io/mcp` bằng Streamable HTTP và header
+`Authorization: Bearer ${BEATAPI_API_KEY}`. Khóa `BEATAPI_API_KEY` (mua tại
+`https://beatapi.io/dashboard/apikeys`) được lưu riêng trong tệp `.env` của thư
+mục state OpenClaw (đồng bộ cùng mục `API Key (.env)` của Kho ứng dụng), tuyệt
+đối không ghi khóa thô vào `openclaw.json`, log hay Git.
+
+Module tạo agent `beatapi-video-creator` cùng Bot Telegram riêng
+`trolymusevideo`, mặc định kế thừa Owner ID của Em Trợ Lý và chỉ nhận lệnh từ
+owner (không mở group trừ khi khai báo Group ID riêng). Model mặc định là
+`model:muse-video-2` (720p kèm âm thanh đồng bộ tự nhiên). Kiểm tra kết nối:
+
+```bash
+openclaw mcp doctor beatapi --probe
+```
 # Owner QR update — 2026-10-16
 
 New Zalo installs include `telegram-zalo-owner-login` in the full V6
