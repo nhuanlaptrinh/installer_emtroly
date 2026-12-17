@@ -12,6 +12,12 @@ from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 
+if __package__ in (None, ""):
+    _pkg_parent = str(Path(__file__).resolve().parents[1])
+    if _pkg_parent not in sys.path:
+        sys.path.insert(0, _pkg_parent)
+    __package__ = "app"
+
 from . import APP_VERSION
 from .config import AppConfig, ensure_initialized_env, update_env_file
 from .dashboard import create_dashboard_server
