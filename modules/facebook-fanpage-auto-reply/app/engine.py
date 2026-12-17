@@ -372,11 +372,37 @@ class FanpageEngine:
 
         if self.config.auto_reply_inbox:
             try:
-                convs = self.graph.fetch_conversations(
-                    self.config.meta_page_id,
-                    self.config.meta_access_token,
-                    limit=15,
-                )
+                try:
+                    convs = self.graph.fetch_conversations(
+                        self.config.meta_page_id,
+                        self.config.meta_access_token,
+                        limit=15,
+                    )
+                except Exception as first_exc:
+                    if "read_mailbox" not in str(first_exc) and "(#298)" not in str(first_exc):
+                        raise
+                    # Self-heal when META_ACCESS_TOKEN was a User Token saved with User ID instead of Page Token
+                    pages = self.graph.fetch_managed_pages(self.config.meta_access_token)
+                    if not pages:
+                        raise
+                    picked = pages[0]
+                    self.config.meta_page_id = picked["page_id"]
+                    self.config.meta_page_name = picked["page_name"]
+                    self.config.meta_access_token = picked["access_token"]
+                    update_env_file(
+                        self.config.env_path,
+                        {
+                            "META_ACCESS_TOKEN": picked["access_token"],
+                            "META_PAGE_ID": picked["page_id"],
+                            "META_PAGE_NAME": picked["page_name"],
+                            "BRAND_NAME": picked["page_name"],
+                        },
+                    )
+                    convs = self.graph.fetch_conversations(
+                        self.config.meta_page_id,
+                        self.config.meta_access_token,
+                        limit=15,
+                    )
                 for conv in convs:
                     msgs = list(((conv.get("messages") or {}).get("data")) or [])
                     if not msgs:

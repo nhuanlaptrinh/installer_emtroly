@@ -210,7 +210,41 @@ def run_connector_wizard(app_root: Path, *, port: int = CALLBACK_PORT, open_brow
         def do_GET(self) -> None:  # noqa: N802
             parsed = urllib.parse.urlparse(self.path)
             if parsed.path == "/":
-                self._send_html(render_page())
+                env_now = parse_env_file(env_path)
+                saved_tok = env_now.get("META_ACCESS_TOKEN", "").strip()
+                auto_notice = ""
+                if saved_tok:
+                    try:
+                        client = MetaGraphClient(graph_base_url=env_now.get("META_GRAPH_BASE_URL", "https://graph.facebook.com"))
+                        resolved = client.resolve_smart_token(
+                            saved_tok,
+                            preferred_page_id=env_now.get("META_PAGE_ID", "").strip(),
+                            app_id=env_now.get("META_APP_ID", "").strip(),
+                            app_secret=env_now.get("META_APP_SECRET", "").strip(),
+                        )
+                        if resolved.get("mode") == "connected" and isinstance(resolved.get("page"), dict):
+                            p = resolved["page"]
+                            if p["page_id"] != env_now.get("META_PAGE_ID", "").strip() or p["access_token"] != saved_tok:
+                                update_env_file(
+                                    env_path,
+                                    {
+                                        "META_ACCESS_TOKEN": p["access_token"],
+                                        "META_PAGE_ID": p["page_id"],
+                                        "META_PAGE_NAME": p["page_name"],
+                                        "BRAND_NAME": p["page_name"],
+                                    },
+                                )
+                            auto_notice = f"Đã tự động nhận diện Fanpage từ META_ACCESS_TOKEN: {p['page_name']} ({p['page_id']})"
+                        elif resolved.get("pages"):
+                            with state_lock:
+                                oauth_state["pages"] = [
+                                    {"id": p["page_id"], "name": p["page_name"], "access_token": p["access_token"]}
+                                    for p in resolved["pages"]
+                                ]
+                            auto_notice = "Đã đọc danh sách Fanpage từ Token — hãy chọn Fanpage ở khung bên dưới."
+                    except Exception:
+                        pass
+                self._send_html(render_page(notice=auto_notice))
                 return
             if parsed.path == "/start-oauth":
                 env = parse_env_file(env_path)
@@ -299,15 +333,31 @@ def run_connector_wizard(app_root: Path, *, port: int = CALLBACK_PORT, open_brow
                 env = parse_env_file(env_path)
                 client = MetaGraphClient(graph_base_url=env.get("META_GRAPH_BASE_URL", "https://graph.facebook.com"))
                 try:
-                    info = client.verify_page_token(token_val, page_id_val)
-                    pid = info.get("page_id") or page_id_val
-                    pname = info.get("page_name") or pid
+                    resolved = client.resolve_smart_token(
+                        token_val,
+                        preferred_page_id=page_id_val,
+                        app_id=env.get("META_APP_ID", "").strip(),
+                        app_secret=env.get("META_APP_SECRET", "").strip(),
+                    )
+                    if resolved.get("mode") == "choose_page" and resolved.get("pages"):
+                        with state_lock:
+                            oauth_state["pages"] = [
+                                {"id": p["page_id"], "name": p["page_name"], "access_token": p["access_token"]}
+                                for p in resolved["pages"]
+                            ]
+                        update_env_file(env_path, {"META_ACCESS_TOKEN": token_val})
+                        self._send_html(render_page(notice="Token quản lý nhiều Fanpage — hãy chọn Fanpage ở khung bên dưới."))
+                        return
+                    page = resolved.get("page") or {}
+                    pid = str(page.get("page_id") or page_id_val).strip()
+                    pname = str(page.get("page_name") or pid).strip()
+                    ptok = str(page.get("access_token") or token_val).strip()
                     if not pid:
                         raise RuntimeError("Không xác định được Page ID từ token.")
                     update_env_file(
                         env_path,
                         {
-                            "META_ACCESS_TOKEN": token_val,
+                            "META_ACCESS_TOKEN": ptok,
                             "META_PAGE_ID": pid,
                             "META_PAGE_NAME": pname,
                             "BRAND_NAME": pname,

@@ -215,53 +215,131 @@ def resolve_openclaw_roots() -> list[Path]:
     return roots
 
 
-def discover_inherited_ai_config() -> dict[str, str]:
-    """Read fallback AI API key/base_url/model from OpenClaw or EmTroLy Codex."""
-    result = {"api_key": "", "base_url": "", "model": ""}
+def _read_codex_dir_ai_config(codex_dir: Path) -> dict[str, str]:
+    info = {"api_key": "", "base_url": "", "model": ""}
+    if not codex_dir.is_dir():
+        return info
+    auth_file = codex_dir / "auth.json"
+    if auth_file.is_file():
+        try:
+            auth_doc = json.loads(auth_file.read_text(encoding="utf-8-sig"))
+            if isinstance(auth_doc, dict) and str(auth_doc.get("OPENAI_API_KEY") or "").strip():
+                info["api_key"] = str(auth_doc["OPENAI_API_KEY"]).strip()
+        except (OSError, ValueError):
+            pass
+    if not info["api_key"]:
+        parsed_env = parse_env_file(codex_dir / ".env")
+        if parsed_env.get("OPENAI_API_KEY"):
+            info["api_key"] = parsed_env["OPENAI_API_KEY"].strip()
+        if parsed_env.get("OPENAI_BASE_URL"):
+            info["base_url"] = parsed_env["OPENAI_BASE_URL"].strip()
+    toml_file = codex_dir / "config.toml"
+    if toml_file.is_file():
+        try:
+            toml_txt = toml_file.read_text(encoding="utf-8-sig", errors="replace")
+            m_model = re.search(r'(?m)^\s*model\s*=\s*["\']([^"\']+)["\']', toml_txt)
+            if m_model and m_model.group(1).strip():
+                info["model"] = m_model.group(1).strip()
+            m_url = re.search(r'(?m)^\s*base_url\s*=\s*["\']([^"\']+)["\']', toml_txt)
+            if m_url and m_url.group(1).strip():
+                info["base_url"] = m_url.group(1).strip()
+        except OSError:
+            pass
+    return info
 
+
+def discover_inherited_ai_candidates() -> list[dict[str, str]]:
+    """Return ordered fallback AI {api_key, base_url, model} candidates from local Codex & OpenClaw."""
+    candidates: list[dict[str, str]] = []
+    seen_keys: set[str] = set()
+
+    def _push(api_key: str, base_url: str, model: str) -> None:
+        k = (api_key or "").strip()
+        if not k or k in seen_keys:
+            return
+        seen_keys.add(k)
+        candidates.append(
+            {
+                "api_key": k,
+                "base_url": (base_url or "https://codex.anhlaptrinh.vn/v1").strip(),
+                "model": (model or "gpt-5.6-sol").strip(),
+            }
+        )
+
+    raw_home = os.environ.get("USERPROFILE" if os.name == "nt" else "HOME", "").strip()
+    home = Path(raw_home).expanduser() if raw_home else Path.home()
     local_app = os.environ.get("LOCALAPPDATA", "").strip()
+
+    codex_dirs: list[Path] = []
     if local_app:
-        codex_env = Path(local_app) / "EmTroLy" / "Codex" / ".env"
-        parsed = parse_env_file(codex_env)
-        if parsed.get("OPENAI_API_KEY"):
-            result["api_key"] = parsed["OPENAI_API_KEY"].strip()
-        if parsed.get("OPENAI_BASE_URL"):
-            result["base_url"] = parsed["OPENAI_BASE_URL"].strip()
+        codex_dirs.append(Path(local_app) / "EmTroLy" / "Codex")
+    codex_dirs.append(home / ".codex")
+
+    for cdir in codex_dirs:
+        cinfo = _read_codex_dir_ai_config(cdir)
+        if cinfo["api_key"]:
+            _push(cinfo["api_key"], cinfo["base_url"], cinfo["model"])
 
     for root in resolve_openclaw_roots():
+        sec_file = root / "member-provider.secret"
+        sec_key = ""
+        if sec_file.is_file():
+            try:
+                sec_key = sec_file.read_text(encoding="utf-8-sig", errors="ignore").strip()
+            except OSError:
+                sec_key = ""
         cfg_file = root / "openclaw.json"
         if not cfg_file.is_file():
+            if sec_key:
+                _push(sec_key, "https://codex.anhlaptrinh.vn/v1", "")
             continue
         try:
             cfg = json.loads(cfg_file.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
+            if sec_key:
+                _push(sec_key, "https://codex.anhlaptrinh.vn/v1", "")
             continue
+
+        oc_key = ""
+        oc_url = ""
+        oc_model = ""
         providers = (cfg.get("models") or {}).get("providers") or {}
         if isinstance(providers, dict):
             for prov in providers.values():
                 if not isinstance(prov, dict):
                     continue
-                if not result["api_key"] and str(prov.get("apiKey") or "").strip():
-                    result["api_key"] = str(prov["apiKey"]).strip()
-                if not result["base_url"] and str(prov.get("baseUrl") or "").strip():
-                    result["base_url"] = str(prov["baseUrl"]).strip()
+                ak = prov.get("apiKey")
+                if not oc_key and isinstance(ak, str) and ak.strip():
+                    oc_key = ak.strip()
+                if not oc_url and str(prov.get("baseUrl") or "").strip():
+                    oc_url = str(prov["baseUrl"]).strip()
                 models_list = prov.get("models") or []
-                if not result["model"] and isinstance(models_list, list) and models_list:
+                if not oc_model and isinstance(models_list, list) and models_list:
                     first = models_list[0]
                     if isinstance(first, dict) and first.get("id"):
-                        result["model"] = str(first["id"]).strip()
+                        oc_model = str(first["id"]).strip()
                     elif isinstance(first, str):
-                        result["model"] = first.strip()
+                        oc_model = first.strip()
         default_model = (((cfg.get("agents") or {}).get("defaults") or {}).get("model") or {}).get("primary")
-        if not result["model"] and isinstance(default_model, str) and default_model.strip():
+        if not oc_model and isinstance(default_model, str) and default_model.strip():
             model_val = default_model.strip()
             if "/" in model_val:
                 model_val = model_val.split("/", 1)[1]
-            result["model"] = model_val
-        if result["api_key"] and result["base_url"]:
-            break
+            oc_model = model_val
+        if sec_key:
+            _push(sec_key, oc_url, oc_model)
+        if oc_key:
+            _push(oc_key, oc_url, oc_model)
 
-    return result
+    return candidates
+
+
+def discover_inherited_ai_config() -> dict[str, str]:
+    """Read primary fallback AI API key/base_url/model from EmTroLy Codex or OpenClaw."""
+    cands = discover_inherited_ai_candidates()
+    if cands:
+        return dict(cands[0])
+    return {"api_key": "", "base_url": "", "model": ""}
 
 
 def load_bundled_facebook_oauth(app_root: Path | None = None) -> dict[str, str]:

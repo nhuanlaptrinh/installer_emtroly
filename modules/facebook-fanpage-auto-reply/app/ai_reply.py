@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from .config import AppConfig
+from .config import AppConfig, discover_inherited_ai_candidates
 from .knowledge import build_knowledge_context
 
 
@@ -58,36 +58,61 @@ class AIReplyClient:
         prefix = f"Khách hàng ({customer_name}): " if customer_name else ""
         messages.append({"role": "user", "content": f"{prefix}{customer_text}"})
 
-        endpoint = f"{config.ai_reply_base_url.rstrip('/')}/chat/completions"
-        payload = {
-            "model": config.ai_reply_model or "gpt-4o-mini",
-            "messages": messages,
-            "temperature": 0.4,
-            "max_tokens": 450,
-        }
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        headers = {
-            "Content-Type": "application/json; charset=utf-8",
-            "Authorization": f"Bearer {api_key}",
-        }
-        req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                raw = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
-            data = json.loads(raw)
-            choices = data.get("choices") or []
-            if not choices:
-                raise ValueError("Phản hồi AI không có choices")
-            msg_obj = choices[0].get("message") or {}
-            reply = str(msg_obj.get("content") or "").strip()
-            if not reply:
-                raise ValueError("Phản hồi AI rỗng")
-            return reply, False, ""
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read(128 * 1024).decode("utf-8", errors="replace")
-            return config.fallback_reply, True, f"AI HTTP {exc.code}: {err_body[:200]}"
-        except Exception as exc:
-            return config.fallback_reply, True, f"AI lỗi: {exc}"
+        attempts: list[tuple[str, str, str]] = [
+            (
+                api_key,
+                config.ai_reply_base_url or "https://api.openai.com/v1",
+                config.ai_reply_model or "gpt-4o-mini",
+            )
+        ]
+        for cand in discover_inherited_ai_candidates():
+            ck = cand.get("api_key", "").strip()
+            if ck and ck != api_key:
+                attempts.append(
+                    (
+                        ck,
+                        cand.get("base_url") or config.ai_reply_base_url or "https://codex.anhlaptrinh.vn/v1",
+                        cand.get("model") or config.ai_reply_model or "gpt-5.6-sol",
+                    )
+                )
+
+        last_err = ""
+        for idx, (cur_key, cur_base, cur_model) in enumerate(attempts):
+            endpoint = f"{cur_base.rstrip('/')}/chat/completions"
+            payload = {
+                "model": cur_model,
+                "messages": messages,
+                "temperature": 0.4,
+                "max_tokens": 450,
+            }
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            headers = {
+                "Content-Type": "application/json; charset=utf-8",
+                "Authorization": f"Bearer {cur_key}",
+                "User-Agent": "EmTroLy-FanpageAI/2.0",
+            }
+            req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    raw = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+                data = json.loads(raw)
+                choices = data.get("choices") or []
+                if not choices:
+                    raise ValueError("Phản hồi AI không có choices")
+                msg_obj = choices[0].get("message") or {}
+                reply = str(msg_obj.get("content") or "").strip()
+                if not reply:
+                    raise ValueError("Phản hồi AI rỗng")
+                return reply, False, ""
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read(128 * 1024).decode("utf-8", errors="replace")
+                last_err = f"AI HTTP {exc.code}: {err_body[:200]}"
+                if exc.code in (401, 403) and idx + 1 < len(attempts):
+                    continue
+                return config.fallback_reply, True, last_err
+            except Exception as exc:
+                return config.fallback_reply, True, f"AI lỗi: {exc}"
+        return config.fallback_reply, True, last_err or "Không gọi được AI"
 
 
 def forward_crm_webhook(config: AppConfig, event_payload: dict[str, Any]) -> None:
