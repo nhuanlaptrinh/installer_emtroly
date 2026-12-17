@@ -51,9 +51,49 @@ def _sync_openclaw_workspaces(state_dir: Path, src_dir: Path, app_root: Path) ->
             ded_agents.write_text(updated, encoding="utf-8")
 
 
+def default_app_root(*, is_windows: bool | None = None) -> Path:
+    win = (os.name == "nt") if is_windows is None else bool(is_windows)
+    if win:
+        local_app = os.environ.get("LOCALAPPDATA", "").strip()
+        base = Path(local_app) if local_app else (Path.home() / "AppData" / "Local")
+        return base / "EmTroLy" / "Apps" / "blender-video"
+    return Path.home() / ".local" / "share" / "installer_emtroly" / "apps" / "blender-video"
+
+
+def discover_openclaw_states(*, is_windows: bool | None = None) -> list[Path]:
+    win = (os.name == "nt") if is_windows is None else bool(is_windows)
+    configured = os.environ.get("OPENCLAW_CONFIG_PATH", "").strip()
+    if configured:
+        return [Path(configured).expanduser().resolve().parent]
+    raw_home = os.environ.get("USERPROFILE" if win else "HOME", "").strip()
+    home = Path(raw_home).expanduser() if raw_home else Path.home()
+    candidates = [
+        home / "openclaw",
+        *sorted(home.glob(".openclaw-member-*")),
+        home / ".openclaw",
+    ]
+    states: list[Path] = []
+    seen: set[Path] = set()
+    for cand in candidates:
+        if cand.is_dir():
+            resolved = cand.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                states.append(resolved)
+    if states:
+        return states
+    fallback = home / ("openclaw" if win else ".openclaw-member-emtroly")
+    return [fallback]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--target")
+    ap.add_argument("--update", action="store_true")
+    ap.add_argument("--open", action="store_true")
+    ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--open-only", action="store_true")
+    ap.add_argument("--configure-only", action="store_true")
     ap.add_argument("--sync-openclaw", action="store_true")
     ap.add_argument("--telegram-config", default="")
     ap.add_argument("--telegram-mode", default="")
@@ -62,9 +102,14 @@ def main():
     ap.add_argument("--group-ids", default="")
     args = ap.parse_args()
 
-    default_root = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "EmTroLy" / "Apps" / "blender-video"
+    default_root = default_app_root()
     root = Path(args.target) if args.target else default_root
     src = Path(__file__).resolve().parents[1]
+
+    if args.open_only and (root / "blender_app" / "cli.py").is_file():
+        print(f"Blender Video ready at {root}")
+        return
+
     root.mkdir(parents=True, exist_ok=True)
 
     for name in ("blender_app", "openclaw-plugin", "skills", "README.md", "module.json"):
@@ -96,12 +141,7 @@ def main():
         except OSError:
             pass
 
-    configured = os.environ.get("OPENCLAW_CONFIG_PATH", "").strip()
-    state = (
-        Path(configured).expanduser().resolve().parent
-        if configured
-        else Path(os.environ.get("USERPROFILE", Path.home())) / "openclaw"
-    )
+    states = discover_openclaw_states()
     has_telegram_args = any(
         (args.telegram_config, args.telegram_mode, args.bot_token, args.owner_ids, args.group_ids)
     )
@@ -113,23 +153,25 @@ def main():
             spec = importlib.util.spec_from_file_location("emtroly_video_telegram_access", access)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            mod.apply_video_app_telegram_config(
-                state_dir=state,
-                app_id="blender-video",
-                requested_mode=args.telegram_mode,
-                bot_token=args.bot_token,
-                owner_ids=args.owner_ids,
-                group_ids=args.group_ids,
-                account_id_override="trolyblendervideo",
-                agent_id_override="blender-video-creator",
-                plugin_dir=root / "openclaw-plugin",
-                plugin_extra_config={"blenderVideoDir": str(root)},
-                prepend_plugin_path=True,
-                preserve_saved_when_unspecified=False,
-            )
+            for state in states:
+                mod.apply_video_app_telegram_config(
+                    state_dir=state,
+                    app_id="blender-video",
+                    requested_mode=args.telegram_mode,
+                    bot_token=args.bot_token,
+                    owner_ids=args.owner_ids,
+                    group_ids=args.group_ids,
+                    account_id_override="trolyblendervideo",
+                    agent_id_override="blender-video-creator",
+                    plugin_dir=root / "openclaw-plugin",
+                    plugin_extra_config={"blenderVideoDir": str(root)},
+                    prepend_plugin_path=True,
+                    preserve_saved_when_unspecified=False,
+                )
 
     if args.sync_openclaw or has_telegram_args or is_default_target:
-        _sync_openclaw_workspaces(state_dir=state, src_dir=src, app_root=root)
+        for state in states:
+            _sync_openclaw_workspaces(state_dir=state, src_dir=src, app_root=root)
 
     print(f"Installed Blender Video to {root}")
 

@@ -10,22 +10,78 @@ function resolveAppDir(config) {
   if (entryDir && fs.existsSync(path.join(entryDir, "app", "cli.py"))) {
     return entryDir;
   }
-  const local = process.env.LOCALAPPDATA || process.env.HOME || "";
-  return path.join(local, "EmTroLy", "Apps", "fanpage-auto-reply");
+  if (process.platform === "win32") {
+    const local = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || "", "AppData", "Local");
+    return path.join(local, "EmTroLy", "Apps", "fanpage-auto-reply");
+  }
+  const home = process.env.HOME || "";
+  return path.join(home, ".local", "share", "installer_emtroly", "apps", "fanpage-auto-reply");
 }
 
 function resolvePythonBin() {
-  if (process.env.PYTHON && fs.existsSync(process.env.PYTHON)) return process.env.PYTHON;
-  const local = process.env.LOCALAPPDATA || "";
-  const candidates = [
-    path.join(local, "Programs", "Python", "Python312", "python.exe"),
-    path.join(local, "Programs", "Python", "Python311", "python.exe"),
-    path.join(local, "MemberInstaller", "dependencies", "python", "python.exe"),
-  ];
-  for (const cand of candidates) {
-    if (cand && fs.existsSync(cand)) return cand;
+  if (
+    process.env.PYTHON &&
+    !process.env.PYTHON.toLowerCase().includes("windowsapps") &&
+    fs.existsSync(process.env.PYTHON)
+  ) {
+    return process.env.PYTHON;
   }
-  return process.platform === "win32" ? "python" : "python3";
+  if (process.platform === "win32") {
+    const local = process.env.LOCALAPPDATA || "";
+    const progFiles = process.env.ProgramFiles || "C:\\Program Files";
+    const candidates = [];
+    if (local) {
+      const depBase = path.join(local, "MemberInstaller", "dependencies");
+      candidates.push(
+        path.join(depBase, "python313", "python.exe"),
+        path.join(depBase, "python312", "python.exe"),
+        path.join(depBase, "python", "python.exe")
+      );
+      const userPyRoot = path.join(local, "Programs", "Python");
+      if (fs.existsSync(userPyRoot)) {
+        for (const name of fs.readdirSync(userPyRoot).sort().reverse()) {
+          if (/^python3/i.test(name)) {
+            candidates.push(path.join(userPyRoot, name, "python.exe"));
+          }
+        }
+      }
+    }
+    if (progFiles && fs.existsSync(progFiles)) {
+      for (const name of fs.readdirSync(progFiles).sort().reverse()) {
+        if (/^python3/i.test(name)) {
+          candidates.push(path.join(progFiles, name, "python.exe"));
+        }
+      }
+    }
+    for (const cand of candidates) {
+      if (cand && !cand.toLowerCase().includes("windowsapps") && fs.existsSync(cand)) {
+        return cand;
+      }
+    }
+    const pathEntries = (process.env.PATH || process.env.Path || "").split(path.delimiter);
+    for (const dir of pathEntries) {
+      if (!dir || dir.toLowerCase().includes("windowsapps")) continue;
+      const cand = path.join(dir.trim().replace(/^"|"$/g, ""), "python.exe");
+      if (fs.existsSync(cand)) return cand;
+    }
+    return "python";
+  }
+
+  const home = process.env.HOME || "";
+  const unixDepRoot = path.join(home, ".local", "share", "installer_emtroly", "dependencies");
+  if (home && fs.existsSync(unixDepRoot)) {
+    for (const d of fs.readdirSync(unixDepRoot).sort().reverse()) {
+      if (!d.startsWith("python")) continue;
+      for (const binName of ["python3.13", "python3.12", "python3"]) {
+        const cand = path.join(unixDepRoot, d, "bin", binName);
+        if (fs.existsSync(cand)) return cand;
+      }
+    }
+  }
+  for (const cand of ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]) {
+    if (fs.existsSync(cand)) return cand;
+  }
+  return "python3";
 }
 
 async function runFanpageCli(appDir, args, extraEnv = {}) {

@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .config import resolve_runtime_python
+
 
 STILL_ACTIVE = 259
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -133,8 +135,14 @@ def ensure_worker_running(app_root: Path) -> dict[str, Any]:
     if os.name == "nt":
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
 
+    py_cmd = resolve_runtime_python()
+    if len(py_cmd) >= 2 and py_cmd[-1] == "--run-python-script":
+        cmd = [*py_cmd, str(cli_py), "--app-root", str(app_root), "run-loop"]
+    else:
+        cmd = [*py_cmd, "-X", "utf8", "-m", "app.cli", "--app-root", str(app_root), "run-loop"]
+
     proc = subprocess.Popen(
-        [sys.executable, "-X", "utf8", "-m", "app.cli", "--app-root", str(app_root), "run-loop"],
+        cmd,
         cwd=str(cli_py.parent.parent),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,

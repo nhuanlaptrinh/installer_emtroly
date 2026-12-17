@@ -3432,7 +3432,7 @@ def main():
             messagebox.showinfo(app_item.get("name", "Ứng dụng"), app_item.get("note") or "Ứng dụng sắp ra mắt.")
             return
         if installed and not force_reinstall:
-            if app_item.get("open_view") in ("store-env", "social-publisher"):
+            if app_item.get("open_view") in ("store-env", "social-publisher") or app_item.get("id") == "fanpage-auto-reply":
                 open_store_env_editor(app_item)
                 return
             if app_item.get("open_view") == "codex":
@@ -3458,7 +3458,15 @@ def main():
                 messagebox.showerror("Không tìm thấy module", f"Không tìm thấy tệp: {rel}")
                 return
             env_c = _build_unix_store_env(str(sp.parent))
-            extra = ["--update"] if (installed and force_reinstall) else []
+            app_id = str(app_item.get("id") or "")
+            is_open_only = False
+            if installed and force_reinstall:
+                extra = ["--update"]
+            elif installed and not force_reinstall and app_id in ("openmontage-video", "mc-video"):
+                extra = ["--open-only"]
+                is_open_only = True
+            else:
+                extra = []
             py_p = _resolve_unix_store_python()
             cmd = python_exec.command(sp, *extra) if (py_p == [sys.executable] and getattr(sys, "frozen", False)) else [*py_p, str(sp), *extra]
             app_title = app_item.get("name", "Ứng dụng")
@@ -3474,7 +3482,8 @@ def main():
                 def _done():
                     refresh_store_view()
                     if ok:
-                        messagebox.showinfo(f"{app_title} · Hoàn tất", f"✓ Đã cài đặt / cập nhật hoàn tất {app_title}!")
+                        if not is_open_only:
+                            messagebox.showinfo(f"{app_title} · Hoàn tất", f"✓ Đã cài đặt / cập nhật hoàn tất {app_title}!")
                     else:
                         show_rich_failure_diagnostics(det or f"Lỗi cài đặt {app_title}", stage_override=f"Kho ứng dụng · {app_title}")
                         navigate("progress")
@@ -3482,7 +3491,8 @@ def main():
                 window.after(0, _done)
 
             threading.Thread(target=_bg, daemon=True).start()
-            messagebox.showinfo(app_title, f"Đang cài đặt/cập nhật {app_title} ở chế độ nền...")
+            if not is_open_only:
+                messagebox.showinfo(app_title, f"Đang cài đặt/cập nhật {app_title} ở chế độ nền...")
 
     def refresh_store_view(*_args):
         catalog = load_store_catalog()

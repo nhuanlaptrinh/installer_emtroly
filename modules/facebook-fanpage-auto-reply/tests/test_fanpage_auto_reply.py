@@ -985,6 +985,146 @@ class FanpageCoreTests(unittest.TestCase):
             sheet_srv.shutdown()
             sheet_srv.server_close()
 
+    def test_fresh_pc_secret_provider_preserved_status_counts_and_portable_python(self) -> None:
+        # 1. Verify `cli.py status` accurately reports `today.replied` and `today.dry_run_drafts`
+        self.db.record_event(
+            event_key="comment:st_1",
+            channel="comment",
+            user_hash="psid_s1",
+            user_name="Khách 1",
+            inbound_text="Hỏi giá",
+            reply_text="Dạ 500k",
+            status="replied",
+        )
+        self.db.record_event(
+            event_key="msg:st_2",
+            channel="inbox",
+            user_hash="psid_s2",
+            user_name="Khách 2",
+            inbound_text="Còn hàng không",
+            reply_text="Dạ còn ạ",
+            status="replied",
+        )
+        self.db.record_event(
+            event_key="comment:st_3",
+            channel="comment",
+            user_hash="psid_s3",
+            user_name="Khách 3",
+            inbound_text="Ship sao shop",
+            reply_text="Dạ freeship",
+            status="dry_run",
+        )
+        st_res = subprocess.run(
+            [sys.executable, "-X", "utf8", "-m", "app.cli", "--app-root", str(self.root), "status"],
+            cwd=str(MODULE_DIR),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(st_res.returncode, 0, st_res.stdout + st_res.stderr)
+        st_json = json.loads(st_res.stdout)
+        self.assertEqual(st_json["today"]["replied"], 2)
+        self.assertEqual(st_json["today"]["dry_run_drafts"], 1)
+
+        # 2. Verify installer preserves file-backed OpenClaw `apiKey` dict and excludes private internal skills
+        with tempfile.TemporaryDirectory() as env_tmp:
+            base = Path(env_tmp)
+            home = base / "home"
+            local = base / "local"
+            oc_root = home / "openclaw"
+            (oc_root / "workspace").mkdir(parents=True)
+            secret_ref = {"source": "file", "provider": "customer", "id": "value"}
+            (oc_root / "member-provider.secret").write_text("sk-customer-file-secret-123\n", encoding="utf-8")
+            (oc_root / "openclaw.json").write_text(
+                json.dumps(
+                    {
+                        "commands": {"ownerAllowFrom": ["telegram:12345"]},
+                        "secrets": {
+                            "providers": {
+                                "customer": {"source": "file", "path": str(oc_root / "member-provider.secret"), "mode": "singleValue"}
+                            }
+                        },
+                        "models": {
+                            "providers": {
+                                "customer": {
+                                    "baseUrl": "http://127.0.0.1:1/v1",
+                                    "apiKey": secret_ref,
+                                    "models": [{"id": "gpt-6.2-sol"}],
+                                }
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            # Also put another valid key in Codex/auth.json so auto-heal checks if secret needs updating
+            codex_dir = local / "EmTroLy" / "Codex"
+            codex_dir.mkdir(parents=True)
+            (codex_dir / "auth.json").write_text(json.dumps({"OPENAI_API_KEY": "sk-codex-backup-999"}), encoding="utf-8")
+
+            env = {
+                **os.environ,
+                "USERPROFILE": str(home),
+                "HOME": str(home),
+                "LOCALAPPDATA": str(local),
+                "EMTROLY_DISABLE_TELEGRAM_NOTICE": "1",
+                "EMTROLY_SKIP_TASK_REGISTER": "1",
+            }
+            installer_py = MODULE_DIR / "installer" / "install_fanpage_auto_reply.py"
+            res = subprocess.run(
+                [sys.executable, str(installer_py), "--no-restart"],
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            after_cfg = json.loads((oc_root / "openclaw.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                after_cfg["models"]["providers"]["customer"]["apiKey"],
+                secret_ref,
+                "File-backed secret reference dict in openclaw.json must never be overwritten with a string!",
+            )
+            installed_skills = {p.name for p in (oc_root / "workspace" / "skills").iterdir() if p.is_dir()}
+            self.assertNotIn("messenger-bstuannk-fanpage", installed_skills)
+            self.assertNotIn("messenger-customer-history-daily-telegram-report", installed_skills)
+            self.assertIn("fanpage-auto-reply-windows", installed_skills)
+
+            # 3. Verify OpenClaw plugin ignores WindowsApps python stub when PYTHON env is unset
+            node_bin = shutil.which("node") or shutil.which("node.exe")
+            if node_bin and os.name == "nt":
+                fake_winapps = base / "Microsoft" / "WindowsApps"
+                fake_winapps.mkdir(parents=True)
+                (fake_winapps / "python.exe").write_bytes(b"NOT_AN_EXE")
+                dep_py_dir = local / "MemberInstaller" / "dependencies" / "python312"
+                dep_py_dir.mkdir(parents=True)
+                # Copy real python shim or point MemberInstaller python312 only if real exe; easier: test via node running `/fanpage` without PYTHON env when real Python is in PATH AFTER WindowsApps!
+                real_py_dir = str(Path(sys.executable).resolve().parent)
+                clean_env = {k: v for k, v in os.environ.items() if k.upper() != "PYTHON"}
+                clean_env["LOCALAPPDATA"] = str(local)
+                clean_env["PATH"] = str(fake_winapps) + os.pathsep + real_py_dir + os.pathsep + clean_env.get("PATH", "")
+                shutil.copytree(MODULE_DIR / "app", self.root / "app", dirs_exist_ok=True)
+                plugin_mjs = (MODULE_DIR / "openclaw-plugin" / "index.mjs").resolve().as_posix()
+                probe = (
+                    f"import reg from 'file:///{plugin_mjs.lstrip('/')}';\n"
+                    "const cmds = new Map();\n"
+                    "reg({ registerCommand(c) { cmds.set(c.name, c); } });\n"
+                    f"const cfg = {{ plugins: {{ entries: {{ 'fanpage-auto-reply': {{ config: {{ fanpageAppDir: {json.dumps(str(self.root))} }} }} }} }} }};\n"
+                    "const r = await cmds.get('fanpage').handler({ args: '', config: cfg, isAuthorizedSender: true });\n"
+                    "console.log(JSON.stringify({ text: r.text }));\n"
+                )
+                n_res = subprocess.run(
+                    [node_bin, "--input-type=module", "-e", probe],
+                    env=clean_env,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=25,
+                )
+                self.assertEqual(n_res.returncode, 0, n_res.stdout + n_res.stderr)
+                self.assertIn("Đã phản hồi 2", json.loads(n_res.stdout.strip())["text"])
+
+
     def test_website_crawler_subpages_and_fanpagedoc_command(self) -> None:
         import http.server
         from app.web_crawler import crawl_website_knowledge, validate_public_web_url

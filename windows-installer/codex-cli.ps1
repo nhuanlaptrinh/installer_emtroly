@@ -1308,15 +1308,16 @@ function Copy-EmTroLyFileIfChanged {
     [Parameter(Mandatory=$true)][string]$SourcePath,
     [Parameter(Mandatory=$true)][string]$DestinationPath
   )
-  if (-not (Test-Path -LiteralPath $SourcePath -PathType Leaf)) { return }
+  $srcInfo = New-Object System.IO.FileInfo($SourcePath)
+  if (-not $srcInfo.Exists) { return }
   $destParent = Split-Path -Parent $DestinationPath
   if ($destParent) { [void][IO.Directory]::CreateDirectory($destParent) }
 
-  if (Test-Path -LiteralPath $DestinationPath -PathType Leaf) {
+  $dstInfo = New-Object System.IO.FileInfo($DestinationPath)
+  if ($dstInfo.Exists) {
     try {
-      $srcLen = ([IO.FileInfo]$SourcePath).Length
-      $dstLen = ([IO.FileInfo]$DestinationPath).Length
-      if ($srcLen -eq $dstLen) {
+      if ($srcInfo.Length -eq $dstInfo.Length) {
+        if ($srcInfo.LastWriteTimeUtc.Ticks -eq $dstInfo.LastWriteTimeUtc.Ticks) { return }
         $srcHash = Get-EmTroLyFileSha256Shared -FilePath $SourcePath
         $dstHash = Get-EmTroLyFileSha256Shared -FilePath $DestinationPath
         if ($srcHash -and $srcHash -ceq $dstHash) { return }
@@ -1386,20 +1387,38 @@ function Copy-EmTroLyDirectoryTreeIfChanged {
   if (-not (Test-Path -LiteralPath $SourceDir -PathType Container)) { return }
   $destExisted = (Test-Path -LiteralPath $DestinationDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $DestinationDir -Force -ErrorAction SilentlyContinue | Select-Object -First 1).Count -gt 0)
   [void][IO.Directory]::CreateDirectory($DestinationDir)
+  $srcFull = [IO.Path]::GetFullPath($SourceDir).TrimEnd('\')
+  $dstFull = [IO.Path]::GetFullPath($DestinationDir).TrimEnd('\')
   if (-not $destExisted) {
+    $robocopyExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\robocopy.exe' } else { '' }
+    if ($robocopyExe -and (Test-Path -LiteralPath $robocopyExe -PathType Leaf)) {
+      $prevEa = $ErrorActionPreference
+      $rc = 99
+      try {
+        $ErrorActionPreference = 'Continue'
+        & $robocopyExe $srcFull $dstFull /E /XD __pycache__ .pytest_cache /XF *.pyc *.pyo /NFL /NDL /NJH /NJS /NP /R:2 /W:1 *> $null
+        $rc = $LASTEXITCODE
+        $global:LASTEXITCODE = 0
+      } catch {
+        $rc = 99
+      } finally {
+        $ErrorActionPreference = $prevEa
+      }
+      if ($rc -ge 0 -and $rc -lt 8) { return }
+    }
     Copy-Item -Path (Join-Path $SourceDir '*') -Destination $DestinationDir -Recurse -Force -ErrorAction Stop
     return
   }
-  $srcFull = [IO.Path]::GetFullPath($SourceDir).TrimEnd('\')
   foreach ($dirItem in @(Get-ChildItem -LiteralPath $srcFull -Directory -Recurse -Force -ErrorAction SilentlyContinue)) {
     $relDir = $dirItem.FullName.Substring($srcFull.Length).TrimStart('\')
-    if ($relDir) {
+    if ($relDir -and ($relDir -notmatch '(^|\\)(__pycache__|\.pytest_cache)(\\|$)')) {
       [void][IO.Directory]::CreateDirectory((Join-Path $DestinationDir $relDir))
     }
   }
   foreach ($fileItem in @(Get-ChildItem -LiteralPath $srcFull -File -Recurse -Force -ErrorAction SilentlyContinue)) {
+    if ($fileItem.Extension -in @('.pyc', '.pyo')) { continue }
     $relFile = $fileItem.FullName.Substring($srcFull.Length).TrimStart('\')
-    if ($relFile) {
+    if ($relFile -and ($relFile -notmatch '(^|\\)(__pycache__|\.pytest_cache)\\')) {
       Copy-EmTroLyFileIfChanged -SourcePath $fileItem.FullName -DestinationPath (Join-Path $DestinationDir $relFile)
     }
   }
@@ -1408,19 +1427,27 @@ function Copy-EmTroLyDirectoryTreeIfChanged {
 function Sync-EmTroLyUiPayload {
   param(
     [Parameter(Mandatory=$true)][string]$PayloadRoot,
-    [string]$UiDir = ''
+    [string]$UiDir = '',
+    [switch]$Force
   )
   if ([string]::IsNullOrWhiteSpace($PayloadRoot) -or -not (Test-Path -LiteralPath $PayloadRoot -PathType Container)) { return }
   $emUiDir = if (-not [string]::IsNullOrWhiteSpace($UiDir)) { $UiDir } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'EmTroLyUI' } else { '' }
   if ([string]::IsNullOrWhiteSpace($emUiDir)) { return }
   $emWinDir = Join-Path $emUiDir 'windows-installer'
-  [void][IO.Directory]::CreateDirectory($emWinDir)
 
-  $isSameRoot = $false
-  try {
-    $isSameRoot = ([IO.Path]::GetFullPath($PayloadRoot).TrimEnd('\') -ieq [IO.Path]::GetFullPath($emUiDir).TrimEnd('\'))
-  } catch { }
-  if ($isSameRoot) { return }
+  $srcNorm = try { [IO.Path]::GetFullPath($PayloadRoot).TrimEnd('\') } catch { $PayloadRoot.TrimEnd('\') }
+  $dstNorm = try { [IO.Path]::GetFullPath($emUiDir).TrimEnd('\') } catch { $emUiDir.TrimEnd('\') }
+  if ($srcNorm -ieq $dstNorm) { return }
+
+  if (-not $script:emTroLySyncedUiPayloads) {
+    $script:emTroLySyncedUiPayloads = @{}
+  }
+  $syncCacheKey = ($srcNorm.ToLowerInvariant() + '=>' + $dstNorm.ToLowerInvariant())
+  if (-not $Force -and $script:emTroLySyncedUiPayloads.ContainsKey($syncCacheKey) -and (Test-Path -LiteralPath (Join-Path $emWinDir 'wizard.ps1') -PathType Leaf)) {
+    return
+  }
+
+  [void][IO.Directory]::CreateDirectory($emWinDir)
 
   foreach ($name in @(
     'wizard.ps1', 'wizard-helpers.ps1', 'codex-cli.ps1', 'auto-heal-codex.ps1',
@@ -1440,6 +1467,7 @@ function Sync-EmTroLyUiPayload {
   foreach ($subDir in @('native', 'modules', 'profiles', 'zalo')) {
     Copy-EmTroLyDirectoryTreeIfChanged -SourceDir (Join-Path $PayloadRoot $subDir) -DestinationDir (Join-Path $emUiDir $subDir)
   }
+  $script:emTroLySyncedUiPayloads[$syncCacheKey] = $true
 }
 
 function Register-EmTroLyCodexCli {

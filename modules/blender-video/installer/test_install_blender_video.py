@@ -64,6 +64,53 @@ class BlenderVideoInstallerTests(unittest.TestCase):
             self.assertIn("## Codex image generation", txt)
             self.assertTrue((ws_ded / "skills" / "blender-video" / "SKILL.md").is_file())
 
+    def test_cross_platform_default_root_openclaw_discovery_and_cli_flags(self):
+        from unittest import mock
+        import install_blender_video as inst
+
+        with tempfile.TemporaryDirectory() as td:
+            fake_home = Path(td) / "unix_home"
+            member_dir = fake_home / ".openclaw-member-emtroly"
+            (member_dir / "workspace").mkdir(parents=True)
+            with mock.patch.object(inst.Path, "home", return_value=fake_home), mock.patch.dict(
+                inst.os.environ, {"HOME": str(fake_home), "OPENCLAW_CONFIG_PATH": ""}, clear=False
+            ):
+                unix_root = inst.default_app_root(is_windows=False)
+                self.assertEqual(
+                    unix_root,
+                    fake_home / ".local" / "share" / "installer_emtroly" / "apps" / "blender-video",
+                )
+                states = inst.discover_openclaw_states(is_windows=False)
+                self.assertIn(member_dir.resolve(), states)
+
+            # Verify --update / --open-only / --no-open CLI flags run cleanly
+            target_dir = Path(td) / "installed_app"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "installer" / "install_blender_video.py"),
+                    "--target",
+                    str(target_dir),
+                    "--update",
+                    "--no-open",
+                ],
+                check=True,
+            )
+            res_open = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "installer" / "install_blender_video.py"),
+                    "--target",
+                    str(target_dir),
+                    "--open-only",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertIn("Blender Video ready", res_open.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

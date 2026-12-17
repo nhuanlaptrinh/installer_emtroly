@@ -587,7 +587,7 @@ console.log("AI_ROUTER_SUITE_OK");
         plugin_entry = (ROOT / "modules/openmontage-video/openclaw-plugin/index.mjs").resolve()
         self.assertTrue(plugin_entry.is_file())
 
-        with tempfile.TemporaryDirectory(prefix="om-e2e-sim-") as td:
+        with tempfile.TemporaryDirectory(prefix="om-e2e-sim-", ignore_cleanup_errors=True) as td:
             sim_root = Path(td).resolve()
             state_dir = sim_root / "openclaw"
             inbound_dir = state_dir / "media" / "inbound"
@@ -668,7 +668,7 @@ console.log("AI_ROUTER_SUITE_OK");
                 "models": {
                     "providers": {
                         "customer": {
-                            "baseUrl": "https://mock.sim.local/v1",
+                            "baseUrl": "http://127.0.0.1:1/v1",
                             "apiKey": "${MEMBER_SECRET}",
                             "models": [{"id": "gpt-6.2-astra"}],
                         }
@@ -1275,7 +1275,13 @@ assert.match(r16Oversize.text, /20 MB\\/tệp/);
 console.log("ALL_E2E_PLUGIN_SCENARIOS_PASSED");
 """;
 
-            sim_env = {**os.environ, "USERPROFILE": str(sim_root), "HOME": str(sim_root), "OPENCLAW_STATE_DIR": str(state_dir)}
+            sim_env = {
+                **os.environ,
+                "USERPROFILE": str(sim_root),
+                "HOME": str(sim_root),
+                "OPENCLAW_STATE_DIR": str(state_dir),
+                "EMTROLY_SKIP_WHISPER": "1",
+            }
             res = subprocess.run(
                 [node_bin, "--input-type=module", "-e", sim_js],
                 env=sim_env,
