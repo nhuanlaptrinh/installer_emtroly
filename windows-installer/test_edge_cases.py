@@ -697,7 +697,7 @@ class PureUnitTests(unittest.TestCase):
                 "$r3 = Send-EmTroLyTelegramOwnerNotice -TargetType 'app' -AppId 'social-auto-publisher' -IsUpdate\n"
                 "if (-not $r3.Sent -or $r3.SentCount -ne 2) { throw 'r3-failed' }\n"
                 "$fpNotice = Format-EmTroLyInstallNoticeMessage -TargetType 'app' -AppId 'fanpage-auto-reply'\n"
-                "if ($fpNotice -notmatch 'Chăm Sóc Fanpage AI' -or $fpNotice -notmatch '8825') { throw ('bad-fanpage-notice:' + $fpNotice) }\n"
+                "if ($fpNotice -notmatch 'Chăm Sóc Fanpage AI' -or $fpNotice -notmatch 'META_ACCESS_TOKEN') { throw ('bad-fanpage-notice:' + $fpNotice) }\n"
                 "$rErr = Send-EmTroLyTelegramOwnerNotice -TargetType 'emtroly' -OwnerIds '777000111'\n"
                 "if ($rErr.Sent -or $rErr.Error -match 'SECRET_OWNER_NOTICE_BOT_TOKEN') { throw ('token-leaked:' + $rErr.Error) }\n"
                 "$env:EMTROLY_DISABLE_TELEGRAM_NOTICE = '1'\n"

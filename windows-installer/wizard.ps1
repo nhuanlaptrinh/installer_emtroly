@@ -3592,7 +3592,7 @@ function Get-StoreAppEnvFanpageSummary($EnvState) {
   } elseif ($token) {
     'Đã có META_ACCESS_TOKEN — hệ thống sẽ tự nhận Page ID & Tên Fanpage ngay khi kết nối / chạy.'
   } elseif ($appId -and $appSecret) {
-    'Đã có Meta App ID/Secret — có thể đăng nhập OAuth trên Bảng điều khiển.'
+    'Đã có Meta App ID/Secret — bấm Lưu & Kiểm tra Fanpage để kết nối.'
   } else {
     'Chưa kết nối Fanpage: chỉ cần dán mã Generate Access Token vào ô META_ACCESS_TOKEN duy nhất ở trên.'
   }
@@ -3610,7 +3610,7 @@ function Update-StoreAppEnvFanpageConnectionState($EnvState) {
     $storeAppEnvOpenSheetBtn.Visibility = [System.Windows.Visibility]::Collapsed
   }
   if ($storeAppEnvOpenDashboardBtn) {
-    $storeAppEnvOpenDashboardBtn.Visibility = [System.Windows.Visibility]::Visible
+    $storeAppEnvOpenDashboardBtn.Visibility = [System.Windows.Visibility]::Collapsed
   }
 }
 
@@ -3696,14 +3696,14 @@ function Show-StoreAppEnvEditor($App) {
   }
   if ($storeAppEnvChannelWizardTitle) {
     $storeAppEnvChannelWizardTitle.Text = if ($isFanpageAutoReply) {
-      'Kết nối Fanpage & Bảng điều khiển AI cục bộ'
+      'Kết nối Fanpage & Điều khiển qua Bot Telegram'
     } else {
       'Kết nối Fanpage và Google Sheet & YouTube'
     }
   }
   if ($storeAppEnvChannelWizardDesc) {
     $storeAppEnvChannelWizardDesc.Text = if ($isFanpageAutoReply) {
-      'Dán META_ACCESS_TOKEN ở ô trên rồi bấm Lưu, hoặc mở Bảng điều khiển AI tại http://127.0.0.1:8825 để chọn Page và bật trả lời tự động.'
+      'Dán META_ACCESS_TOKEN ở ô trên rồi bấm Lưu & Kiểm tra Fanpage. Mọi thao tác bật/tắt, nạp tri thức và báo cáo đều điều khiển trực tiếp qua Bot Telegram (/fanpage hoặc nhắn tự nhiên).'
     } else {
       'Lưu các ô vừa điền rồi bấm kết nối: Em Trợ Lý tự nhận Fanpage từ META_ACCESS_TOKEN và mở cấp quyền Google Sheet / YouTube.'
     }
@@ -6490,7 +6490,11 @@ function Invoke-StoreAppAction($App, [switch]$ForceReinstall) {
       return
     }
     $supportsGitHubUpdate = ([string]$App.Id -in @('mc-video', 'openmontage-video', 'social-auto-publisher', 'fanpage-auto-reply')) -or (-not [string]::IsNullOrWhiteSpace([string]$App.UpdateSourceRepo))
-    $isOpenOnly = ([string]$App.Id -in @('openmontage-video', 'fanpage-auto-reply') -and $App.Installed -and -not $ForceReinstall)
+    if ([string]$App.Id -eq 'fanpage-auto-reply' -and $App.Installed -and -not $ForceReinstall) {
+      Show-StoreAppEnvEditor $App
+      return
+    }
+    $isOpenOnly = ([string]$App.Id -in @('openmontage-video') -and $App.Installed -and -not $ForceReinstall)
     $psExe = Join-Path $PSHOME 'powershell.exe'
     $scriptArgs = @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $scriptPath)
     if ($supportsGitHubUpdate -and $ForceReinstall) {
