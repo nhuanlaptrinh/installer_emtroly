@@ -75,7 +75,7 @@ class AIReplyClient:
                     (
                         ck,
                         cand.get("base_url") or config.ai_reply_base_url or "https://codex.anhlaptrinh.vn/v1",
-                        cand.get("model") or config.ai_reply_model or "gpt-5.6-sol",
+                        cand.get("model") or config.ai_reply_model or "gpt-6.2-sol",
                     )
                 )
 

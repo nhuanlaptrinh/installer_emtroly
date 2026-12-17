@@ -170,6 +170,8 @@ def transcribe_video_clip(clip_path: Path, work_dir: Path, total_dur: float) -> 
 
     global _RAW_WHISPER_MODEL
     try:
+        if os.environ.get("EMTROLY_SKIP_WHISPER", "").strip() == "1":
+            raise RuntimeError("whisper-disabled")
         from faster_whisper import WhisperModel
 
         if _RAW_WHISPER_MODEL is None:

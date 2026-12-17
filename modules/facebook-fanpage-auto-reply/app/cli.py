@@ -114,8 +114,8 @@ def cmd_status(app_root: Path | None) -> int:
             "total": len(events_today),
             "comments": sum(1 for e in events_today if e.get("channel") == "comment"),
             "messages": sum(1 for e in events_today if e.get("channel") == "inbox"),
-            "replied": sum(1 for e in events_today if e.get("action_taken") == "replied"),
-            "dry_run_drafts": sum(1 for e in events_today if e.get("action_taken") == "dry_run"),
+            "replied": sum(1 for e in events_today if (e.get("status") or e.get("action_taken")) == "replied"),
+            "dry_run_drafts": sum(1 for e in events_today if (e.get("status") or e.get("action_taken")) == "dry_run"),
         },
         "worker": get_worker_status(cfg.app_root),
     }
@@ -135,8 +135,8 @@ def cmd_connect_token(app_root: Path | None, *, token: str, page_id: str) -> int
         graph_version=cfg.meta_graph_version,
     )
     want_page = page_id.strip()
-    if want_page.isdigit() and len(want_page) <= 2 and cfg.meta_access_token:
-        # Allow selecting by 1-based index (e.g. /fanpage chon 1) when user has multiple pages
+    if want_page.isdigit() and len(want_page) <= 2 and raw_tok:
+        # Allow selecting by 1-based index (e.g. /fanpage chon 1 or /fanpage token EAA... 1) when user has multiple pages
         try:
             managed = client.fetch_managed_pages(raw_tok)
             idx = int(want_page) - 1
@@ -183,7 +183,8 @@ def cmd_connect_token(app_root: Path | None, *, token: str, page_id: str) -> int
         return 0
 
     # Multiple pages available: store upgraded user token so user can pick by index/ID next
-    update_env_file(env_path, {"META_ACCESS_TOKEN": raw_tok})
+    saved_user_token = str(res.get("upgraded_token") or raw_tok).strip() or raw_tok
+    update_env_file(env_path, {"META_ACCESS_TOKEN": saved_user_token})
     print(
         json.dumps(
             {

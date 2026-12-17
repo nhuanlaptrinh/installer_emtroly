@@ -4,25 +4,52 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 function Find-FanpagePython {
-  $depBase = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'MemberInstaller\dependencies' } else { '' }
-  $cands = @(
-    $(if ($depBase) { Join-Path $depBase 'python312\python.exe' } else { '' }),
-    $(if ($depBase) { Join-Path $depBase 'python313\python.exe' } else { '' })
-  )
-  foreach ($c in $cands) {
-    if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { return $c }
+  $candidates = @()
+  if ($env:LOCALAPPDATA) {
+    $depBase = Join-Path $env:LOCALAPPDATA 'MemberInstaller\dependencies'
+    $candidates += (Join-Path $depBase 'python313\python.exe')
+    $candidates += (Join-Path $depBase 'python312\python.exe')
+    $candidates += @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python3*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
   }
-  $cmd = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($cmd -and $cmd.Source -and ($cmd.Source -notlike '*\WindowsApps\*')) { return $cmd.Source }
+  if ($env:ProgramFiles) {
+    $candidates += @(Get-ChildItem (Join-Path $env:ProgramFiles 'Python3*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
+  }
+  foreach ($cmd in @(Get-Command python.exe -All -CommandType Application -ErrorAction SilentlyContinue)) {
+    if ($cmd.Source -and ($cmd.Source -notlike '*\WindowsApps\*')) { $candidates += $cmd.Source }
+  }
+  foreach ($c in @($candidates | Where-Object { $_ } | Select-Object -Unique)) {
+    if (($c -notlike '*\WindowsApps\*') -and (Test-Path -LiteralPath $c -PathType Leaf)) {
+      $prev = $ErrorActionPreference
+      try {
+        $ErrorActionPreference = 'Continue'
+        & $c -c 'import sqlite3,sys; sys.exit(0 if sys.version_info >= (3,10) else 1)' *> $null
+        if ($LASTEXITCODE -eq 0) { return [pscustomobject]@{ Exe = $c; Prefix = @() } }
+      } catch { } finally {
+        $ErrorActionPreference = $prev
+      }
+    }
+  }
   $py = Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($py -and $py.Source) { return $py.Source }
+  if ($py -and $py.Source) {
+    $prev = $ErrorActionPreference
+    try {
+      $ErrorActionPreference = 'Continue'
+      & $py.Source -3 -c 'import sqlite3,sys; sys.exit(0 if sys.version_info >= (3,10) else 1)' *> $null
+      if ($LASTEXITCODE -eq 0) { return [pscustomobject]@{ Exe = $py.Source; Prefix = @('-3') } }
+    } catch { } finally {
+      $ErrorActionPreference = $prev
+    }
+  }
   throw 'Không tìm thấy Python 3.10+.'
 }
 
-$Python = Find-FanpagePython
-& $Python -X utf8 -m app.cli --app-root $Root init | Out-Host
+$PyInfo = Find-FanpagePython
+$Python = $PyInfo.Exe
+$initArgs = @($PyInfo.Prefix) + @('-X', 'utf8', '-m', 'app.cli', '--app-root', $Root, 'init')
+& $Python @initArgs | Out-Host
 $TaskName = 'EmTroLy Fanpage Auto Reply'
-$cliArgs = '-X utf8 -m app.cli --app-root "' + $Root + '" run-loop'
+$prefixStr = if ($PyInfo.Prefix.Count -gt 0) { ($PyInfo.Prefix -join ' ') + ' ' } else { '' }
+$cliArgs = $prefixStr + '-X utf8 -m app.cli --app-root "' + $Root + '" run-loop'
 
 $registeredTask = $false
 try {
@@ -37,7 +64,7 @@ try {
   $startupDir = if ($env:EMTROLY_TEST_STARTUP_DIR) { $env:EMTROLY_TEST_STARTUP_DIR } else { [Environment]::GetFolderPath('Startup') }
   if ($startupDir -and (Test-Path -LiteralPath $startupDir -PathType Container)) {
     $vbsPath = Join-Path $startupDir 'EmTroLy Fanpage Auto Reply.vbs'
-    $cmdLine = '"' + $Python.Replace('"', '""') + '" -X utf8 -m app.cli --app-root "' + $Root.Replace('"', '""') + '" run-loop'
+    $cmdLine = '"' + $Python.Replace('"', '""') + '" ' + $prefixStr + '-X utf8 -m app.cli --app-root "' + $Root.Replace('"', '""') + '" run-loop'
     $vbsContent = @(
       "' EmTroLy Fanpage Auto Reply Startup Worker",
       'Set sh = CreateObject("WScript.Shell")',

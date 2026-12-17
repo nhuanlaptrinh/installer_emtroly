@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import {normalizeImageModel, normalizeImageToolParams} from './index.mjs';
+import {
+  extractBlenderPrompt,
+  normalizeImageModel,
+  normalizeImageToolParams,
+  resolveBlenderAppDir,
+} from './index.mjs';
 
 assert.equal(normalizeImageModel('openai/gpt-image-2'), 'openai/cx/gpt-image-2');
 assert.equal(normalizeImageModel('gpt-image-2'), 'openai/cx/gpt-image-2');
@@ -32,4 +37,20 @@ assert.deepEqual(
 );
 assert.equal(normalizeImageToolParams('dispatch_action', {id: 'image_generate', args: {action: 'status'}}), null);
 
-console.log('Blender image model normalization: all assertions passed');
+// Command prompt parsing across OpenClaw ctx shapes (`args`, `commandBody`, `message.text`)
+assert.equal(extractBlenderPrompt({args: 'Giới thiệu khóa học Python AI'}), 'Giới thiệu khóa học Python AI');
+assert.equal(extractBlenderPrompt({commandBody: '/blendervideo@Blender_Alt_bot Tự động hóa 3D'}), 'Tự động hóa 3D');
+assert.equal(extractBlenderPrompt({message: {text: 'vdblender Lộ trình học code'}}), 'Lộ trình học code');
+assert.equal(extractBlenderPrompt({message: {text: '/blendervideo'}}), '');
+assert.equal(extractBlenderPrompt({args: ''}), '');
+
+// Config override resolution
+assert.equal(
+  resolveBlenderAppDir(
+    {config: {plugins: {entries: {'blender-video': {config: {blenderVideoDir: '/custom/blender-dir'}}}}}},
+    {},
+  ),
+  '/custom/blender-dir',
+);
+
+console.log('Blender image model normalization & command helpers: all assertions passed');

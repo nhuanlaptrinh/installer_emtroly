@@ -31,6 +31,7 @@ import sys
 import time
 from typing import Any
 import unicodedata
+import urllib.error
 import urllib.request
 
 STUDIO_SELF_DIR = Path(__file__).resolve().parent
@@ -306,6 +307,8 @@ def _call_chat_json(ai_cfg: dict[str, Any], system_prompt: str, user_prompt: str
                 if exc.code in (401, 403):
                     break
                 continue
+            except (urllib.error.URLError, TimeoutError, OSError):
+                return None
             except Exception:
                 continue
     return None

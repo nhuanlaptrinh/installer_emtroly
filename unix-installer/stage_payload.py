@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
+import sys
 
 
 def stage(source, destination):
@@ -50,7 +51,26 @@ def stage(source, destination):
         target = destination.joinpath(*PurePosixPath(name).parts)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
-    return len(names)
+    applier = destination / "native/apply_skill_pack.py"
+    catalog = destination / "profiles/customer-skill-packs.json"
+    module_skills = destination / "native/module-skills.json"
+    bundle_skills = destination / "native/skills"
+    if applier.is_file() and catalog.is_file() and bundle_skills.is_dir():
+        cmd = [
+            sys.executable,
+            "-X",
+            "utf8",
+            str(applier),
+            "prune-bundle",
+            "--bundle-skills-dir",
+            str(bundle_skills),
+            "--catalog-file",
+            str(catalog),
+        ]
+        if module_skills.is_file():
+            cmd.extend(["--module-skills-file", str(module_skills)])
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    return sum(1 for item in destination.rglob("*") if item.is_file())
 
 
 if __name__ == "__main__":

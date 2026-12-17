@@ -468,6 +468,8 @@ _WHISPER_SINGLETON: Any = None
 
 
 def _whisper_align_words(wav_path: Path) -> list[dict[str, Any]]:
+    if os.environ.get("EMTROLY_SKIP_WHISPER", "").strip() == "1":
+        return []
     global _WHISPER_SINGLETON
     try:
         from faster_whisper import WhisperModel
