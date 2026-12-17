@@ -1,0 +1,28 @@
+{
+  "id": "beatapi-video-mcp",
+  "version": "1.0.0",
+  "name": "Muse Video 2 (BeatAPI MCP)",
+  "description": "Kết nối BeatAPI MCP (Muse Video 2 có âm thanh đồng bộ & kho model video AI) vào OpenClaw qua Bot Telegram riêng",
+  "tier": "optional",
+  "requires": ["basic-assistant", "member-health-recovery"],
+  "conflicts": [],
+  "platforms": ["docker", "linux", "macos", "windows"],
+  "restart": ["openclaw-gateway"],
+  "healthcheck": "beatapi-mcp",
+  "requires_external_credentials": true,
+  "runtime": {
+    "state_subdir": "beatapi-video-mcp",
+    "mcp_name": "beatapi",
+    "mcp_url": "https://beatapi.io/mcp",
+    "transport": "streamable-http",
+    "auth": "bearer-env",
+    "api_key_env": "BEATAPI_API_KEY",
+    "default_capability": "model:muse-video-2"
+  },
+  "telegram": {
+    "account_id": "trolymusevideo",
+    "agent_id": "beatapi-video-creator",
+    "group_policy": "allowlist",
+    "private_by_default": true
+  }
+}

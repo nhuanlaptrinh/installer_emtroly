@@ -2043,7 +2043,7 @@ $xamlText = @'
                 <Grid Margin="0,10,0,0">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <StackPanel Grid.Column="0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Provider API Key (để trống dùng khóa đã xác minh hoặc khóa hiện có)" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="StoreVideoApiKeyLabel" Style="{StaticResource FieldLabel}" Text="Provider API Key (để trống dùng khóa đã xác minh hoặc khóa hiện có)" TextWrapping="Wrap"/>
                     <PasswordBox x:Name="StoreVideoApiKeyBox" Style="{StaticResource ModernPassword}" ToolTip="Có thể nhập lại để thay khóa đang dùng"/>
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
@@ -2465,6 +2465,7 @@ $storeVideoTokenLabel = Get-Ui 'StoreVideoTokenLabel'
 $storeVideoTokenBox = Get-Ui 'StoreVideoTokenBox'
 $storeVideoOwnerBox = Get-Ui 'StoreVideoOwnerBox'
 $storeVideoGroupBox = Get-Ui 'StoreVideoGroupBox'
+$storeVideoApiKeyLabel = Get-Ui 'StoreVideoApiKeyLabel'
 $storeVideoApiKeyBox = Get-Ui 'StoreVideoApiKeyBox'
 $storeVideoCoreCheck = Get-Ui 'StoreVideoCoreCheck'
 $storeVideoGoogleCheck = Get-Ui 'StoreVideoGoogleCheck'
@@ -3836,6 +3837,14 @@ function Invoke-SaveStoreAppEnv([switch]$PassThru) {
         $storeAppEnvStatusText.Text = "✓ Đã lưu $($savedState.ConfiguredCount)/6 API Key và $($savedState.ConfiguredUrlCount)/6 Base URL vào tệp .env ($($savedState.EnvPath))."
       }
     }
+    if ([string]$script:storeEnvApp.Id -eq 'beatapi-video-mcp') {
+      try {
+        $beatSyncPs1 = Join-Path $PayloadRoot 'modules\beatapi-video-mcp\installer\install-beatapi-mcp.ps1'
+        if (Test-Path -LiteralPath $beatSyncPs1 -PathType Leaf) {
+          & $beatSyncPs1 -SyncEnvOnly *> $null
+        }
+      } catch { }
+    }
     if ($PassThru) { return $savedState }
     Update-StoreView
   } catch {
@@ -3870,14 +3879,15 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
   $vfLoc = Get-EmTroLyVideoFactoryLocations -InstalledState $st
   $videoInstalled = if ($appId -eq 'video-factory-ai') { [bool]($App.Installed -or $vfLoc.Installed) } else { [bool]$App.Installed }
   Clear-StoreVideoConfig
-  if ($appId -eq 'higgsfield-video-mcp') { Set-StoreVideoMode 'separate_bot' }
+  if ($appId -in @('higgsfield-video-mcp', 'beatapi-video-mcp')) { Set-StoreVideoMode 'separate_bot' }
 
   $activeReadDir = if ($vfLoc.InstalledStateDir) { [string]$vfLoc.InstalledStateDir } elseif ($st -and $st.Root) { [string]$st.Root } else { '' }
   $tgCfgRel = switch ($appId) {
-    'mc-video'          { 'phongbanai-video\telegram.json' }
-    'openmontage-video' { 'openmontage-video\telegram.json' }
+    'mc-video'             { 'phongbanai-video\telegram.json' }
+    'openmontage-video'    { 'openmontage-video\telegram.json' }
     'higgsfield-video-mcp' { 'higgsfield-video-mcp\telegram.json' }
-    default             { 'video-factory\config\telegram.json' }
+    'beatapi-video-mcp'    { 'beatapi-video-mcp\telegram.json' }
+    default                { 'video-factory\config\telegram.json' }
   }
   if ($activeReadDir) {
     $moduleCfg = Read-StoreVideoJson (Join-Path $activeReadDir $tgCfgRel)
@@ -3920,9 +3930,28 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
   if ($storeVideoChannelsExpander) {
     $storeVideoChannelsExpander.Visibility = if ($appId -eq 'video-factory-ai') { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
   }
-  if ($storeVideoApiKeyBox -and [string]::IsNullOrWhiteSpace($storeVideoApiKeyBox.Password)) {
-    $resolvedKey = Resolve-StoreVideoApiKey
-    if ($resolvedKey) { $storeVideoApiKeyBox.Password = $resolvedKey }
+  if ($storeVideoApiKeyLabel) {
+    $storeVideoApiKeyLabel.Text = switch ($appId) {
+      'beatapi-video-mcp'    { 'BeatAPI API Key (lấy tại beatapi.io/dashboard/apikeys — để trống giữ khóa đã lưu)' }
+      'higgsfield-video-mcp' { 'Xác thực OAuth do OpenClaw quản lý (không cần nhập API Key tại đây)' }
+      default                { 'Provider API Key (để trống dùng khóa đã xác minh hoặc khóa hiện có)' }
+    }
+  }
+  if ($storeVideoApiKeyBox) {
+    $storeVideoApiKeyBox.IsEnabled = ($appId -ne 'higgsfield-video-mcp')
+    if ([string]::IsNullOrWhiteSpace($storeVideoApiKeyBox.Password)) {
+      if ($appId -eq 'beatapi-video-mcp') {
+        try {
+          $beatEnv = Get-EmTroLyAppEnvState -AppOrId 'beatapi-video-mcp'
+          if ($beatEnv -and $beatEnv.AllValues -and $beatEnv.AllValues['BEATAPI_API_KEY']) {
+            $storeVideoApiKeyBox.Password = ([string]$beatEnv.AllValues['BEATAPI_API_KEY']).Trim()
+          }
+        } catch { }
+      } elseif ($appId -ne 'higgsfield-video-mcp') {
+        $resolvedKey = Resolve-StoreVideoApiKey
+        if ($resolvedKey) { $storeVideoApiKeyBox.Password = $resolvedKey }
+      }
+    }
   }
   $ocReady = [bool]($st -and $st.OpenClawInstalled)
   $defaultOwnerHint = if ($st -and $st.OwnerIds) { [string]$st.OwnerIds } else { 'chưa có' }
@@ -3940,7 +3969,7 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
       'openmontage-video' { 'Mở Studio Web' }
       default             { 'Mở Xưởng Video' }
     }
-    $storeVideoOpenStudioBtn.Visibility = if ($videoInstalled -and $appId -ne 'higgsfield-video-mcp') { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $storeVideoOpenStudioBtn.Visibility = if ($videoInstalled -and $appId -notin @('higgsfield-video-mcp', 'beatapi-video-mcp')) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
   }
   $storeAppConfigStatusText.Text = if ($videoInstalled) {
     "Đã cài $appTitle. Chỉnh Bot / Owner ID / Group ID bên dưới (hoặc để trống để mặc định theo Em Trợ Lý) rồi bấm 'Lưu cấu hình & cập nhật'."
@@ -3991,13 +4020,14 @@ function Get-StoreVideoInstallConfig {
 
   $targetStateDir = [string]$vfLoc.TargetStateDir
   $tokFileName = switch ($appId) {
-    'mc-video'          { 'telegram-mc-video.token' }
-    'openmontage-video' { 'telegram-openmontage.token' }
+    'mc-video'             { 'telegram-mc-video.token' }
+    'openmontage-video'    { 'telegram-openmontage.token' }
     'higgsfield-video-mcp' { 'telegram-higgsfield.token' }
-    default             { 'telegram-video.token' }
+    'beatapi-video-mcp'    { 'telegram-beatapi-video.token' }
+    default                { 'telegram-video.token' }
   }
   $hasExistingSepTok = ($targetStateDir -and (Test-Path -LiteralPath (Join-Path $targetStateDir $tokFileName) -PathType Leaf))
-  if ($ocReady -and $mode -eq 'separate_bot' -and [string]::IsNullOrWhiteSpace($token) -and -not $hasExistingSepTok) {
+  if ($ocReady -and $mode -eq 'separate_bot' -and [string]::IsNullOrWhiteSpace($token) -and -not $hasExistingSepTok -and $appId -notin @('higgsfield-video-mcp', 'beatapi-video-mcp')) {
     # Automatically fall back to Em Trợ Lý's bot when Bot Token is omitted
     $mode = 'existing_bot'
   }
@@ -4020,13 +4050,15 @@ function Get-StoreVideoInstallConfig {
       }
     } catch { }
   }
+  $enteredBeatKey = if ($appId -eq 'beatapi-video-mcp' -and $storeVideoApiKeyBox) { ([string]$storeVideoApiKeyBox.Password).Trim() } else { '' }
   return [ordered]@{
     app_id = $appId
     mode = $mode
     bot_token = $token
     owner_ids = ($ownerValues -join ',')
     group_ids = ($groupValues -join ',')
-    api_key = Resolve-StoreVideoApiKey
+    api_key = if ($appId -eq 'beatapi-video-mcp') { $enteredBeatKey } else { Resolve-StoreVideoApiKey }
+    beatapi_api_key = $enteredBeatKey
     api_keys = $vfEnvItems
     enable_codex_heal = $true
     install_video_core = $true
@@ -4333,7 +4365,7 @@ function Read-StoreVideoInstallOutput {
     if ($proc.HasExited -and $script:storeInstallStdoutClosed -and $script:storeInstallStderrClosed) {
       $result = $script:storeInstallResult
       $script:storeInstallResult = $null
-      $isScriptVideoApp = ($script:storeConfigApp -and ([string]$script:storeConfigApp.Id -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp')))
+      $isScriptVideoApp = ($script:storeConfigApp -and ([string]$script:storeConfigApp.Id -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp')))
       $ok = if ($isScriptVideoApp) { ($proc.ExitCode -eq 0) } else { ($result -and [bool]$result.ok -and $proc.ExitCode -eq 0) }
       $isStandalone = [bool]($result -and $result.PSObject.Properties['standalone'] -and $result.standalone)
       $errText = if ($result -and $result.PSObject.Properties['error'] -and $result.error) {
@@ -4381,17 +4413,22 @@ function Start-StoreVideoInstall {
     $quote = { param([string]$v) '"' + $v.Replace('"', '\"') + '"' }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
 
-    if ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'blender-video')) {
+    if ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp', 'blender-video')) {
       $relPs1 = switch ($appId) {
         'mc-video' { 'modules\mc-video\installer\install-mc-video.ps1' }
         'openmontage-video' { 'modules\openmontage-video\installer\install-openmontage-video.ps1' }
         'higgsfield-video-mcp' { 'modules\higgsfield-video-mcp\installer\install-higgsfield-mcp.ps1' }
+        'beatapi-video-mcp' { 'modules\beatapi-video-mcp\installer\install-beatapi-mcp.ps1' }
         'blender-video' { 'modules\blender-video\installer\install-blender-video.ps1' }
       }
       $scriptPs1 = Join-Path $PayloadRoot $relPs1
       if (-not (Test-Path -LiteralPath $scriptPs1 -PathType Leaf)) { throw "Không tìm thấy bộ cài $appTitle ($relPs1)." }
       $psi.FileName = (Join-Path $PSHOME 'powershell.exe')
-      $psArgs = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + (& $quote $scriptPs1) + ' -TelegramConfig ' + (& $quote $cfgPath) + ' -TelegramMode ' + (& $quote $cfg.mode) + ' -BotToken ' + (& $quote $cfg.bot_token) + ' -OwnerIds ' + (& $quote $cfg.owner_ids) + ' -GroupIds ' + (& $quote $cfg.group_ids)
+      $psArgs = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + (& $quote $scriptPs1) + ' -TelegramConfig ' + (& $quote $cfgPath)
+      if (-not [string]::IsNullOrWhiteSpace([string]$cfg.mode)) { $psArgs += ' -TelegramMode ' + (& $quote ([string]$cfg.mode)) }
+      if (-not [string]::IsNullOrWhiteSpace([string]$cfg.bot_token)) { $psArgs += ' -BotToken ' + (& $quote ([string]$cfg.bot_token)) }
+      if (-not [string]::IsNullOrWhiteSpace([string]$cfg.owner_ids)) { $psArgs += ' -OwnerIds ' + (& $quote ([string]$cfg.owner_ids)) }
+      if (-not [string]::IsNullOrWhiteSpace([string]$cfg.group_ids)) { $psArgs += ' -GroupIds ' + (& $quote ([string]$cfg.group_ids)) }
       if ($script:storeConfigForceUpdate) {
         $psArgs += ' -Update'
       } elseif ($script:storeConfigApp -and $script:storeConfigApp.Installed) {
@@ -4446,7 +4483,7 @@ function Start-StoreVideoInstall {
       $script:storeInstallTimer.Add_Tick({ Read-StoreVideoInstallOutput })
     }
     $storeAppConfigProgressBar.Visibility = [System.Windows.Visibility]::Visible
-    $storeAppConfigProgressBar.IsIndeterminate = ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'blender-video'))
+    $storeAppConfigProgressBar.IsIndeterminate = ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp', 'blender-video'))
     $storeAppConfigProgressBar.Value = 5
     $storeAppConfigStatusText.Foreground = New-Brush '#2563EB'
     $storeAppConfigStatusText.Text = "Đang khởi động cài đặt / cấu hình $appTitle..."
@@ -6417,7 +6454,7 @@ function Invoke-StoreAppAction($App, [switch]$ForceReinstall) {
     return
   }
 
-  if ([string]$App.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp')) {
+  if ([string]$App.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp')) {
     Show-StoreVideoConfig $App -ForceReinstall:$ForceReinstall
     return
   }
@@ -6836,7 +6873,7 @@ function Update-StoreView([switch]$SkipReload) {
       }
       $openBtn = New-Object System.Windows.Controls.Button
       $openBtn.Style = $window.FindResource('SecondaryBtn')
-      $openBtn.Content = if ([string]$app.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp')) { 'Cấu hình' } elseif ($app.ActionType -eq 'skill-pack') { 'Xem kỹ năng' } else { 'Mở' }
+      $openBtn.Content = if ([string]$app.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp')) { 'Cấu hình' } elseif ($app.ActionType -eq 'skill-pack') { 'Xem kỹ năng' } else { 'Mở' }
       $openBtn.Height = 30
       $openBtn.Padding = New-Object System.Windows.Thickness(12, 0, 12, 0)
       $openBtn.FontSize = 12

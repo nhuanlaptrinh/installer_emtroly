@@ -29,7 +29,7 @@ def module_root() -> Path:
 
 
 def load_video_telegram_access():
-    source = module_root().parents[1] / "video_telegram_access.py"
+    source = module_root().parent / "video_telegram_access.py"
     spec = importlib.util.spec_from_file_location("_emtroly_video_telegram_access_higgsfield", source)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Không tìm thấy bộ cấu hình Telegram dùng chung: {source}")

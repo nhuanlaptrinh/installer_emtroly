@@ -74,6 +74,10 @@ VIDEO_APP_ALIASES: dict[str, str] = {
     "phongbanai-video": "mc-video",
     "higgsfield": "higgsfield-video-mcp",
     "hfvideo": "higgsfield-video-mcp",
+    "beatapi": "beatapi-video-mcp",
+    "musevideo": "beatapi-video-mcp",
+    "muse-video-2": "beatapi-video-mcp",
+    "muse-video": "beatapi-video-mcp",
 }
 
 VIDEO_APP_SPECS["blender-video"] = {
@@ -98,6 +102,17 @@ VIDEO_APP_SPECS["higgsfield-video-mcp"] = {
     "plugin_id": None,
 }
 
+VIDEO_APP_SPECS["beatapi-video-mcp"] = {
+    "account_id": "trolymusevideo",
+    "agent_id": "beatapi-video-creator",
+    "agent_name": "Trợ Lý Muse Video 2 (BeatAPI)",
+    "token_filename": "telegram-beatapi-video.token",
+    "workspace_subdir": "workspace-beatapi-video",
+    "config_rel_path": "beatapi-video-mcp/telegram.json",
+    "backup_tag": "beatapi-mcp",
+    "plugin_id": None,
+}
+
 DEDICATED_VIDEO_ACCOUNTS: frozenset[str] = frozenset(
     str(spec["account_id"]) for spec in VIDEO_APP_SPECS.values() if spec.get("account_id")
 )
@@ -115,6 +130,9 @@ GROUP_FULL_ALSO_ALLOW = [
 ]
 
 DEFAULT_TELEGRAM_MENU_COMMANDS = [
+    {"command": "musevideo", "description": "Tạo video có âm thanh bằng Muse Video 2 (BeatAPI MCP)"},
+    {"command": "beatapi", "description": "Gọi nhanh BeatAPI Video MCP"},
+    {"command": "beatapikey", "description": "Kiểm tra kết nối & hướng dẫn BeatAPI API Key"},
     {"command": "higgsfield", "description": "Tạo video bằng Higgsfield MCP"},
     {"command": "hfvideo", "description": "Viết tắt nhanh Higgsfield Video"},
     {"command": "hflogin", "description": "Hướng dẫn kết nối Higgsfield OAuth"},

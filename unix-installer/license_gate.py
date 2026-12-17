@@ -12,6 +12,7 @@ from pathlib import Path
 import platform
 import re
 import subprocess
+import tempfile
 import unicodedata
 import urllib.error
 import urllib.request
@@ -169,13 +170,29 @@ def _sync_env_key_file(env_path: Path, key_name: str, new_key: str, previous_key
     return changed
 
 
+def _is_under_temp(path_obj: Path) -> bool:
+    try:
+        temp_norm = os.path.normcase(str(Path(tempfile.gettempdir()).resolve()))
+        cand_norm = os.path.normcase(str(path_obj.resolve()))
+        return os.path.commonpath([cand_norm, temp_norm]) == temp_norm
+    except Exception:
+        return False
+
+
 def sync_api_key_to_local_apps(api_key: str, previous_api_key: str = "", *, home: Path | None = None) -> dict:
     """Sync rotated Codex API key into member-provider.secret and local video app .env files without clobbering custom keys."""
     clean_key = normalize_license_key(api_key)
     prev_key = normalize_license_key(previous_api_key)
     if not clean_key or os.environ.get("EMTROLY_SKIP_APP_KEY_SYNC") == "1":
         return {"synced_secrets": 0, "synced_envs": 0}
-    resolved_home = Path(home).resolve() if home is not None else Path.home().resolve()
+    if home is not None:
+        resolved_home = Path(home).resolve()
+    else:
+        resolved_home = Path.home().resolve()
+        if not _is_under_temp(resolved_home):
+            xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+            if os.environ.get("EMTROLY_TEST_MACHINE_ID", "").strip() or (xdg and _is_under_temp(Path(xdg))):
+                return {"synced_secrets": 0, "synced_envs": 0}
     synced_secrets = 0
     synced_envs = 0
 
@@ -222,7 +239,7 @@ def sync_api_key_to_local_apps(api_key: str, previous_api_key: str = "", *, home
     return {"synced_secrets": synced_secrets, "synced_envs": synced_envs}
 
 
-def save_license_key(api_key: str, previous_api_key: str = "") -> Path:
+def save_license_key(api_key: str, previous_api_key: str = "", *, home: Path | None = None) -> Path:
     prev_saved = previous_api_key or ""
     if not prev_saved:
         try:
@@ -244,7 +261,7 @@ def save_license_key(api_key: str, previous_api_key: str = "") -> Path:
     except OSError:
         pass
     try:
-        sync_api_key_to_local_apps(api_key, prev_saved)
+        sync_api_key_to_local_apps(api_key, prev_saved, home=home)
     except Exception:
         pass
     return target
