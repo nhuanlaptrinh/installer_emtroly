@@ -394,12 +394,27 @@ def discover_telegram_owners(roots: list[Path] | None = None) -> tuple[str, list
         if cfg_file.is_file():
             try:
                 cfg = json.loads(cfg_file.read_text(encoding="utf-8-sig"))
+                tg = (cfg.get("channels") or {}).get("telegram") or {}
+                if not token and isinstance(tg, dict):
+                    cand_tokens: list[str] = [str(tg.get("botToken") or "").strip()]
+                    accts = tg.get("accounts")
+                    if isinstance(accts, dict):
+                        def_acct = str(tg.get("defaultAccount") or "default").strip()
+                        if isinstance(accts.get(def_acct), dict):
+                            cand_tokens.append(str(accts[def_acct].get("botToken") or "").strip())
+                        for av in accts.values():
+                            if isinstance(av, dict):
+                                cand_tokens.append(str(av.get("botToken") or "").strip())
+                    for ct in cand_tokens:
+                        m_t = re.fullmatch(r"(?i)(?:bot)?([0-9]{5,}:[A-Za-z0-9_-]{20,})", re.sub(r"\s+", "", ct))
+                        if m_t:
+                            token = m_t.group(1)
+                            break
                 for item in (cfg.get("commands") or {}).get("ownerAllowFrom") or []:
                     m_o = re.fullmatch(r"(?i)telegram:([1-9][0-9]*)", str(item).strip())
                     if m_o and m_o.group(1) not in owners:
                         owners.append(m_o.group(1))
-                if not owners:
-                    tg = (cfg.get("channels") or {}).get("telegram") or {}
+                if not owners and isinstance(tg, dict):
                     for item in tg.get("allowFrom") or []:
                         m_a = re.fullmatch(r"(?i)(?:telegram:)?([1-9][0-9]*)", str(item).strip())
                         if m_a and m_a.group(1) not in owners:
