@@ -25,7 +25,7 @@ if str(MODULE_DIR) not in sys.path:
     sys.path.insert(0, str(MODULE_DIR))
 
 from app import BOT_ECHO_METADATA  # noqa: E402
-from app.config import AppConfig, ensure_initialized_env, parse_env_file, update_env_file  # noqa: E402
+from app.config import AppConfig, discover_telegram_owners, ensure_initialized_env, parse_env_file, update_env_file  # noqa: E402
 from app.dashboard import create_dashboard_server  # noqa: E402
 from app.database import FanpageDatabase, hash_psid  # noqa: E402
 from app.engine import FanpageEngine  # noqa: E402
@@ -405,6 +405,26 @@ class FanpageCoreTests(unittest.TestCase):
         self.assertIn("Nguyễn Văn An", csv_txt)
         self.assertIn("0911222333", csv_txt)
         self.assertIn("Cần bổ sung", csv_txt)
+
+        # Also verify native Windows OpenClaw openclaw.json botToken fallback (without telegram.token file)
+        fake_oc = self.root / "fake_oc"
+        fake_oc.mkdir(exist_ok=True)
+        (fake_oc / "openclaw.json").write_text(
+            json.dumps(
+                {
+                    "channels": {
+                        "telegram": {
+                            "botToken": "777888:ABCdefGHIjklMNOpqrSTUvwxYZ123456",
+                            "allowFrom": ["555666777"],
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        d_tok, d_owners = discover_telegram_owners([fake_oc])
+        self.assertEqual(d_tok, "777888:ABCdefGHIjklMNOpqrSTUvwxYZ123456")
+        self.assertEqual(d_owners, ["555666777"])
 
     def test_returning_customer_memory_and_mood_guard_escalation(self) -> None:
         now = datetime(2026, 12, 17, 4, 30, tzinfo=timezone.utc)
