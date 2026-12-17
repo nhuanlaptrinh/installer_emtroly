@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -447,6 +448,20 @@ def restart_gateway_soft(oc_root: Path) -> bool:
                 )
                 if res.returncode == 0:
                     return True
+            gw_port = 19789
+            try:
+                cfg_doc = json.loads((oc_root / "openclaw.json").read_text(encoding="utf-8-sig"))
+                gw_port = int(((cfg_doc.get("gateway") or {}).get("port")) or 19789)
+            except Exception:
+                gw_port = 19789
+
+            is_gw_listening = False
+            try:
+                with socket.create_connection(("127.0.0.1", gw_port), timeout=1.2):
+                    is_gw_listening = True
+            except OSError:
+                is_gw_listening = False
+
             oc_cmd = shutil.which("openclaw.cmd") or shutil.which("openclaw")
             if not oc_cmd:
                 npm_oc = Path(os.environ.get("APPDATA", "")) / "npm" / "openclaw.cmd"
@@ -463,20 +478,38 @@ def restart_gateway_soft(oc_root: Path) -> bool:
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
-                    timeout=30,
+                    timeout=35,
                     creationflags=no_win,
                 )
-                res = subprocess.run(
-                    [oc_cmd, "gateway", "restart"],
-                    cwd=str(oc_root),
-                    env=env,
-                    stdin=subprocess.DEVNULL,
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                    creationflags=no_win,
+                if is_gw_listening:
+                    return True
+                detach_flags = (
+                    no_win
+                    | getattr(subprocess, "DETACHED_PROCESS", 0)
+                    | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
                 )
-                if res.returncode == 0:
+                try:
+                    subprocess.Popen(
+                        [oc_cmd, "gateway", "start"],
+                        cwd=str(oc_root),
+                        env=env,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        creationflags=detach_flags,
+                    )
+                    return True
+                except OSError:
+                    subprocess.Popen(
+                        [oc_cmd, "gateway", "start"],
+                        cwd=str(oc_root),
+                        env=env,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        creationflags=no_win | getattr(subprocess, "DETACHED_PROCESS", 0),
+                    )
                     return True
             gw_cmd = oc_root / "gateway.cmd"
             if gw_cmd.is_file() and ps_exe.is_file():
