@@ -448,6 +448,17 @@ class AppConfig:
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
     fallback_reply: str = DEFAULT_FALLBACK_REPLY
     psid_salt: str = "emtroly-fanpage"
+    workspace_knowledge_dir: Path | None = None
+    mirror_knowledge_dir: Path | None = None
+    role_preset: str = "custom"
+    knowledge_sheet_url: str = ""
+    last_sheet_sync_at: str = ""
+
+    @property
+    def mirror_dirs(self) -> list[Path]:
+        if self.mirror_knowledge_dir and self.mirror_knowledge_dir.resolve() != self.knowledge_dir.resolve():
+            return [self.mirror_knowledge_dir]
+        return []
 
     @classmethod
     def load(cls, app_root: str | Path | None = None) -> "AppConfig":
@@ -481,15 +492,77 @@ class AppConfig:
             eff_app_secret = bundled_fb["app_secret"]
             use_bundled = True
 
+        page_id = env.get("META_PAGE_ID", "").strip()
+        page_bucket = re.sub(r"[^A-Za-z0-9_-]+", "_", page_id) if page_id else "default"
+
+        # Resolve primary workspace knowledge directory when running on an OpenClaw host
+        # (kept isolated in sandboxed temp unit tests unless EMTROLY_FANPAGE_WORKSPACE_DIR is explicitly set)
+        explicit_ws = os.environ.get("EMTROLY_FANPAGE_WORKSPACE_DIR", "").strip()
+        ws_kb_dir: Path | None = None
+        if explicit_ws:
+            ws_kb_dir = Path(explicit_ws).expanduser().resolve() / "fanpage-knowledge" / page_bucket
+        else:
+            try:
+                is_default_app_root = root.resolve() == get_app_root(None).resolve()
+            except OSError:
+                is_default_app_root = False
+            if is_default_app_root:
+                oc_roots = resolve_openclaw_roots()
+                if oc_roots:
+                    ws_kb_dir = oc_roots[0] / "workspace" / "fanpage-knowledge" / page_bucket
+
+        legacy_kb_dir = root / "knowledge"
+        per_page_mirror = legacy_kb_dir / page_bucket if ws_kb_dir is not None else legacy_kb_dir
+        primary_kb_dir = ws_kb_dir if ws_kb_dir is not None else legacy_kb_dir
+
+        if ws_kb_dir is not None:
+            ws_kb_dir.mkdir(parents=True, exist_ok=True)
+            per_page_mirror.mkdir(parents=True, exist_ok=True)
+            # One-time migration of any existing top-level knowledge/*.md into workspace/fanpage-knowledge/<page_id>/
+            has_ws_docs = any(
+                p.is_file() and p.suffix.lower() in {".md", ".txt"}
+                for p in ws_kb_dir.iterdir()
+            )
+            if not has_ws_docs and legacy_kb_dir.is_dir():
+                for old_doc in legacy_kb_dir.iterdir():
+                    if old_doc.is_file() and old_doc.suffix.lower() in {".md", ".txt"}:
+                        txt = old_doc.read_text(encoding="utf-8", errors="replace")
+                        (ws_kb_dir / old_doc.name).write_text(txt, encoding="utf-8", newline="\n")
+                        (per_page_mirror / old_doc.name).write_text(txt, encoding="utf-8", newline="\n")
+
+        from .knowledge import load_page_profile, save_page_profile
+
+        profile = load_page_profile(primary_kb_dir)
+        if ws_kb_dir is not None and page_id and (
+            profile.get("page_id") != page_id or (page_name and profile.get("page_name") != page_name)
+        ):
+            profile = save_page_profile(
+                primary_kb_dir,
+                {"page_id": page_id, "page_name": page_name or brand_name},
+                mirror_dirs=[per_page_mirror],
+            )
+
+        eff_system_prompt = (
+            str(profile.get("system_prompt") or "").strip()
+            or env.get("SYSTEM_PROMPT", "").strip()
+            or DEFAULT_SYSTEM_PROMPT
+        )
+        eff_role_preset = str(profile.get("role_preset") or "custom").strip() or "custom"
+        eff_sheet_url = (
+            str(profile.get("knowledge_sheet_url") or "").strip()
+            or env.get("KNOWLEDGE_SHEET_URL", "").strip()
+        )
+        eff_brand = str(profile.get("brand_name") or "").strip() or brand_name
+
         return cls(
             app_root=root,
             env_path=env_path,
             db_path=root / "state.sqlite3",
-            knowledge_dir=root / "knowledge",
+            knowledge_dir=primary_kb_dir,
             history_dir=root / "history",
             reports_dir=root / "reports",
             meta_access_token=env.get("META_ACCESS_TOKEN", "").strip(),
-            meta_page_id=env.get("META_PAGE_ID", "").strip(),
+            meta_page_id=page_id,
             meta_page_name=page_name,
             meta_app_id=custom_app_id,
             meta_app_secret=custom_app_secret,
@@ -521,10 +594,15 @@ class AppConfig:
             daily_report_time=env.get("DAILY_REPORT_TIME", "").strip() or "21:00",
             daily_report_telegram=_as_bool(env.get("DAILY_REPORT_TELEGRAM"), True),
             timezone_offset_hours=_as_float(env.get("TIMEZONE_OFFSET_HOURS"), 7.0),
-            brand_name=brand_name,
-            system_prompt=env.get("SYSTEM_PROMPT", "").strip() or DEFAULT_SYSTEM_PROMPT,
+            brand_name=eff_brand,
+            system_prompt=eff_system_prompt,
             fallback_reply=env.get("FALLBACK_REPLY", "").strip() or DEFAULT_FALLBACK_REPLY,
             psid_salt=env.get("PSID_HASH_SALT", "").strip() or "emtroly-fanpage",
+            workspace_knowledge_dir=ws_kb_dir,
+            mirror_knowledge_dir=per_page_mirror if ws_kb_dir is not None else None,
+            role_preset=eff_role_preset,
+            knowledge_sheet_url=eff_sheet_url,
+            last_sheet_sync_at=str(profile.get("last_sheet_sync_at") or ""),
         )
 
 
