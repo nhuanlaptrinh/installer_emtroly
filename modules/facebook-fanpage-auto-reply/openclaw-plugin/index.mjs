@@ -120,6 +120,121 @@ function extractAttachedFiles(ctx) {
 }
 
 export default function register(api) {
+  if (typeof api?.registerTool === "function") {
+    api.registerTool(
+      {
+        contextVersion: 2,
+        create(context) {
+          if (context?.isAuthorizedSender === false) return null;
+          return {
+            name: "fanpage_ai_manager",
+            label: "Quản lý Chăm Sóc Fanpage AI & Lưu Tri Thức vào OpenClaw Workspace",
+            description:
+              "Công cụ chính thức để điều khiển Chăm Sóc Fanpage AI bằng ngôn ngữ tự nhiên (không cần gõ lệnh /fanpage). " +
+              "Dùng ngay khi người dùng nhắn tự nhiên yêu cầu: lưu/dạy thêm tri thức hoặc bảng giá cho Fanpage (add_knowledge — ghi vật lý vào OpenClaw Workspace), " +
+              "nạp file tài liệu đính kèm .docx/.xlsx/.csv/.pdf/.txt/.md vào tri thức Fanpage (import_file), " +
+              "đồng bộ link Google Sheet hoặc Google Docs làm kho tri thức (sync_sheet), " +
+              "đặt/đổi vai trò chức năng của Fanpage (set_role: khoa-hoc, ban-hang, dat-lich, cskh, hoặc mô tả tự do), " +
+              "xem danh sách tài liệu tri thức trong Workspace (list_knowledge), kiểm tra trạng thái Fanpage hôm nay (status), " +
+              "quét thử nháp (dry_run), bật trả lời thật 24/7 (activate_live), tạm dừng (pause), gỡ tạm dừng khách (unpause_thread), hoặc xuất báo cáo (report).",
+            parameters: {
+              type: "object",
+              properties: {
+                action: {
+                  type: "string",
+                  enum: [
+                    "status",
+                    "add_knowledge",
+                    "import_file",
+                    "sync_sheet",
+                    "set_role",
+                    "list_knowledge",
+                    "connect_token",
+                    "check_token",
+                    "dry_run",
+                    "activate_live",
+                    "pause",
+                    "unpause_thread",
+                    "report",
+                  ],
+                },
+                title: { type: "string", description: "Tiêu đề mục tri thức khi action='add_knowledge'" },
+                content: { type: "string", description: "Nội dung chi tiết tri thức cần lưu vào Workspace khi action='add_knowledge'" },
+                file_path: { type: "string", description: "Đường dẫn tệp .docx/.xlsx/.csv/.pdf/.txt/.md trên máy khi action='import_file'" },
+                original_name: { type: "string", description: "Tên tệp gốc khi action='import_file'" },
+                sheet_url: { type: "string", description: "Link Google Sheet hoặc Google Docs khi action='sync_sheet'" },
+                role: { type: "string", description: "Mẫu vai trò (khoa-hoc, ban-hang, dat-lich, cskh) hoặc mô tả vai trò tự do khi action='set_role'" },
+                token: { type: "string", description: "Mã META_ACCESS_TOKEN (EAA...) khi action='connect_token'" },
+                page_id: { type: "string", description: "Số thứ tự hoặc Page ID khi chọn Fanpage" },
+                thread_id: { type: "string", description: "Mã hội thoại khách hàng khi action='unpause_thread'" },
+              },
+              required: ["action"],
+              additionalProperties: false,
+            },
+            async execute(_toolCallId, params) {
+              context?.assertInvocationCurrent?.();
+              const appDir = resolveAppDir(context?.config);
+              const act = String(params?.action || "status").trim();
+              let cliArgs = ["status"];
+              let extraEnv = {};
+
+              if (act === "status") {
+                cliArgs = ["status"];
+              } else if (act === "add_knowledge") {
+                const title = String(params?.title || "Cập nhật qua hội thoại tự nhiên").trim();
+                const content = String(params?.content || "").trim();
+                if (!content) throw new Error("Thiếu nội dung tri thức (content) cần lưu vào Workspace.");
+                cliArgs = ["add-knowledge", "--title", title, "--content", content];
+              } else if (act === "import_file") {
+                const fp = String(params?.file_path || "").trim();
+                if (!fp) throw new Error("Thiếu đường dẫn tệp (file_path) để nạp vào Workspace.");
+                cliArgs = ["import-file", "--path", fp];
+                if (params?.original_name) cliArgs.push("--name", String(params.original_name).trim());
+              } else if (act === "sync_sheet") {
+                cliArgs = ["sync-sheet"];
+                if (params?.sheet_url) cliArgs.push("--url", String(params.sheet_url).trim());
+              } else if (act === "set_role") {
+                const role = String(params?.role || "").trim();
+                if (!role) throw new Error("Thiếu mô tả vai trò Fanpage (role).");
+                cliArgs = ["set-role", "--role", role];
+              } else if (act === "list_knowledge") {
+                cliArgs = ["list-knowledge"];
+              } else if (act === "connect_token") {
+                cliArgs = ["connect-token"];
+                if (params?.page_id) cliArgs.push("--page-id", String(params.page_id).trim());
+                if (params?.token) extraEnv = { FANPAGE_CONNECT_TOKEN: String(params.token).trim() };
+              } else if (act === "check_token") {
+                cliArgs = ["check"];
+              } else if (act === "dry_run") {
+                cliArgs = ["run-once", "--dry-run"];
+              } else if (act === "activate_live") {
+                cliArgs = ["activate"];
+              } else if (act === "pause") {
+                cliArgs = ["pause"];
+              } else if (act === "unpause_thread") {
+                const tid = String(params?.thread_id || "").trim();
+                if (!tid) throw new Error("Thiếu thread_id.");
+                cliArgs = ["unpause-thread", tid];
+              } else if (act === "report") {
+                cliArgs = ["report"];
+              }
+
+              const { stdout } = await runFanpageCli(appDir, cliArgs, extraEnv);
+              let details = { raw: stdout };
+              try {
+                details = JSON.parse(stdout);
+              } catch {
+                details = { ok: true, message: stdout };
+              }
+              return { content: [{ type: "text", text: typeof details === "string" ? details : JSON.stringify(details) }], details };
+            },
+          };
+        },
+      },
+      { name: "fanpage_ai_manager" }
+    );
+  }
+
   for (const cmdName of ["fanpage", "cskh"]) {
     api.registerCommand({
       name: cmdName,

@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 import webbrowser
@@ -320,6 +321,49 @@ def register_openclaw_plugin(oc_root: Path, target: Path) -> bool:
         if owners and not p_cfg.get("ownerIds"):
             p_cfg["ownerIds"] = owners
         p_cfg["fanpageAppDir"] = str(target.resolve())
+
+        # Auto-heal expired customer provider apiKey in openclaw.json if local Codex auth.json has a valid refreshed key
+        if os.environ.get("EMTROLY_SKIP_TASK_REGISTER", "").strip() != "1":
+            try:
+                from app.config import discover_inherited_ai_candidates
+
+                cust = ((cfg.get("models") or {}).get("providers") or {}).get("customer")
+                cur_key = str((cust or {}).get("apiKey") or "").strip() if isinstance(cust, dict) else ""
+                base_u = str((cust or {}).get("baseUrl") or "https://codex.anhlaptrinh.vn/v1").strip().rstrip("/")
+                cands = discover_inherited_ai_candidates()
+                fresh_cand = next((c for c in cands if c["api_key"] and c["api_key"] != cur_key), None)
+                if isinstance(cust, dict) and cur_key and fresh_cand:
+                    cur_ok = False
+                    try:
+                        req_cur = urllib.request.Request(
+                            f"{base_u}/models",
+                            headers={"Authorization": f"Bearer {cur_key}", "User-Agent": "EmTroLy-FanpageAI/2.0"},
+                        )
+                        with urllib.request.urlopen(req_cur, timeout=6) as r_cur:
+                            cur_ok = r_cur.status == 200
+                    except urllib.error.HTTPError as he:
+                        cur_ok = he.code not in (401, 403)
+                    except Exception:
+                        cur_ok = True
+                    if not cur_ok:
+                        req_new = urllib.request.Request(
+                            f"{base_u}/models",
+                            headers={"Authorization": f"Bearer {fresh_cand['api_key']}", "User-Agent": "EmTroLy-FanpageAI/2.0"},
+                        )
+                        with urllib.request.urlopen(req_new, timeout=6) as r_new:
+                            if r_new.status == 200:
+                                cust["apiKey"] = fresh_cand["api_key"]
+                                new_m = fresh_cand.get("model") or "gpt-5.6-sol"
+                                models_arr = cust.get("models")
+                                if isinstance(models_arr, list) and not any(
+                                    isinstance(m, dict) and m.get("id") == new_m for m in models_arr
+                                ):
+                                    models_arr.insert(0, {"id": new_m, "name": new_m})
+                                defs_m = (((cfg.get("agents") or {}).get("defaults") or {}).get("model"))
+                                if isinstance(defs_m, dict) and str(defs_m.get("primary") or "").startswith("customer/"):
+                                    defs_m["primary"] = f"customer/{new_m}"
+            except Exception:
+                pass
 
         bak_path = oc_root / "openclaw.json.bak-fanpage-auto-reply"
         if not bak_path.is_file():
