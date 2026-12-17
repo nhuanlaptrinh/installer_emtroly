@@ -433,7 +433,7 @@ class AppConfig:
     auto_reply_inbox: bool = True
     private_reply_on_comment: bool = False
     hide_phone_comments: bool = False
-    poll_interval_seconds: int = 30
+    poll_interval_seconds: int = 5
     human_pause_minutes: int = 60
     lookback_hours: int = 24
     webhook_enabled: bool = False
@@ -583,7 +583,7 @@ class AppConfig:
             auto_reply_inbox=_as_bool(env.get("AUTO_REPLY_INBOX"), True),
             private_reply_on_comment=_as_bool(env.get("PRIVATE_REPLY_ON_COMMENT"), False),
             hide_phone_comments=_as_bool(env.get("HIDE_PHONE_COMMENTS"), False),
-            poll_interval_seconds=_as_int(env.get("POLL_INTERVAL_SECONDS"), 30, minimum=5, maximum=3600),
+            poll_interval_seconds=_as_int(env.get("POLL_INTERVAL_SECONDS"), 5, minimum=3, maximum=3600),
             human_pause_minutes=_as_int(env.get("HUMAN_PAUSE_MINUTES"), 60, minimum=1, maximum=1440),
             lookback_hours=_as_int(env.get("LOOKBACK_HOURS"), 24, minimum=1, maximum=720),
             webhook_enabled=_as_bool(env.get("WEBHOOK_ENABLED"), False),
@@ -618,7 +618,7 @@ def ensure_initialized_env(app_root: str | Path | None = None) -> Path:
         "AUTO_REPLY_INBOX": "true",
         "PRIVATE_REPLY_ON_COMMENT": "false",
         "HIDE_PHONE_COMMENTS": "false",
-        "POLL_INTERVAL_SECONDS": "30",
+        "POLL_INTERVAL_SECONDS": "5",
         "HUMAN_PAUSE_MINUTES": "60",
         "LOOKBACK_HOURS": "24",
         "WEBHOOK_ENABLED": "false",
