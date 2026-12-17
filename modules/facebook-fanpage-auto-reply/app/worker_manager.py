@@ -134,7 +134,7 @@ def ensure_worker_running(app_root: Path) -> dict[str, Any]:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
 
     proc = subprocess.Popen(
-        [sys.executable, "-X", "utf8", str(cli_py), "--app-root", str(app_root), "run-loop"],
+        [sys.executable, "-X", "utf8", "-m", "app.cli", "--app-root", str(app_root), "run-loop"],
         cwd=str(cli_py.parent.parent),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,

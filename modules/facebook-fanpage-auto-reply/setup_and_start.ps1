@@ -20,12 +20,31 @@ function Find-FanpagePython {
 }
 
 $Python = Find-FanpagePython
-& $Python -X utf8 (Join-Path $Root 'app\cli.py') --app-root $Root init | Out-Host
+& $Python -X utf8 -m app.cli --app-root $Root init | Out-Host
 $TaskName = 'EmTroLy Fanpage Auto Reply'
-$cliArgs = '"' + (Join-Path $Root 'app\cli.py') + '" --app-root "' + $Root + '" run-loop'
-$Action = New-ScheduledTaskAction -Execute $Python -Argument $cliArgs -WorkingDirectory $Root
-$Trigger = New-ScheduledTaskTrigger -AtLogOn
-$Settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Days 3650) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description 'EmTroLy worker tự trả lời bình luận, inbox Fanpage & tổng hợp báo cáo' -Force | Out-Null
-if ($Start) { Start-ScheduledTask -TaskName $TaskName }
-Write-Output "Đã đăng ký Scheduled Task: $TaskName (mặc định PAUSED=true)."
+$cliArgs = '-X utf8 -m app.cli --app-root "' + $Root + '" run-loop'
+
+$registeredTask = $false
+try {
+  $Action = New-ScheduledTaskAction -Execute $Python -Argument $cliArgs -WorkingDirectory $Root
+  $Trigger = New-ScheduledTaskTrigger -AtLogOn
+  $Settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Days 3650) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+  Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description 'EmTroLy worker tự trả lời bình luận, inbox Fanpage & tổng hợp báo cáo' -Force -ErrorAction Stop | Out-Null
+  $registeredTask = $true
+  if ($Start) { Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue }
+  Write-Output "Đã đăng ký Scheduled Task: $TaskName."
+} catch {
+  $startupDir = if ($env:EMTROLY_TEST_STARTUP_DIR) { $env:EMTROLY_TEST_STARTUP_DIR } else { [Environment]::GetFolderPath('Startup') }
+  if ($startupDir -and (Test-Path -LiteralPath $startupDir -PathType Container)) {
+    $vbsPath = Join-Path $startupDir 'EmTroLy Fanpage Auto Reply.vbs'
+    $cmdLine = '"' + $Python.Replace('"', '""') + '" -X utf8 -m app.cli --app-root "' + $Root.Replace('"', '""') + '" run-loop'
+    $vbsContent = @(
+      "' EmTroLy Fanpage Auto Reply Startup Worker",
+      'Set sh = CreateObject("WScript.Shell")',
+      'sh.CurrentDirectory = "' + $Root.Replace('"', '""') + '"',
+      'sh.Run "' + $cmdLine.Replace('"', '""') + '", 0, False'
+    ) -join "`r`n"
+    [IO.File]::WriteAllText($vbsPath, $vbsContent + "`r`n", [System.Text.Encoding]::UTF8)
+    Write-Output "Đã đăng ký khởi động cùng Windows (Startup): $vbsPath"
+  }
+}
