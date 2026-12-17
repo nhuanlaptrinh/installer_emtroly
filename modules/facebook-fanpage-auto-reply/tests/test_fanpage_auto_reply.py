@@ -985,6 +985,138 @@ class FanpageCoreTests(unittest.TestCase):
             sheet_srv.shutdown()
             sheet_srv.server_close()
 
+    def test_website_crawler_subpages_and_fanpagedoc_command(self) -> None:
+        import http.server
+        from app.web_crawler import crawl_website_knowledge, validate_public_web_url
+
+        # 1. SSRF protection blocks localhost by default when allow_local=False
+        with mock.patch.dict(os.environ, {"EMTROLY_ALLOW_LOCAL_WEB_CRAWL": "0"}):
+            with self.assertRaises(ValueError):
+                validate_public_web_url("http://127.0.0.1:8080")
+
+        # 2. Spin up multi-page website + Google Docs plain-text endpoint
+        pages_html = {
+            "/": (
+                "<!doctype html><html><head><title>Học Viện Anh Lập Trình</title>"
+                '<meta name="description" content="Đào tạo Python và Tự động hóa AI thực chiến">'
+                '<script type="application/ld+json">{"@type":"Course","name":"Python AI Pro","offers":{"price":"2490000","priceCurrency":"VND"}}</script>'
+                "<script>var noisy_secret_js = 'DO_NOT_INCLUDE_JS';</script>"
+                "</head><body>"
+                '<nav><a href="/bang-gia">Bảng giá</a> | <a href="/chinh-sach">Chính sách</a> | <a href="/cart">Giỏ hàng</a></nav>'
+                "<main><h1>Chào mừng đến Học Viện AI</h1><p>Học từ số 0 kèm 1-1 thực chiến cho người đi làm.</p></main>"
+                "<footer>Bản quyền 2026</footer></body></html>"
+            ),
+            "/bang-gia": (
+                "<!doctype html><html><head><title>Bảng Giá Khóa Học</title></head><body>"
+                "<h2>Bảng học phí ưu đãi tháng 12</h2>"
+                "<table><tr><th>Tên gói</th><th>Học phí</th><th>Quà tặng</th></tr>"
+                "<tr><td>Combo Python &amp; AI</td><td>2.490.000đ</td><td>Tặng 10 Bot mẫu thực tế</td></tr></table>"
+                "</body></html>"
+            ),
+            "/chinh-sach": (
+                "<!doctype html><html><head><title>Chính Sách Bảo Lưu</title></head><body>"
+                "<h2>Quyền lợi học viên</h2><ul><li>Bảo lưu miễn phí 6 tháng</li><li>Video Full HD xem trọn đời</li></ul>"
+                "</body></html>"
+            ),
+            "/cart": "<html><body>Trang giỏ hàng không cần quét</body></html>",
+        }
+        gdoc_txt = (
+            "Vai trò: Bạn là cố vấn tuyển sinh cao cấp của Học Viện Anh Lập Trình.\n\n"
+            "CHƯƠNG 1: LỊCH KHAI GIẢNG MỚI\n"
+            "Khóa K28 khai giảng tối Thứ Ba ngày 25/12 lúc 20h00 qua Zoom.\n"
+        )
+
+        class SiteHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_GET(self):
+                if self.path == "/gdoc.txt":
+                    raw = gdoc_txt.encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
+                body = pages_html.get(self.path, "")
+                if not body:
+                    self.send_error(404)
+                    return
+                raw = body.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SiteHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            port = srv.server_address[1]
+            site_url = f"http://127.0.0.1:{port}/"
+            doc_url = f"http://127.0.0.1:{port}/gdoc.txt"
+
+            res_crawl = crawl_website_knowledge(site_url, max_pages=5, allow_local=True)
+            self.assertEqual(res_crawl["pages_crawled"], 3)
+            md = res_crawl["markdown"]
+            self.assertNotIn("DO_NOT_INCLUDE_JS", md)
+            self.assertNotIn("Trang giỏ hàng không cần quét", md)
+            self.assertIn("2.490.000đ", md)
+            self.assertIn("Tặng 10 Bot mẫu thực tế", md)
+            self.assertIn("Bảo lưu miễn phí 6 tháng", md)
+            self.assertIn("Python AI Pro", md)
+
+            # Verify CLI + OpenClaw plugin /fanpageweb and /fanpagedoc write straight into OpenClaw Workspace!
+            ws_dir = self.root / "oc_ws_web"
+            update_env_file(self.root / ".env", {"META_PAGE_ID": "page_web_999", "META_PAGE_NAME": "Page Web AI"})
+            env_ws = {
+                **os.environ,
+                "EMTROLY_FANPAGE_WORKSPACE_DIR": str(ws_dir),
+                "EMTROLY_ALLOW_LOCAL_WEB_CRAWL": "1",
+                "PYTHONUTF8": "1",
+            }
+            node_bin = shutil.which("node") or shutil.which("node.exe")
+            if node_bin:
+                shutil.copytree(MODULE_DIR / "app", self.root / "app", dirs_exist_ok=True)
+                plugin_mjs = (MODULE_DIR / "openclaw-plugin" / "index.mjs").resolve().as_posix()
+                probe = (
+                    f"import reg from 'file:///{plugin_mjs.lstrip('/')}';\n"
+                    "const cmds = new Map();\n"
+                    "const tools = new Map();\n"
+                    "reg({ registerCommand(c) { cmds.set(c.name, c); }, registerTool(spec, meta) { tools.set(meta.name, spec); } });\n"
+                    "if (!cmds.has('fanpagedoc') || !cmds.has('fanpageweb')) throw new Error('missing-shortcut-cmds');\n"
+                    f"const cfg = {{ plugins: {{ entries: {{ 'fanpage-auto-reply': {{ config: {{ fanpageAppDir: {json.dumps(str(self.root))} }} }} }} }} }};\n"
+                    f"const rWeb = await cmds.get('fanpage').handler({{ args: 'web {site_url}', config: cfg, isAuthorizedSender: true }});\n"
+                    f"const rDoc = await cmds.get('fanpagedoc').handler({{ args: '{doc_url}', config: cfg, isAuthorizedSender: true }});\n"
+                    "const nlTool = tools.get('fanpage_ai_manager').create({ config: cfg, isAuthorizedSender: true });\n"
+                    f"const nlWeb = await nlTool.execute('w1', {{ action: 'crawl_website', website_url: '{site_url}', max_pages: 4 }});\n"
+                    "console.log(JSON.stringify({ web: rWeb.text, doc: rDoc.text, nlPages: nlWeb.details.pages_crawled }));\n"
+                )
+                n_res = subprocess.run(
+                    [node_bin, "--input-type=module", "-e", probe],
+                    env=env_ws,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=25,
+                )
+                self.assertEqual(n_res.returncode, 0, n_res.stdout + n_res.stderr)
+                out = json.loads(n_res.stdout.strip())
+                self.assertIn("WEBSITE VÀO OPENCLAW WORKSPACE", out["web"])
+                self.assertIn("GOOGLE DOCS VÀO OPENCLAW WORKSPACE", out["doc"])
+                self.assertEqual(out["nlPages"], 3)
+                target_ws = ws_dir / "fanpage-knowledge" / "page_web_999"
+                self.assertTrue((target_ws / "web_127_0_0_1.md").is_file())
+
+                # Also verify section-level RAG retrieval pulls subpage 3 policy cleanly
+                rag_ctx = build_knowledge_context(target_ws, "Học viên bận việc có được bảo lưu không?")
+                self.assertIn("Bảo lưu miễn phí 6 tháng", rag_ctx)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

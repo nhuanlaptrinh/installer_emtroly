@@ -66,7 +66,7 @@ function formatStatusMessage(st) {
   const workerAlive = Boolean(st?.worker?.running || st?.worker?.alive);
   const today = st?.today || {};
   const kbLoc = st?.knowledge_dir || "";
-  const sheetInfo = st?.knowledge_sheet_url ? `Đã gắn (${st.knowledge_sheet_url})` : "Chưa gắn (gõ /fanpage sheet <link>)";
+  const docInfo = st?.knowledge_sheet_url ? `Đã gắn (${st.knowledge_sheet_url})` : "Chưa gắn (gõ /fanpagedoc <link_google_docs>)";
   const onOff = (v) => (v === false ? "TẮT" : "BẬT");
 
   const lines = [
@@ -78,13 +78,14 @@ function formatStatusMessage(st) {
     `• Chăm sóc thông minh: Thả Like ${onOff(st?.auto_like_comments)} · Ẩn SĐT ${onOff(st?.hide_phone_comments)} · Nhớ khách quen ${onOff(st?.returning_customer_memory)} · Phanh cảm xúc ${onOff(st?.mood_guard_enabled)} · Báo nóng SĐT ${onOff(st?.hot_lead_telegram_alert)}`,
     `• Worker chạy nền: ${workerAlive ? `Đang chạy (PID ${st.worker.pid})` : "Đang nghỉ"}`,
     `• Kho tri thức (lưu trong Workspace): ${st?.knowledge_files ?? 1} tệp tại ${kbLoc}`,
-    `• Đồng bộ Google Sheet/Docs: ${sheetInfo}`,
+    `• Đồng bộ Google Docs: ${docInfo}`,
     `• Hôm nay (${today.date || "hiện tại"}): ${today.comments ?? 0} bình luận · ${today.messages ?? 0} inbox · Đã phản hồi ${today.replied ?? 0}`,
     "",
     "⚡ Điều khiển 100% ngay trên Telegram (không cần mở Web):",
+    "• `/fanpage web <link_website>` (hoặc `/fanpageweb <link>`) — Tự hút sản phẩm, bảng giá & chính sách từ Website + trang con!",
+    "• `/fanpagedoc <link_google_docs>` (hoặc `/fanpage doc <link>`) — Đồng bộ nguyên cuốn tài liệu Google Docs (tự cập nhật mỗi 5 phút)",
     "• Đính kèm file `.docx`, `.xlsx`, `.csv`, `.pdf`, `.txt`, `.md` + gõ `/fanpage` → tự bóc chữ lưu vào Workspace!",
     "• `/fanpage day <chủ đề>: <nội dung>` — Dạy thêm nghiệp vụ / FAQ / bảng giá",
-    "• `/fanpage sheet <link_google_sheet_hoac_docs>` — Đồng bộ tri thức từ 1 link Google (không cần API Key)",
     "• `/fanpage vaitro <khoa-hoc | ban-hang | dat-lich | cskh | mô tả>` — Đặt chức năng riêng cho Fanpage này",
     "• `/fanpage cauhinh` — Xem / bật tắt Nhớ khách quen, Phanh cảm xúc, Thả Like, Câu xin lỗi `{name}`",
     "• `/fanpage kienthuc` · `/fanpage dryrun` · `/fanpage live` · `/fanpage pause` · `/fanpage report`",
@@ -133,10 +134,11 @@ export default function register(api) {
               "Công cụ chính thức để điều khiển Chăm Sóc Fanpage AI bằng ngôn ngữ tự nhiên (không cần gõ lệnh /fanpage). " +
               "Dùng ngay khi người dùng nhắn tự nhiên yêu cầu: lưu/dạy thêm tri thức hoặc bảng giá cho Fanpage (add_knowledge — ghi vật lý vào OpenClaw Workspace), " +
               "nạp file tài liệu đính kèm .docx/.xlsx/.csv/.pdf/.txt/.md vào tri thức Fanpage (import_file), " +
-              "đồng bộ link Google Sheet hoặc Google Docs làm kho tri thức (sync_sheet), " +
+              "tự động hút toàn bộ sản phẩm, khóa học, bảng giá, chính sách từ 1 đường link Website / Landing Page + các trang con vào Workspace (crawl_website), " +
+              "đồng bộ link Google Docs làm kho tri thức tự cập nhật (sync_doc), " +
               "đặt/đổi vai trò chức năng của Fanpage (set_role: khoa-hoc, ban-hang, dat-lich, cskh, hoặc mô tả tự do), " +
               "xem danh sách tài liệu tri thức trong Workspace (list_knowledge), kiểm tra trạng thái Fanpage hôm nay (status), " +
-              "quét thử nháp (dry_run), bật trả lời thật 24/7 (activate_live), tạm dừng (pause), gỡ tạm dừng khách (unpause_thread), hoặc xuất báo cáo (report).",
+              "quét thử nháp (dry_run), bật trả lời thật 24/7 (activate_live), tạm dừng (pause), gỡ tạm dừng khách (unpause_thread), cấu hình (configure), hoặc xuất báo cáo (report).",
             parameters: {
               type: "object",
               properties: {
@@ -146,6 +148,8 @@ export default function register(api) {
                     "status",
                     "add_knowledge",
                     "import_file",
+                    "crawl_website",
+                    "sync_doc",
                     "sync_sheet",
                     "set_role",
                     "list_knowledge",
@@ -163,7 +167,10 @@ export default function register(api) {
                 content: { type: "string", description: "Nội dung chi tiết tri thức cần lưu vào Workspace khi action='add_knowledge'" },
                 file_path: { type: "string", description: "Đường dẫn tệp .docx/.xlsx/.csv/.pdf/.txt/.md trên máy khi action='import_file'" },
                 original_name: { type: "string", description: "Tên tệp gốc khi action='import_file'" },
-                sheet_url: { type: "string", description: "Link Google Sheet hoặc Google Docs khi action='sync_sheet'" },
+                website_url: { type: "string", description: "Link Website / Landing Page (https://...) cần tự động đọc sản phẩm, bảng giá & trang con khi action='crawl_website'" },
+                max_pages: { type: "integer", description: "Số trang tối đa cần quét trên Website (mặc định 6) khi action='crawl_website'" },
+                doc_url: { type: "string", description: "Link Google Docs chia sẻ xem khi action='sync_doc'" },
+                sheet_url: { type: "string", description: "Link Google Docs (hoặc Sheet) khi action='sync_doc'" },
                 role: { type: "string", description: "Mẫu vai trò (khoa-hoc, ban-hang, dat-lich, cskh) hoặc mô tả vai trò tự do khi action='set_role'" },
                 token: { type: "string", description: "Mã META_ACCESS_TOKEN (EAA...) khi action='connect_token'" },
                 page_id: { type: "string", description: "Số thứ tự hoặc Page ID khi chọn Fanpage" },
@@ -197,9 +204,15 @@ export default function register(api) {
                 if (!fp) throw new Error("Thiếu đường dẫn tệp (file_path) để nạp vào Workspace.");
                 cliArgs = ["import-file", "--path", fp];
                 if (params?.original_name) cliArgs.push("--name", String(params.original_name).trim());
-              } else if (act === "sync_sheet") {
-                cliArgs = ["sync-sheet"];
-                if (params?.sheet_url) cliArgs.push("--url", String(params.sheet_url).trim());
+              } else if (act === "crawl_website") {
+                const wUrl = String(params?.website_url || params?.doc_url || params?.sheet_url || "").trim();
+                if (!wUrl) throw new Error("Thiếu đường dẫn Website (website_url) cần quét tri thức.");
+                cliArgs = ["crawl-web", "--url", wUrl];
+                if (params?.max_pages) cliArgs.push("--max-pages", String(params.max_pages));
+              } else if (act === "sync_doc" || act === "sync_sheet") {
+                cliArgs = ["sync-doc"];
+                const dUrl = String(params?.doc_url || params?.sheet_url || "").trim();
+                if (dUrl) cliArgs.push("--url", dUrl);
               } else if (act === "set_role") {
                 const role = String(params?.role || "").trim();
                 if (!role) throw new Error("Thiếu mô tả vai trò Fanpage (role).");
@@ -250,10 +263,80 @@ export default function register(api) {
     );
   }
 
+  // Dedicated shortcut commands /fanpagedoc and /fanpageweb
+  api.registerCommand({
+    name: "fanpagedoc",
+    description: "Đồng bộ kho tri thức Fanpage từ link Google Docs vào OpenClaw Workspace",
+    channels: ["telegram", "zalouser"],
+    requireAuth: true,
+    acceptsArgs: true,
+    async handler(ctx) {
+      if (ctx?.isAuthorizedSender === false) {
+        return { text: "Lệnh này chỉ dành cho Chủ sở hữu hoặc thành viên được cấp quyền." };
+      }
+      const appDir = resolveAppDir(ctx?.config);
+      const rawUrl = extractRawArgs(ctx, "fanpagedoc").split(/\s+/)[0] || "";
+      try {
+        const { stdout } = await runFanpageCli(appDir, rawUrl ? ["sync-doc", "--url", rawUrl] : ["sync-doc"]);
+        const res = JSON.parse(stdout);
+        return {
+          text:
+            `📄 ĐÃ ĐỒNG BỘ GOOGLE DOCS VÀO OPENCLAW WORKSPACE!\n` +
+            `• Số dòng nội dung đã nạp: ${res.rows_count}${res.extracted_role ? " (đã cập nhật luôn Vai trò Fanpage từ tài liệu)" : ""}\n` +
+            `• Tệp lưu trong Workspace: \`${res.saved_path}\`\n` +
+            "• Tự động làm mới nền mỗi 5 phút khi anh/nhân viên sửa trên Google Docs.",
+        };
+      } catch (err) {
+        const msg = String(err?.stderr || err?.stdout || err?.message || err).trim().slice(0, 340);
+        return {
+          text: rawUrl
+            ? `❌ Không đồng bộ được Google Docs: ${msg}`
+            : "📄 Cú pháp đồng bộ Google Docs:\n`/fanpagedoc https://docs.google.com/document/d/...`\n*(Nhớ bật Chia sẻ: Bất kỳ ai có liên kết đều có thể xem)*",
+        };
+      }
+    },
+  });
+
+  api.registerCommand({
+    name: "fanpageweb",
+    description: "Tự động hút toàn bộ sản phẩm, bảng giá & chính sách từ Website vào OpenClaw Workspace",
+    channels: ["telegram", "zalouser"],
+    requireAuth: true,
+    acceptsArgs: true,
+    async handler(ctx) {
+      if (ctx?.isAuthorizedSender === false) {
+        return { text: "Lệnh này chỉ dành cho Chủ sở hữu hoặc thành viên được cấp quyền." };
+      }
+      const appDir = resolveAppDir(ctx?.config);
+      const rawUrl = extractRawArgs(ctx, "fanpageweb").split(/\s+/)[0] || "";
+      if (!rawUrl) {
+        return {
+          text: "🌐 Dán link Website hoặc Landing Page để bot tự đọc trang chính + các trang con (Bảng giá, Khóa học, Sản phẩm, Chính sách):\n`/fanpageweb https://tenmien.com`",
+        };
+      }
+      try {
+        const { stdout } = await runFanpageCli(appDir, ["crawl-web", "--url", rawUrl]);
+        const res = JSON.parse(stdout);
+        const pageList = (res.urls || []).map((u, i) => `  ${i + 1}. ${u}`).join("\n");
+        return {
+          text:
+            `🌐 ĐÃ TỰ ĐỘNG HÚT TRI THỨC TỪ WEBSITE VÀO OPENCLAW WORKSPACE!\n` +
+            `• Số trang đã đọc & lọc sạch rác: ${res.pages_crawled} trang (${res.chars} ký tự)\n` +
+            `${pageList}\n` +
+            `• Tệp lưu trong Workspace: \`${res.saved_path}\`\n` +
+            "✅ AI của Fanpage đã sẵn sàng tư vấn theo sản phẩm & bảng giá trên Website!",
+        };
+      } catch (err) {
+        const msg = String(err?.stderr || err?.stdout || err?.message || err).trim().slice(0, 340);
+        return { text: `❌ Lỗi quét Website: ${msg}` };
+      }
+    },
+  });
+
   for (const cmdName of ["fanpage", "cskh"]) {
     api.registerCommand({
       name: cmdName,
-      description: "Chăm Sóc Fanpage AI (tự trả lời bình luận, inbox, lưu tri thức Workspace & đồng bộ Sheet)",
+      description: "Chăm Sóc Fanpage AI (tự trả lời bình luận, inbox, hút tri thức Web & đồng bộ Google Docs)",
       channels: ["telegram", "zalouser"],
       requireAuth: true,
       acceptsArgs: true,
@@ -294,16 +377,30 @@ export default function register(api) {
           const sub = (match?.[1] || "status").toLowerCase();
           const rest = (match?.[2] || "").trim();
 
-          // Auto-detect bare Google Sheet/Docs URL pasted right after /fanpage
-          if (/^https?:\/\/docs\.google\.com\/(?:spreadsheets|document)\/d\//i.test(raw)) {
-            const { stdout } = await runFanpageCli(appDir, ["sync-sheet", "--url", raw.split(/\s+/)[0]]);
+          // Auto-detect bare Google Docs/Sheets URL pasted right after /fanpage
+          if (/^https?:\/\/docs\.google\.com\/(?:document|spreadsheets)\/d\//i.test(raw)) {
+            const { stdout } = await runFanpageCli(appDir, ["sync-doc", "--url", raw.split(/\s+/)[0]]);
             const res = JSON.parse(stdout);
             return {
               text:
-                `🔗 ĐÃ ĐỒNG BỘ GOOGLE ${res.kind === "sheet" ? "SHEET" : "DOCS"} VÀO OPENCLAW WORKSPACE!\n` +
-                `• Số mục nạp: ${res.rows_count}\n` +
+                `📄 ĐÃ ĐỒNG BỘ GOOGLE ${res.kind === "sheet" ? "SHEET" : "DOCS"} VÀO OPENCLAW WORKSPACE!\n` +
+                `• Số dòng nội dung đã nạp: ${res.rows_count}\n` +
                 `• Lưu tại Workspace: \`${res.saved_path}\`\n` +
-                "• Tự động làm mới nền mỗi 5 phút khi anh/nhân viên sửa trên Google.",
+                "• Tự động làm mới nền mỗi 5 phút khi anh/nhân viên sửa trên Google Docs.",
+            };
+          }
+
+          // Auto-detect bare Website / Landing Page URL pasted right after /fanpage
+          if (/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(raw)) {
+            const { stdout } = await runFanpageCli(appDir, ["crawl-web", "--url", raw.split(/\s+/)[0]]);
+            const res = JSON.parse(stdout);
+            const pageList = (res.urls || []).map((u, i) => `  ${i + 1}. ${u}`).join("\n");
+            return {
+              text:
+                `🌐 ĐÃ TỰ ĐỘNG HÚT TRI THỨC TỪ WEBSITE VÀO OPENCLAW WORKSPACE!\n` +
+                `• Số trang đã đọc & lọc sạch rác: ${res.pages_crawled} trang (${res.chars} ký tự)\n` +
+                `${pageList}\n` +
+                `• Lưu tại Workspace: \`${res.saved_path}\``,
             };
           }
 
@@ -312,15 +409,36 @@ export default function register(api) {
             return { text: formatStatusMessage(JSON.parse(stdout)) };
           }
 
-          if (sub === "sheet" || sub === "gsheet" || sub === "doc" || sub === "docs") {
-            const { stdout } = await runFanpageCli(appDir, rest ? ["sync-sheet", "--url", rest.split(/\s+/)[0]] : ["sync-sheet"]);
+          if (sub === "web" || sub === "website" || sub === "url" || sub === "crawl") {
+            if (!rest) {
+              return {
+                text:
+                  "🌐 Hút tự động toàn bộ sản phẩm, khóa học, bảng giá & chính sách từ Website / Landing Page:\n" +
+                  "`/fanpage web https://tenmien.com` (hoặc `/fanpageweb https://tenmien.com`)",
+              };
+            }
+            const { stdout } = await runFanpageCli(appDir, ["crawl-web", "--url", rest.split(/\s+/)[0]]);
+            const res = JSON.parse(stdout);
+            const pageList = (res.urls || []).map((u, i) => `  ${i + 1}. ${u}`).join("\n");
+            return {
+              text:
+                `🌐 ĐÃ TỰ ĐỘNG HÚT TRI THỨC TỪ WEBSITE VÀO OPENCLAW WORKSPACE!\n` +
+                `• Số trang đã đọc & lọc sạch rác: ${res.pages_crawled} trang (${res.chars} ký tự)\n` +
+                `${pageList}\n` +
+                `• Tệp lưu trong Workspace: \`${res.saved_path}\`\n` +
+                "✅ AI của Fanpage sẽ áp dụng ngay từ câu hỏi tiếp theo!",
+            };
+          }
+
+          if (sub === "doc" || sub === "docs" || sub === "gdoc" || sub === "sheet" || sub === "gsheet") {
+            const { stdout } = await runFanpageCli(appDir, rest ? ["sync-doc", "--url", rest.split(/\s+/)[0]] : ["sync-doc"]);
             const res = JSON.parse(stdout);
             return {
               text:
-                `🔗 ĐÃ ĐỒNG BỘ GOOGLE ${res.kind === "sheet" ? "SHEET" : "DOCS"} VÀO OPENCLAW WORKSPACE!\n` +
-                `• Số mục nạp: ${res.rows_count}${res.extracted_role ? " (đã cập nhật cả Vai trò Fanpage từ Sheet)" : ""}\n` +
+                `📄 ĐÃ ĐỒNG BỘ GOOGLE ${res.kind === "sheet" ? "SHEET" : "DOCS"} VÀO OPENCLAW WORKSPACE!\n` +
+                `• Số dòng nội dung đã nạp: ${res.rows_count}${res.extracted_role ? " (đã cập nhật cả Vai trò Fanpage từ tài liệu)" : ""}\n` +
                 `• Tệp lưu trong Workspace: \`${res.saved_path}\`\n` +
-                "• Hệ thống tự động cập nhật nền mỗi 5 phút khi Sheet thay đổi.",
+                "• Hệ thống tự động cập nhật nền mỗi 5 phút khi Google Docs thay đổi.",
             };
           }
 
@@ -587,7 +705,7 @@ export default function register(api) {
           return {
             text:
               `❓ Không nhận ra lệnh phụ \`${sub}\`.\n` +
-              "Gõ `/fanpage` để xem trạng thái & bảng lệnh (`day`, `sheet`, `file`, `vaitro`, `cauhinh`, `kienthuc`, `dryrun`, `live`, `pause`, `report`).",
+              "Gõ `/fanpage` để xem trạng thái & bảng lệnh (`web`, `doc`, `day`, `file`, `vaitro`, `cauhinh`, `kienthuc`, `dryrun`, `live`, `pause`, `report`).",
           };
         } catch (err) {
           const msg = String(err?.stderr || err?.stdout || err?.message || err)

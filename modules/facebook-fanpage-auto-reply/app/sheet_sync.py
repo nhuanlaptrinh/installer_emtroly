@@ -14,6 +14,7 @@ import urllib.request
 
 
 SHEET_SYNC_FILENAME = "00_google_sheet_tri_thuc.md"
+DOCS_SYNC_FILENAME = "00_google_docs_tri_thuc.md"
 
 
 def parse_google_doc_or_sheet_url(raw_url: str) -> dict[str, str]:
@@ -98,8 +99,8 @@ def fetch_remote_knowledge(raw_url: str, *, timeout: int = 20, tz_offset_hours: 
                 if r[1].strip():
                     extracted_role = r[1].strip()
                 continue
-            # Check active status column if present (skip rows explicitly marked TẮT / OFF / FALSE)
-            if len(r) >= 4 and r[-1].strip().upper() in {"TẮT", "TAT", "OFF", "FALSE", "0", "NHÁP"}:
+            # Check active status column if present (skip rows explicitly marked TẮT / OFF / FALSE / KHÔNG)
+            if len(r) >= 4 and r[-1].strip().upper() in {"TẮT", "TAT", "OFF", "FALSE", "0", "NHÁP", "KHÔNG", "KHONG", "NO"}:
                 continue
             pairs = []
             for idx, val in enumerate(r):
@@ -123,6 +124,14 @@ def fetch_remote_knowledge(raw_url: str, *, timeout: int = 20, tz_offset_hours: 
             "markdown": markdown,
         }
 
+    doc_role = ""
+    for ln in text.splitlines()[:15]:
+        m_role = re.match(r"(?i)^\s*(?:vai\s*trò|vai\s*tro|chức\s*năng\s*fanpage|system_prompt)\s*:\s*(.+)$", ln.strip())
+        if m_role and m_role.group(1).strip():
+            doc_role = m_role.group(1).strip()
+            break
+
+    target_fname = DOCS_SYNC_FILENAME if info["kind"] == "doc" else SHEET_SYNC_FILENAME
     markdown = (
         f"# Kho Tri Thức Đồng Bộ Từ Google Docs ({stamp})\n"
         f"- Nguồn: {info['source_url']}\n\n"
@@ -131,8 +140,8 @@ def fetch_remote_knowledge(raw_url: str, *, timeout: int = 20, tz_offset_hours: 
     return {
         "ok": True,
         "kind": info["kind"],
-        "filename": SHEET_SYNC_FILENAME,
-        "rows_count": len(text.splitlines()),
-        "extracted_role": "",
+        "filename": target_fname,
+        "rows_count": len([ln for ln in text.splitlines() if ln.strip()]),
+        "extracted_role": doc_role,
         "markdown": markdown,
     }

@@ -36,6 +36,7 @@ from .knowledge import (
 )
 from .reporter import generate_daily_report, maybe_send_scheduled_report
 from .sheet_sync import fetch_remote_knowledge
+from .web_crawler import crawl_website_knowledge
 from .webhook_server import create_webhook_server
 from .worker_manager import (
     acquire_worker_lock,
@@ -275,7 +276,7 @@ def cmd_sync_sheet(app_root: Path | None, *, sheet_url: str) -> int:
     ensure_default_knowledge(cfg.knowledge_dir, mirror_dirs=cfg.mirror_dirs)
     eff_url = (sheet_url or cfg.knowledge_sheet_url).strip()
     if not eff_url:
-        print(json.dumps({"ok": False, "error": "Chưa có Link Google Sheet / Google Docs để đồng bộ."}, ensure_ascii=False))
+        print(json.dumps({"ok": False, "error": "Chưa có Link Google Docs để đồng bộ."}, ensure_ascii=False))
         return 1
     fetched = fetch_remote_knowledge(eff_url, tz_offset_hours=cfg.timezone_offset_hours)
     saved = save_knowledge_file(
@@ -296,7 +297,7 @@ def cmd_sync_sheet(app_root: Path | None, *, sheet_url: str) -> int:
         prof_updates["role_preset"] = "custom"
     save_page_profile(cfg.knowledge_dir, prof_updates, mirror_dirs=cfg.mirror_dirs)
     db = FanpageDatabase(cfg.db_path)
-    db.log_activity("INFO", "knowledge_sheet_synced", f"{eff_url} -> {saved}")
+    db.log_activity("INFO", "knowledge_doc_synced", f"{eff_url} -> {saved}")
     print(
         json.dumps(
             {
@@ -309,6 +310,58 @@ def cmd_sync_sheet(app_root: Path | None, *, sheet_url: str) -> int:
                 "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
                 "rows_count": fetched["rows_count"],
                 "extracted_role": bool(fetched.get("extracted_role")),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_crawl_web(app_root: Path | None, *, web_url: str, max_pages: int = 6) -> int:
+    ensure_initialized_env(app_root)
+    cfg = AppConfig.load(app_root)
+    ensure_default_knowledge(cfg.knowledge_dir, mirror_dirs=cfg.mirror_dirs)
+    clean_url = (web_url or "").strip()
+    if not clean_url:
+        print(json.dumps({"ok": False, "error": "Vui lòng nhập đường dẫn Website cần hút tri thức (VD: https://tenmien.com)."}, ensure_ascii=False))
+        return 1
+    crawled = crawl_website_knowledge(
+        clean_url,
+        max_pages=max_pages,
+        tz_offset_hours=cfg.timezone_offset_hours,
+    )
+    saved = save_knowledge_file(
+        cfg.knowledge_dir,
+        crawled["filename"],
+        crawled["markdown"],
+        mirror_dirs=cfg.mirror_dirs,
+    )
+    now_iso = datetime.now(timezone.utc).isoformat()
+    save_page_profile(
+        cfg.knowledge_dir,
+        {
+            "page_id": cfg.meta_page_id,
+            "page_name": cfg.meta_page_name or cfg.brand_name,
+            "last_web_crawl_url": crawled["seed_url"],
+            "last_web_crawl_at": now_iso,
+        },
+        mirror_dirs=cfg.mirror_dirs,
+    )
+    db = FanpageDatabase(cfg.db_path)
+    db.log_activity("INFO", "knowledge_web_crawled", f"{crawled['seed_url']} ({crawled['pages_crawled']} pages) -> {saved}")
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "seed_url": crawled["seed_url"],
+                "file": saved.name,
+                "saved_path": str(saved.resolve()),
+                "knowledge_dir": str(cfg.knowledge_dir),
+                "in_openclaw_workspace": bool(cfg.workspace_knowledge_dir),
+                "pages_crawled": crawled["pages_crawled"],
+                "urls": crawled["urls"],
+                "chars": crawled["chars"],
             },
             ensure_ascii=False,
             indent=2,
@@ -566,6 +619,13 @@ def main(argv: list[str] | None = None) -> int:
     p_sh = sub.add_parser("sync-sheet")
     p_sh.add_argument("--url", default="")
 
+    p_doc = sub.add_parser("sync-doc")
+    p_doc.add_argument("--url", default="")
+
+    p_web = sub.add_parser("crawl-web")
+    p_web.add_argument("--url", required=True)
+    p_web.add_argument("--max-pages", type=int, default=6)
+
     p_role = sub.add_parser("set-role")
     p_role.add_argument("--role", required=True)
 
@@ -641,8 +701,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_add_knowledge(root, title=args.title, content=args.content, filename=args.file)
     if args.command == "import-file":
         return cmd_import_file(root, file_path=args.path, orig_name=args.name)
-    if args.command == "sync-sheet":
+    if args.command in {"sync-sheet", "sync-doc"}:
         return cmd_sync_sheet(root, sheet_url=args.url)
+    if args.command == "crawl-web":
+        return cmd_crawl_web(root, web_url=args.url, max_pages=args.max_pages)
     if args.command == "set-role":
         return cmd_set_role(root, role_spec=args.role)
     if args.command == "list-knowledge":

@@ -224,10 +224,10 @@ def sync_instance_skills(oc_root: Path, target: Path, env_file: Path) -> list[st
 
     marker_block = (
         "\n<!-- emtroly-fanpage-auto-reply:start -->\n"
-        "## Chăm Sóc Fanpage AI (Bình luận, Inbox Messenger, Lưu Tri Thức Workspace & Đồng Bộ Google Sheet)\n"
-        "- Lệnh tắt nhanh trên Telegram/Zalo: `/fanpage`, `fanpage`, `/cskh`, `cskh` → ưu tiên đọc `skills/fanpage-auto-reply-windows/SKILL.md`.\n"
+        "## Chăm Sóc Fanpage AI (Bình luận, Inbox Messenger, Hút Tri Thức Website & Đồng Bộ Google Docs)\n"
+        "- Lệnh tắt nhanh trên Telegram/Zalo: `/fanpage`, `/fanpagedoc`, `/fanpageweb`, `/cskh` → ưu tiên đọc `skills/fanpage-auto-reply-windows/SKILL.md`.\n"
         f"- **Kho tri thức lưu trực tiếp trong OpenClaw Workspace (tách riêng từng Fanpage)**: `{(oc_root / 'workspace' / 'fanpage-knowledge').as_posix()}/<page_id>/`.\n"
-        f"- **QUY TẮC BẮT BUỘC KHI NGƯỜI DÙNG GỬI TRI THỨC / FILE / LINK GOOGLE SHEET**: Không bao giờ chỉ đáp 'Đã nhớ' bằng miệng trong chat! Bắt buộc chạy lệnh CLI tại `{target.as_posix()}` (`python -X utf8 -m app.cli add-knowledge ...`, `import-file --path ...`, `sync-sheet --url ...`, hoặc `set-role --role ...`) để **ghi vật lý tệp vào `workspace/fanpage-knowledge/<page_id>/`** và trả lời kèm đường dẫn tệp đã lưu trong `workspace`!\n"
+        f"- **QUY TẮC BẮT BUỘC KHI NGƯỜI DÙNG GỬI TRI THỨC / FILE / LINK WEBSITE / LINK GOOGLE DOCS**: Không bao giờ chỉ đáp 'Đã nhớ' bằng miệng trong chat! Bắt buộc chạy lệnh CLI tại `{target.as_posix()}` (`python -X utf8 -m app.cli crawl-web --url ...`, `sync-doc --url ...`, `import-file --path ...`, `add-knowledge ...`, hoặc `set-role --role ...`) để **ghi vật lý tệp vào `workspace/fanpage-knowledge/<page_id>/`** và trả lời kèm đường dẫn tệp đã lưu trong `workspace`!\n"
         f"- Tệp cấu hình `.env`: `{env_file.as_posix()}` (chỉ cần 1 mã `META_ACCESS_TOKEN` duy nhất — tự nâng cấp sang Page Token & tự kế thừa khóa AI Codex/Em Trợ Lý).\n"
         "- Cơ chế an toàn: mặc định `DRY_RUN=true` và `PAUSED=true`; tự tạm dừng bot 60 phút khi nhân viên trực Page trả lời tay (`human takeover`).\n"
         "<!-- emtroly-fanpage-auto-reply:end -->\n"
@@ -396,6 +396,8 @@ def sync_telegram_slash_commands(roots: list[Path]) -> bool:
             cur = (json.loads(resp.read().decode("utf-8")) or {}).get("result") or []
         desired = [
             {"command": "fanpage", "description": "Chăm Sóc Fanpage AI (bình luận, inbox & báo cáo)"},
+            {"command": "fanpagedoc", "description": "Đồng bộ kho tri thức Fanpage từ link Google Docs"},
+            {"command": "fanpageweb", "description": "Tự hút sản phẩm, bảng giá & tri thức từ Website"},
             {"command": "cskh", "description": "Viết tắt nhanh Chăm Sóc Fanpage AI"},
         ]
         seen = {c["command"] for c in desired}

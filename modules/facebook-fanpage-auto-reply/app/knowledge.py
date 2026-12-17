@@ -256,7 +256,7 @@ def _maybe_refresh_workspace_index(knowledge_dir: Path) -> None:
             role_label = ROLE_PRESETS.get(role_key, {}).get("label", role_key)
             sheet_url = str(prof.get("knowledge_sheet_url") or "").strip()
             fcount = len(list_knowledge_files(sub))
-            extra = f" · Google Sheet/Docs: {sheet_url}" if sheet_url else ""
+            extra = f" · Google Docs: {sheet_url}" if sheet_url else ""
             lines.append(f"- **`{sub.name}/`** — **{pname}** · Vai trò: *{role_label}* · `{fcount}` tệp tri thức{extra}")
         (parent / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     except OSError:
@@ -265,6 +265,39 @@ def _maybe_refresh_workspace_index(knowledge_dir: Path) -> None:
 
 def _tokenize(text: str) -> set[str]:
     return {t for t in re.findall(r"[\w\u00C0-\u1EF9]{2,}", text.lower())}
+
+
+def _split_large_markdown_sections(fname: str, text: str, chunk_target: int = 1400) -> list[str]:
+    if len(text) <= 2200:
+        return [f"### Tài liệu: {fname}\n{text}\n"]
+    raw_parts = re.split(r"(?=\n## |\n### )", "\n" + text)
+    sections: list[str] = []
+    buf = ""
+    for part in raw_parts:
+        piece = part.strip()
+        if not piece:
+            continue
+        if len(piece) > chunk_target * 2:
+            for para in piece.split("\n\n"):
+                p_clean = para.strip()
+                if not p_clean:
+                    continue
+                if len(buf) + len(p_clean) + 2 <= chunk_target:
+                    buf = f"{buf}\n\n{p_clean}".strip() if buf else p_clean
+                else:
+                    if buf:
+                        sections.append(f"### Trích đoạn ({fname})\n{buf}\n")
+                    buf = p_clean
+            continue
+        if len(buf) + len(piece) + 2 <= chunk_target:
+            buf = f"{buf}\n\n{piece}".strip() if buf else piece
+        else:
+            if buf:
+                sections.append(f"### Trích đoạn ({fname})\n{buf}\n")
+            buf = piece
+    if buf:
+        sections.append(f"### Trích đoạn ({fname})\n{buf}\n")
+    return sections or [f"### Tài liệu: {fname}\n{text[:chunk_target]}\n"]
 
 
 def build_knowledge_context(knowledge_dir: Path, query_text: str, max_chars: int = 6500) -> str:
@@ -278,19 +311,18 @@ def build_knowledge_context(knowledge_dir: Path, query_text: str, max_chars: int
         text = p.read_text(encoding="utf-8", errors="replace").strip()
         if not text:
             continue
-        overlap = len(q_tokens & _tokenize(text)) if q_tokens else 0
-        # Boost Google Sheet sync & newly taught files slightly when overlap ties
-        bonus = 1 if p.name.startswith(("00_", "02_", "doc_")) else 0
-        scored.append((overlap * 10 + bonus, p.name, text))
+        bonus = 2 if p.name.startswith(("00_", "02_", "doc_", "web_")) else 0
+        for idx, sec in enumerate(_split_large_markdown_sections(p.name, text)):
+            overlap = len(q_tokens & _tokenize(sec)) if q_tokens else 0
+            scored.append((overlap * 10 + bonus, f"{p.name}#{idx:03d}", sec))
 
     scored.sort(key=lambda item: (-item[0], item[1].lower()))
     chunks: list[str] = []
     total = 0
-    for _, fname, body in scored:
-        section = f"### Tài liệu: {fname}\n{body}\n"
+    for _, _, section in scored:
         if total + len(section) > max_chars:
             remain = max_chars - total
-            if remain > 120:
+            if remain > 160:
                 chunks.append(section[:remain].rstrip() + "\n...")
             break
         chunks.append(section)
