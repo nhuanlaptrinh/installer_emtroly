@@ -185,9 +185,11 @@ DASHBOARD_HTML = """<!doctype html>
         <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
           <div>
             <label><input type="checkbox" id="chkComments" style="width:auto"> Tự trả lời Bình luận</label>
+            <label><input type="checkbox" id="chkLikeComments" style="width:auto"> Tự bấm Like (👍) bình luận của khách</label>
             <label><input type="checkbox" id="chkInbox" style="width:auto"> Tự trả lời Inbox Messenger</label>
             <label><input type="checkbox" id="chkPrivateReply" style="width:auto"> Nhắn riêng (Private Reply) khi khách bình luận</label>
             <label><input type="checkbox" id="chkHidePhone" style="width:auto"> Tự ẩn bình luận chứa Số điện thoại</label>
+            <label><input type="checkbox" id="chkHotLeadAlert" style="width:auto"> Báo nóng về Telegram ngay khi khách để lại SĐT</label>
           </div>
           <div>
             <label><input type="checkbox" id="chkWebhook" style="width:auto"> Bật Local Webhook Server (dùng với Tunnel cá nhân)</label>
@@ -513,9 +515,11 @@ DASHBOARD_HTML = """<!doctype html>
       document.getElementById("kpiFailed").textContent = st.today_summary.failed;
 
       document.getElementById("chkComments").checked = !!st.auto_reply_comments;
+      if (document.getElementById("chkLikeComments")) document.getElementById("chkLikeComments").checked = st.auto_like_comments !== false;
       document.getElementById("chkInbox").checked = !!st.auto_reply_inbox;
       document.getElementById("chkPrivateReply").checked = !!st.private_reply_on_comment;
       document.getElementById("chkHidePhone").checked = !!st.hide_phone_comments;
+      if (document.getElementById("chkHotLeadAlert")) document.getElementById("chkHotLeadAlert").checked = st.hot_lead_telegram_alert !== false;
       document.getElementById("chkWebhook").checked = !!st.webhook_enabled;
       document.getElementById("webhookLocalUrl").value = "http://" + st.webhook_host + ":" + st.webhook_port + "/webhook/facebook";
       document.getElementById("verifyTokenBox").value = st.verify_token || "";
@@ -552,9 +556,11 @@ DASHBOARD_HTML = """<!doctype html>
       try {
         const payload = {
           AUTO_REPLY_COMMENTS: document.getElementById("chkComments").checked ? "true" : "false",
+          AUTO_LIKE_COMMENTS: document.getElementById("chkLikeComments") && document.getElementById("chkLikeComments").checked ? "true" : "false",
           AUTO_REPLY_INBOX: document.getElementById("chkInbox").checked ? "true" : "false",
           PRIVATE_REPLY_ON_COMMENT: document.getElementById("chkPrivateReply").checked ? "true" : "false",
           HIDE_PHONE_COMMENTS: document.getElementById("chkHidePhone").checked ? "true" : "false",
+          HOT_LEAD_TELEGRAM_ALERT: document.getElementById("chkHotLeadAlert") && document.getElementById("chkHotLeadAlert").checked ? "true" : "false",
           WEBHOOK_ENABLED: document.getElementById("chkWebhook").checked ? "true" : "false",
           POLL_INTERVAL_SECONDS: document.getElementById("pollInterval").value,
           HUMAN_PAUSE_MINUTES: document.getElementById("humanPauseMinutes").value,
@@ -764,9 +770,11 @@ def _allowed_settings_keys() -> set[str]:
         "PAUSED",
         "DRY_RUN",
         "AUTO_REPLY_COMMENTS",
+        "AUTO_LIKE_COMMENTS",
         "AUTO_REPLY_INBOX",
         "PRIVATE_REPLY_ON_COMMENT",
         "HIDE_PHONE_COMMENTS",
+        "HOT_LEAD_TELEGRAM_ALERT",
         "WEBHOOK_ENABLED",
         "POLL_INTERVAL_SECONDS",
         "HUMAN_PAUSE_MINUTES",
@@ -1007,9 +1015,11 @@ def create_dashboard_server(
                         "paused": cur_cfg.paused,
                         "dry_run": cur_cfg.dry_run,
                         "auto_reply_comments": cur_cfg.auto_reply_comments,
+                        "auto_like_comments": cur_cfg.auto_like_comments,
                         "auto_reply_inbox": cur_cfg.auto_reply_inbox,
                         "private_reply_on_comment": cur_cfg.private_reply_on_comment,
                         "hide_phone_comments": cur_cfg.hide_phone_comments,
+                        "hot_lead_telegram_alert": cur_cfg.hot_lead_telegram_alert,
                         "webhook_enabled": cur_cfg.webhook_enabled,
                         "webhook_host": cur_cfg.webhook_host,
                         "webhook_port": cur_cfg.webhook_port,

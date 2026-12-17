@@ -14,6 +14,7 @@ from .database import FanpageDatabase, hash_psid, parse_iso, utc_now
 from .graph_api import MetaGraphClient
 from .history_archive import append_conversation_turn
 from .knowledge import save_knowledge_file, save_page_profile
+from .reporter import extract_phone_numbers, send_hot_lead_alert
 from .sheet_sync import fetch_remote_knowledge
 
 
@@ -78,16 +79,12 @@ class FanpageEngine:
             except Exception as exc:
                 self.db.log_activity("WARN", "hide_comment_error", f"{comment_id}: {exc}")
 
-        if not dry_run and hasattr(self.graph, "send_typing_indicator"):
+        if not dry_run and self.config.auto_like_comments and hasattr(self.graph, "like_comment"):
             try:
-                self.graph.send_typing_indicator(
-                    self.config.meta_page_id,
-                    sender_psid,
-                    self.config.meta_access_token,
-                    "typing_on",
-                )
-            except Exception:
-                pass
+                self.graph.like_comment(comment_id, self.config.meta_access_token)
+                stats["comments_liked"] = stats.get("comments_liked", 0) + 1
+            except Exception as l_exc:
+                self.db.log_activity("WARN", "like_comment_error", f"{comment_id}: {l_exc}")
 
         reply_text, used_fallback, ai_err = self.ai.generate_reply(
             self.config,
@@ -170,6 +167,22 @@ class FanpageEngine:
                 "dry_run": dry_run,
             },
         )
+        if not dry_run and self.config.hot_lead_telegram_alert:
+            phones = extract_phone_numbers(message)
+            if phones:
+                try:
+                    send_hot_lead_alert(
+                        self.config,
+                        channel="comment",
+                        customer_name=sender_name,
+                        user_hash=user_hash,
+                        phones=phones,
+                        inbound_text=message,
+                        reply_text=reply_text,
+                        hidden_comment=hidden_phone,
+                    )
+                except Exception:
+                    pass
 
     def _handle_inbox_message(
         self,
@@ -307,6 +320,22 @@ class FanpageEngine:
                 "dry_run": dry_run,
             },
         )
+        if not dry_run and self.config.hot_lead_telegram_alert:
+            phones = extract_phone_numbers(text)
+            if phones:
+                try:
+                    send_hot_lead_alert(
+                        self.config,
+                        channel="inbox",
+                        customer_name=sender_name,
+                        user_hash=user_hash,
+                        phones=phones,
+                        inbound_text=text,
+                        reply_text=reply_text,
+                        hidden_comment=False,
+                    )
+                except Exception:
+                    pass
 
     def process_poll_cycle(
         self,

@@ -473,14 +473,29 @@ export default function register(api) {
             const { stdout } = await runFanpageCli(appDir, ["report"]);
             const res = JSON.parse(stdout);
             const s = res.summary || {};
+            const custLines = (res.customers || [])
+              .slice(0, 10)
+              .map(
+                (c, i) =>
+                  `  ${i + 1}. ${c.customer_name} (${(c.channels || []).join("+")}, ${c.turns} câu${
+                    c.phones && c.phones.length ? ` · 📞 ${c.phones.join(", ")}` : ""
+                  }): "${c.last_question}"`
+              )
+              .join("\n");
+            const gapLines = (s.knowledge_gaps || [])
+              .slice(0, 5)
+              .map((g) => `  • [${g.channel}] "${g.question}"`)
+              .join("\n");
+            const mediaList = res.csv_path && fs.existsSync(res.csv_path) ? [res.csv_path] : undefined;
             return {
               text:
-                `📊 BÁO CÁO FANPAGE NGÀY ${res.report_date || ""}:\n` +
-                `• Bình luận đã trả lời: ${s.comments_replied ?? 0} (nháp: ${s.comments_dry_run ?? 0})\n` +
-                `• Inbox đã trả lời: ${s.inbox_replied ?? 0} (nháp: ${s.inbox_dry_run ?? 0})\n` +
-                `• Nhường nhân viên: ${s.human_takeovers ?? 0}\n` +
-                `• File báo cáo Markdown: ${res.markdown_path || ""}\n` +
-                `• File báo cáo CSV (Excel): ${res.csv_path || ""}`,
+                `📊 BÁO CÁO FANPAGE THEO KHÁCH HÀNG (${res.report_date || s.report_date || ""}):\n` +
+                `• Tổng khách độc lập: ${s.unique_customers ?? 0} khách (Để lại SĐT: ${s.hot_leads_count ?? 0})\n` +
+                `• Bình luận đã trả lời: ${s.comments_replied ?? 0} · Inbox đã trả lời: ${s.inbox_replied ?? 0} · Nhường nhân viên: ${s.human_takeovers ?? 0}\n\n` +
+                `👥 Chi tiết từng khách hàng:\n${custLines || "  (Chưa có khách tương tác hôm nay)"}\n` +
+                (gapLines ? `\n❓ Câu hỏi mới cần bổ sung tri thức (${s.knowledge_gaps_count ?? 0}):\n${gapLines}\n` : "") +
+                `\n📎 Đã xuất file Excel chi tiết tại: \`${res.csv_path || ""}\``,
+              ...(mediaList ? { media: mediaList } : {}),
             };
           }
 
