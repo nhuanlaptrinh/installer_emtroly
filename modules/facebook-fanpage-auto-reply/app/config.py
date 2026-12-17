@@ -439,7 +439,7 @@ class AppConfig:
     auto_like_comments: bool = True
     auto_reply_inbox: bool = True
     private_reply_on_comment: bool = False
-    hide_phone_comments: bool = False
+    hide_phone_comments: bool = True
     hot_lead_telegram_alert: bool = True
     returning_customer_memory: bool = True
     mood_guard_enabled: bool = True
@@ -594,7 +594,7 @@ class AppConfig:
             auto_like_comments=_as_bool(env.get("AUTO_LIKE_COMMENTS"), True),
             auto_reply_inbox=_as_bool(env.get("AUTO_REPLY_INBOX"), True),
             private_reply_on_comment=_as_bool(env.get("PRIVATE_REPLY_ON_COMMENT"), False),
-            hide_phone_comments=_as_bool(env.get("HIDE_PHONE_COMMENTS"), False),
+            hide_phone_comments=_as_bool(env.get("HIDE_PHONE_COMMENTS"), True),
             hot_lead_telegram_alert=_as_bool(env.get("HOT_LEAD_TELEGRAM_ALERT"), True),
             returning_customer_memory=_as_bool(env.get("RETURNING_CUSTOMER_MEMORY"), True),
             mood_guard_enabled=_as_bool(env.get("MOOD_GUARD_ENABLED"), True),
@@ -634,7 +634,7 @@ def ensure_initialized_env(app_root: str | Path | None = None) -> Path:
         "AUTO_LIKE_COMMENTS": "true",
         "AUTO_REPLY_INBOX": "true",
         "PRIVATE_REPLY_ON_COMMENT": "false",
-        "HIDE_PHONE_COMMENTS": "false",
+        "HIDE_PHONE_COMMENTS": "true",
         "HOT_LEAD_TELEGRAM_ALERT": "true",
         "RETURNING_CUSTOMER_MEMORY": "true",
         "MOOD_GUARD_ENABLED": "true",
