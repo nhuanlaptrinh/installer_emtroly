@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
   [string]$TelegramConfig = '',
   [string]$TelegramMode = 'separate_bot',
