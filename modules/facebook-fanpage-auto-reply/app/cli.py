@@ -84,9 +84,11 @@ def cmd_status(app_root: Path | None) -> int:
         "auto_reply_comments": cfg.auto_reply_comments,
         "auto_like_comments": cfg.auto_like_comments,
         "auto_reply_inbox": cfg.auto_reply_inbox,
+        "hide_phone_comments": cfg.hide_phone_comments,
         "hot_lead_telegram_alert": cfg.hot_lead_telegram_alert,
         "returning_customer_memory": cfg.returning_customer_memory,
         "mood_guard_enabled": cfg.mood_guard_enabled,
+        "mood_apology_reply": cfg.mood_apology_reply,
         "webhook_enabled": cfg.webhook_enabled,
         "webhook_url": f"http://{cfg.webhook_host}:{cfg.webhook_port}/webhook/facebook",
         "dashboard_url": f"http://{cfg.dashboard_host}:{cfg.dashboard_port}",
@@ -570,6 +572,16 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("list-knowledge")
 
+    p_cfg = sub.add_parser("configure")
+    p_cfg.add_argument("--auto-like", default="")
+    p_cfg.add_argument("--hot-lead", default="")
+    p_cfg.add_argument("--hide-phone", default="")
+    p_cfg.add_argument("--memory", default="")
+    p_cfg.add_argument("--mood-guard", default="")
+    p_cfg.add_argument("--apology", default="")
+    p_cfg.add_argument("--report-time", default="")
+    p_cfg.add_argument("--pause-minutes", default="")
+
     p_pt = sub.add_parser("pause-thread")
     p_pt.add_argument("thread_id")
     p_pt.add_argument("--permanent", action="store_true")
@@ -636,6 +648,49 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_set_role(root, role_spec=args.role)
     if args.command == "list-knowledge":
         return cmd_list_knowledge(root)
+    if args.command == "configure":
+        env_path = ensure_initialized_env(root)
+        bool_map = {
+            "AUTO_LIKE_COMMENTS": args.auto_like,
+            "HOT_LEAD_TELEGRAM_ALERT": args.hot_lead,
+            "HIDE_PHONE_COMMENTS": args.hide_phone,
+            "RETURNING_CUSTOMER_MEMORY": args.memory,
+            "MOOD_GUARD_ENABLED": args.mood_guard,
+        }
+        updates: dict[str, str] = {}
+        for env_key, raw_val in bool_map.items():
+            v = str(raw_val or "").strip().lower()
+            if not v:
+                continue
+            updates[env_key] = "true" if v in {"1", "true", "on", "yes", "bat", "bật"} else "false"
+        if str(args.apology or "").strip():
+            updates["MOOD_APOLOGY_REPLY"] = str(args.apology).strip()
+        if str(args.report_time or "").strip():
+            updates["DAILY_REPORT_TIME"] = str(args.report_time).strip()
+        if str(args.pause_minutes or "").strip().isdigit():
+            updates["HUMAN_PAUSE_MINUTES"] = str(int(args.pause_minutes))
+        if updates:
+            update_env_file(env_path, updates)
+        cfg = AppConfig.load(root)
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "updated": updates,
+                    "auto_like_comments": cfg.auto_like_comments,
+                    "hot_lead_telegram_alert": cfg.hot_lead_telegram_alert,
+                    "hide_phone_comments": cfg.hide_phone_comments,
+                    "returning_customer_memory": cfg.returning_customer_memory,
+                    "mood_guard_enabled": cfg.mood_guard_enabled,
+                    "mood_apology_reply": cfg.mood_apology_reply,
+                    "daily_report_time": cfg.daily_report_time,
+                    "human_pause_minutes": cfg.human_pause_minutes,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
     if args.command in {"pause", "resume", "dry-run", "live"}:
         env_path = ensure_initialized_env(root)
         key = "PAUSED" if args.command in {"pause", "resume"} else "DRY_RUN"

@@ -121,9 +121,9 @@ function formatStatusMessage(st) {
 
   const workerAlive = Boolean(st?.worker?.running || st?.worker?.alive);
   const today = st?.today || {};
-  const dashUrl = st?.dashboard_url || "http://127.0.0.1:8825";
   const kbLoc = st?.knowledge_dir || "";
   const sheetInfo = st?.knowledge_sheet_url ? `Đã gắn (${st.knowledge_sheet_url})` : "Chưa gắn (gõ /fanpage sheet <link>)";
+  const onOff = (v) => (v === false ? "TẮT" : "BẬT");
 
   const lines = [
     "💬 CHĂM SÓC FANPAGE AI — TRẠNG THÁI HIỆN TẠI",
@@ -131,19 +131,19 @@ function formatStatusMessage(st) {
     `• Vai trò / Chức năng Page: ${st?.role_label || "Tùy chỉnh riêng"}`,
     `• Chế độ: ${modeLabel}`,
     `• Tự trả lời: Bình luận ${st?.auto_reply_comments ? "BẬT" : "TẮT"} · Inbox Messenger ${st?.auto_reply_inbox ? "BẬT" : "TẮT"}`,
+    `• Chăm sóc thông minh: Thả Like ${onOff(st?.auto_like_comments)} · Ẩn SĐT ${onOff(st?.hide_phone_comments)} · Nhớ khách quen ${onOff(st?.returning_customer_memory)} · Phanh cảm xúc ${onOff(st?.mood_guard_enabled)} · Báo nóng SĐT ${onOff(st?.hot_lead_telegram_alert)}`,
     `• Worker chạy nền: ${workerAlive ? `Đang chạy (PID ${st.worker.pid})` : "Đang nghỉ"}`,
     `• Kho tri thức (lưu trong Workspace): ${st?.knowledge_files ?? 1} tệp tại ${kbLoc}`,
     `• Đồng bộ Google Sheet/Docs: ${sheetInfo}`,
     `• Hôm nay (${today.date || "hiện tại"}): ${today.comments ?? 0} bình luận · ${today.messages ?? 0} inbox · Đã phản hồi ${today.replied ?? 0}`,
-    `• Bảng điều khiển phụ trên máy: ${dashUrl}`,
     "",
-    "⚡ Quản lý ngay trên Telegram (100% lưu vào OpenClaw Workspace):",
+    "⚡ Điều khiển 100% ngay trên Telegram (không cần mở Web):",
     "• Đính kèm file `.docx`, `.xlsx`, `.csv`, `.pdf`, `.txt`, `.md` + gõ `/fanpage` → tự bóc chữ lưu vào Workspace!",
     "• `/fanpage day <chủ đề>: <nội dung>` — Dạy thêm nghiệp vụ / FAQ / bảng giá",
     "• `/fanpage sheet <link_google_sheet_hoac_docs>` — Đồng bộ tri thức từ 1 link Google (không cần API Key)",
     "• `/fanpage vaitro <khoa-hoc | ban-hang | dat-lich | cskh | mô tả>` — Đặt chức năng riêng cho Fanpage này",
-    "• `/fanpage kienthuc` — Xem danh sách tệp tri thức đã lưu trong Workspace",
-    "• `/fanpage dryrun` · `/fanpage live` · `/fanpage pause` · `/fanpage report`",
+    "• `/fanpage cauhinh` — Xem / bật tắt Nhớ khách quen, Phanh cảm xúc, Thả Like, Câu xin lỗi `{name}`",
+    "• `/fanpage kienthuc` · `/fanpage dryrun` · `/fanpage live` · `/fanpage pause` · `/fanpage report`",
   ];
   return lines.join("\n");
 }
@@ -212,6 +212,7 @@ export default function register(api) {
                     "pause",
                     "unpause_thread",
                     "report",
+                    "configure",
                   ],
                 },
                 title: { type: "string", description: "Tiêu đề mục tri thức khi action='add_knowledge'" },
@@ -223,6 +224,12 @@ export default function register(api) {
                 token: { type: "string", description: "Mã META_ACCESS_TOKEN (EAA...) khi action='connect_token'" },
                 page_id: { type: "string", description: "Số thứ tự hoặc Page ID khi chọn Fanpage" },
                 thread_id: { type: "string", description: "Mã hội thoại khách hàng khi action='unpause_thread'" },
+                returning_memory: { type: "boolean", description: "Bật/tắt Trí nhớ Khách quen khi action='configure'" },
+                mood_guard: { type: "boolean", description: "Bật/tắt Phanh cảm xúc khi khách bức xúc khi action='configure'" },
+                mood_apology_reply: { type: "string", description: "Câu xin lỗi khéo (dùng {name}) khi khách bức xúc khi action='configure'" },
+                auto_like: { type: "boolean", description: "Bật/tắt tự thả Like bình luận khi action='configure'" },
+                hot_lead_alert: { type: "boolean", description: "Bật/tắt báo nóng SĐT về Telegram khi action='configure'" },
+                hide_phone: { type: "boolean", description: "Bật/tắt tự ẩn bình luận chứa SĐT khi action='configure'" },
               },
               required: ["action"],
               additionalProperties: false,
@@ -273,6 +280,14 @@ export default function register(api) {
                 cliArgs = ["unpause-thread", tid];
               } else if (act === "report") {
                 cliArgs = ["report"];
+              } else if (act === "configure") {
+                cliArgs = ["configure"];
+                if (typeof params?.returning_memory === "boolean") cliArgs.push("--memory", params.returning_memory ? "on" : "off");
+                if (typeof params?.mood_guard === "boolean") cliArgs.push("--mood-guard", params.mood_guard ? "on" : "off");
+                if (params?.mood_apology_reply) cliArgs.push("--apology", String(params.mood_apology_reply).trim());
+                if (typeof params?.auto_like === "boolean") cliArgs.push("--auto-like", params.auto_like ? "on" : "off");
+                if (typeof params?.hot_lead_alert === "boolean") cliArgs.push("--hot-lead", params.hot_lead_alert ? "on" : "off");
+                if (typeof params?.hide_phone === "boolean") cliArgs.push("--hide-phone", params.hide_phone ? "on" : "off");
               }
 
               const { stdout } = await runFanpageCli(appDir, cliArgs, extraEnv);
@@ -575,37 +590,60 @@ export default function register(api) {
             };
           }
 
-          if (sub === "open" || sub === "mo" || sub === "dashboard" || sub === "web") {
-            const py = resolvePythonBin();
-            const instScript = path.join(appDir, "..", "..", "..", "EmTroLyUI", "modules", "facebook-fanpage-auto-reply", "installer", "install_fanpage_auto_reply.py");
-            if (fs.existsSync(instScript)) {
-              spawn(py, ["-X", "utf8", instScript, "--open-only"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
-            } else if (process.platform === "win32" && fs.existsSync(path.join(appDir, "launch-dashboard.ps1"))) {
-              const ps1 = path.join(appDir, "launch-dashboard.ps1");
-              spawn("powershell.exe", ["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", ps1], {
-                detached: true,
-                stdio: "ignore",
-                windowsHide: true,
-              }).unref();
-            } else {
-              spawn(py, ["-X", "utf8", "-m", "app.cli", "--app-root", appDir, "dashboard", "--port", "8825"], {
-                cwd: appDir,
-                detached: true,
-                stdio: "ignore",
-                windowsHide: true,
-              }).unref();
-              const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer.exe" : "xdg-open";
-              try {
-                spawn(opener, ["http://127.0.0.1:8825"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
-              } catch {}
+          if (sub === "cauhinh" || sub === "config" || sub === "setting" || sub === "settings") {
+            if (!rest) {
+              const { stdout } = await runFanpageCli(appDir, ["status"]);
+              const st = JSON.parse(stdout);
+              const b = (v) => (v === false ? "TẮT" : "BẬT");
+              return {
+                text:
+                  "⚙️ CẤU HÌNH CHĂM SÓC FANPAGE AI (Đổi trực tiếp trên Telegram, không cần mở Web):\n" +
+                  `• Trí nhớ Khách quen: ${b(st.returning_customer_memory)} (\`/fanpage cauhinh nho-khach on|off\`)\n` +
+                  `• Phanh cảm xúc khi khách bức xúc: ${b(st.mood_guard_enabled)} (\`/fanpage cauhinh cam-xuc on|off\`)\n` +
+                  `• Tự thả Like bình luận: ${b(st.auto_like_comments)} (\`/fanpage cauhinh like on|off\`)\n` +
+                  `• Báo nóng SĐT về Telegram: ${b(st.hot_lead_telegram_alert)} (\`/fanpage cauhinh bao-sdt on|off\`)\n` +
+                  `• Tự ẩn bình luận chứa SĐT: ${st.hide_phone_comments ? "BẬT" : "TẮT"} (\`/fanpage cauhinh an-sdt on|off\`)\n` +
+                  `• Câu xin lỗi khéo: "${st.mood_apology_reply || ""}"\n` +
+                  "  👉 Đổi câu xin lỗi: `/fanpage cauhinh xin-loi Dạ bên em xin lỗi {name}...` (hoặc nhắn tự nhiên cho bot!)",
+              };
             }
-            return { text: "🌐 Đang mở Bảng điều khiển Chăm Sóc Fanpage AI trên máy tính tại: http://127.0.0.1:8825" };
+            const mCfg = /^([a-zA-Z0-9_-]+)\s+([\s\S]+)$/.exec(rest);
+            if (!mCfg) {
+              return { text: "👉 Gõ `/fanpage cauhinh` để xem cú pháp bật/tắt hoặc nhắn tự nhiên cho bot (VD: *Tắt thả like bình luận giúp anh*)." };
+            }
+            const k = mCfg[1].toLowerCase();
+            const val = mCfg[2].trim();
+            const flagMap = {
+              "nho-khach": "--memory",
+              "memory": "--memory",
+              "cam-xuc": "--mood-guard",
+              "mood": "--mood-guard",
+              "like": "--auto-like",
+              "bao-sdt": "--hot-lead",
+              "an-sdt": "--hide-phone",
+              "xin-loi": "--apology",
+              "apology": "--apology",
+            };
+            if (!flagMap[k]) {
+              return { text: "❓ Tùy chọn chưa đúng. Dùng: `nho-khach`, `cam-xuc`, `like`, `bao-sdt`, `an-sdt`, hoặc `xin-loi`." };
+            }
+            const { stdout } = await runFanpageCli(appDir, ["configure", flagMap[k], val]);
+            const res = JSON.parse(stdout);
+            return {
+              text:
+                "✅ ĐÃ CẬP NHẬT CẤU HÌNH FANPAGE TRÊN TELEGRAM!\n" +
+                `• Trí nhớ Khách quen: ${res.returning_customer_memory ? "BẬT" : "TẮT"}\n` +
+                `• Phanh cảm xúc: ${res.mood_guard_enabled ? "BẬT" : "TẮT"}\n` +
+                `• Tự thả Like: ${res.auto_like_comments ? "BẬT" : "TẮT"}\n` +
+                `• Báo nóng SĐT: ${res.hot_lead_telegram_alert ? "BẬT" : "TẮT"}\n` +
+                `• Tự ẩn SĐT bình luận: ${res.hide_phone_comments ? "BẬT" : "TẮT"}`,
+            };
           }
 
           return {
             text:
               `❓ Không nhận ra lệnh phụ \`${sub}\`.\n` +
-              "Gõ `/fanpage` để xem trạng thái & bảng lệnh (`day`, `sheet`, `file`, `vaitro`, `kienthuc`, `dryrun`, `live`, `pause`, `report`).",
+              "Gõ `/fanpage` để xem trạng thái & bảng lệnh (`day`, `sheet`, `file`, `vaitro`, `cauhinh`, `kienthuc`, `dryrun`, `live`, `pause`, `report`).",
           };
         } catch (err) {
           const msg = String(err?.stderr || err?.stdout || err?.message || err)

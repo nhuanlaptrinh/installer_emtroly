@@ -599,7 +599,7 @@ def _notify_telegram_owners_direct(roots: list[Path], *, is_update: bool = False
     verb = "cập nhật xong" if is_update else "cài xong"
     msg = (
         f'✅ Ứng dụng "Chăm Sóc Fanpage AI" trong Kho ứng dụng đã {verb}, xin mời sử dụng!\n\n'
-        "👉 Lệnh tắt: fanpage (hoặc /fanpage) — Anh/chị kết nối Fanpage trong Kho ứng dụng (.env) rồi mở Bảng điều khiển tại http://127.0.0.1:8825 để bật trả lời bình luận, inbox & báo cáo."
+        "👉 Lệnh tắt: fanpage (hoặc /fanpage) — Anh/chị dán META_ACCESS_TOKEN trong Kho ứng dụng (.env) rồi nhắn ngay tại đây (hoặc gõ /fanpage) để bật trả lời bình luận, inbox, nạp tri thức & nhận báo cáo."
     )
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     for oid in owners:
