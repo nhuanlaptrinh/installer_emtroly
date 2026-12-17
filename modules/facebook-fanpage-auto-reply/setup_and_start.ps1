@@ -46,7 +46,12 @@ function Find-FanpagePython {
 $PyInfo = Find-FanpagePython
 $Python = $PyInfo.Exe
 $initArgs = @($PyInfo.Prefix) + @('-X', 'utf8', '-m', 'app.cli', '--app-root', $Root, 'init')
-& $Python @initArgs | Out-Host
+Push-Location $Root
+try {
+  & $Python @initArgs | Out-Host
+} finally {
+  Pop-Location
+}
 $TaskName = 'EmTroLy Fanpage Auto Reply'
 $prefixStr = if ($PyInfo.Prefix.Count -gt 0) { ($PyInfo.Prefix -join ' ') + ' ' } else { '' }
 $cliArgs = $prefixStr + '-X utf8 -m app.cli --app-root "' + $Root + '" run-loop'
@@ -64,14 +69,21 @@ try {
   $startupDir = if ($env:EMTROLY_TEST_STARTUP_DIR) { $env:EMTROLY_TEST_STARTUP_DIR } else { [Environment]::GetFolderPath('Startup') }
   if ($startupDir -and (Test-Path -LiteralPath $startupDir -PathType Container)) {
     $vbsPath = Join-Path $startupDir 'EmTroLy Fanpage Auto Reply.vbs'
-    $cmdLine = '"' + $Python.Replace('"', '""') + '" ' + $prefixStr + '-X utf8 -m app.cli --app-root "' + $Root.Replace('"', '""') + '" run-loop'
+    $cleanPy = ($Python -replace '[\r\n]+', '').Trim()
+    $cleanRoot = ($Root -replace '[\r\n]+', '').Trim()
+    $cmdLine = '"' + $cleanPy.Replace('"', '""') + '" ' + $prefixStr + '-X utf8 -m app.cli --app-root "' + $cleanRoot.Replace('"', '""') + '" run-loop'
+    $vbsLine3 = 'sh.CurrentDirectory = "' + $cleanRoot.Replace('"', '""') + '"'
+    $vbsLine4 = 'sh.Run "' + $cmdLine.Replace('"', '""') + '", 0, False'
     $vbsContent = @(
       "' EmTroLy Fanpage Auto Reply Startup Worker",
       'Set sh = CreateObject("WScript.Shell")',
-      'sh.CurrentDirectory = "' + $Root.Replace('"', '""') + '"',
-      'sh.Run "' + $cmdLine.Replace('"', '""') + '", 0, False'
+      $vbsLine3,
+      $vbsLine4
     ) -join "`r`n"
-    [IO.File]::WriteAllText($vbsPath, $vbsContent + "`r`n", [System.Text.Encoding]::UTF8)
+    [IO.File]::WriteAllText($vbsPath, $vbsContent + "`r`n", [System.Text.Encoding]::Unicode)
+    if ($Start) {
+      Start-Process -FilePath 'wscript.exe' -ArgumentList @('//B', '//NoLogo', ('"' + $vbsPath + '"')) -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null
+    }
     Write-Output "Đã đăng ký khởi động cùng Windows (Startup): $vbsPath"
   }
 }
