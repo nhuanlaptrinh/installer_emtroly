@@ -206,6 +206,7 @@ def cmd_add_knowledge(app_root: Path | None, *, title: str, content: str, filena
 
 
 def cmd_check(app_root: Path | None) -> int:
+    env_path = ensure_initialized_env(app_root)
     cfg = AppConfig.load(app_root)
     if not cfg.meta_access_token:
         print("Thiếu META_ACCESS_TOKEN trong .env", file=sys.stderr)
@@ -214,8 +215,29 @@ def cmd_check(app_root: Path | None) -> int:
         graph_base_url=cfg.meta_graph_base_url,
         graph_version=cfg.meta_graph_version,
     )
-    info = client.verify_page_token(cfg.meta_access_token, cfg.meta_page_id)
-    print(json.dumps({"ok": True, **info}, ensure_ascii=False, indent=2))
+    resolved = client.resolve_smart_token(
+        cfg.meta_access_token,
+        preferred_page_id=cfg.meta_page_id,
+        app_id=cfg.meta_app_id,
+        app_secret=cfg.meta_app_secret,
+    )
+    if resolved.get("mode") == "connected" and isinstance(resolved.get("page"), dict):
+        page = resolved["page"]
+        updates: dict[str, str] = {}
+        if page["access_token"] != cfg.meta_access_token:
+            updates["META_ACCESS_TOKEN"] = page["access_token"]
+        if page["page_id"] != cfg.meta_page_id:
+            updates["META_PAGE_ID"] = page["page_id"]
+        if page["page_name"] and page["page_name"] != cfg.meta_page_name:
+            updates["META_PAGE_NAME"] = page["page_name"]
+            if not cfg.brand_name or cfg.brand_name in {"Fanpage", cfg.meta_page_name}:
+                updates["BRAND_NAME"] = page["page_name"]
+        if updates:
+            update_env_file(env_path, updates)
+        print(json.dumps({"ok": True, "page_id": page["page_id"], "page_name": page["page_name"]}, ensure_ascii=False, indent=2))
+        return 0
+    pages = [{"page_id": p["page_id"], "page_name": p["page_name"]} for p in (resolved.get("pages") or [])]
+    print(json.dumps({"ok": True, "mode": "choose_page", "pages": pages}, ensure_ascii=False, indent=2))
     return 0
 
 

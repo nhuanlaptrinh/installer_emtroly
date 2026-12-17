@@ -1170,15 +1170,42 @@ def create_dashboard_server(
                         return
                     client = _get_graph(cur_cfg)
                     try:
-                        info = client.verify_page_token(cur_cfg.meta_access_token, cur_cfg.meta_page_id)
-                        updates = {}
-                        if info.get("page_id"):
-                            updates["META_PAGE_ID"] = info["page_id"]
-                        if info.get("page_name"):
-                            updates["META_PAGE_NAME"] = info["page_name"]
-                        if updates:
+                        resolved = client.resolve_smart_token(
+                            cur_cfg.meta_access_token,
+                            preferred_page_id=cur_cfg.meta_page_id,
+                            app_id=cur_cfg.oauth_app_id,
+                            app_secret=cur_cfg.oauth_app_secret,
+                        )
+                        if resolved.get("mode") == "connected" and isinstance(resolved.get("page"), dict):
+                            page = resolved["page"]
+                            updates = {
+                                "META_ACCESS_TOKEN": page["access_token"],
+                                "META_PAGE_ID": page["page_id"],
+                                "META_PAGE_NAME": page["page_name"],
+                            }
+                            if not cur_cfg.brand_name or cur_cfg.brand_name in {"Fanpage", cur_cfg.meta_page_name}:
+                                updates["BRAND_NAME"] = page["page_name"]
                             update_env_file(cur_cfg.env_path, updates)
-                        self._send_json(200, {"ok": True, "message": f"Kết nối tốt với Fanpage: {info.get('page_name')} ({info.get('page_id')})"})
+                            self._send_json(
+                                200,
+                                {
+                                    "ok": True,
+                                    "message": f"Kết nối tốt với Fanpage: {page.get('page_name')} ({page.get('page_id')})",
+                                },
+                            )
+                            return
+                        pages = list(resolved.get("pages") or [])
+                        with _picker_lock:
+                            _pending_pages[:] = pages
+                        self._send_json(
+                            200,
+                            {
+                                "ok": True,
+                                "mode": "choose_page",
+                                "pages": [{"page_id": p["page_id"], "page_name": p["page_name"]} for p in pages],
+                                "message": f"Tìm thấy {len(pages)} Fanpage từ User Token — hãy chọn Fanpage ở khung bên trên.",
+                            },
+                        )
                     except Exception as exc:
                         self._send_json(400, {"error": str(exc)})
                     return
