@@ -75,7 +75,7 @@ function formatStatusMessage(st) {
     `• Vai trò / Chức năng Page: ${st?.role_label || "Tùy chỉnh riêng"}`,
     `• Chế độ: ${modeLabel}`,
     `• Tự trả lời: Bình luận ${st?.auto_reply_comments ? "BẬT" : "TẮT"} · Inbox Messenger ${st?.auto_reply_inbox ? "BẬT" : "TẮT"}`,
-    `• Chăm sóc thông minh: Thả Like ${onOff(st?.auto_like_comments)} · Nhớ khách quen ${onOff(st?.returning_customer_memory)} · Phanh cảm xúc ${onOff(st?.mood_guard_enabled)} · Báo nóng SĐT ${onOff(st?.hot_lead_telegram_alert)}`,
+    `• Chăm sóc thông minh: Thả Like ${onOff(st?.auto_like_comments)} · Ẩn SĐT ${onOff(st?.hide_phone_comments)} · Nhớ khách quen ${onOff(st?.returning_customer_memory)} · Phanh cảm xúc ${onOff(st?.mood_guard_enabled)} · Báo nóng SĐT ${onOff(st?.hot_lead_telegram_alert)}`,
     `• Worker chạy nền: ${workerAlive ? `Đang chạy (PID ${st.worker.pid})` : "Đang nghỉ"}`,
     `• Kho tri thức (lưu trong Workspace): ${st?.knowledge_files ?? 1} tệp tại ${kbLoc}`,
     `• Đồng bộ Google Sheet/Docs: ${sheetInfo}`,
