@@ -199,8 +199,8 @@ class MetaGraphClient:
                 if matched:
                     return {"mode": "connected", "page": matched, "pages": pages}
             if len(pages) == 1:
-                return {"mode": "connected", "page": pages[0], "pages": pages}
-            return {"mode": "choose_page", "pages": pages}
+                return {"mode": "connected", "page": pages[0], "pages": pages, "upgraded_token": upgraded}
+            return {"mode": "choose_page", "pages": pages, "upgraded_token": upgraded}
 
         info = self.verify_page_token(upgraded, preferred_page_id)
         pid = info.get("page_id") or preferred_page_id.strip()

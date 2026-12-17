@@ -49,6 +49,10 @@ function Resolve-EmTroLyPythonForBlenderVideo {
 $pyInfo = Resolve-EmTroLyPythonForBlenderVideo
 $script = Join-Path $PSScriptRoot 'install_blender_video.py'
 $pyArgs = @($pyInfo.Prefix) + @('-X', 'utf8', $script)
+if ($Update) { $pyArgs += '--update' }
+if ($OpenOnly) { $pyArgs += '--open-only' }
+if ($ConfigureOnly) { $pyArgs += '--configure-only' }
+if ($NoOpen) { $pyArgs += '--no-open' }
 foreach ($pair in @(
   @('--target', $Target),
   @('--telegram-config', $TelegramConfig),

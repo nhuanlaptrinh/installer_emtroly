@@ -31,6 +31,23 @@ class CustomerSkillPacksTests(unittest.TestCase):
         self.assertIn("cau-hinh-alt-codex", essential.get("skills") or [])
         module_skills = json.loads((ROOT / "native/module-skills.json").read_text(encoding="utf-8"))
         self.assertIn("cau-hinh-alt-codex", module_skills.get("basic-assistant") or [])
+        private_business_skills = {
+            "finance-nhuan-nhi-report-bot",
+            "quan-ly-cong-viec-team-alt",
+            "quan-ly-tai-khoan-cong-nghe",
+            "partner-token-billing",
+            "partner-token-storefront-tonia",
+            "cdx-reseller-token-dashboard",
+            "member-vps-manager-telegram",
+            "messenger-bstuannk-fanpage",
+            "messenger-customer-history-daily-telegram-report",
+            "9router-usage-dashboard",
+            "eyelashes-website-chatbot",
+            "course-website-opas",
+        }
+        for mod_id, mod_sks in module_skills.items():
+            overlap_mod = set(mod_sks or []).intersection(private_business_skills)
+            self.assertEqual(overlap_mod, set(), f"module-skills.json[{mod_id}] leaked private skills: {overlap_mod}")
 
         for pack in data.get("packs") or []:
             skills = set(pack.get("skills") or [])

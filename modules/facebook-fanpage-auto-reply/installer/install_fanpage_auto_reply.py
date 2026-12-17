@@ -40,6 +40,7 @@ from app.config import (  # noqa: E402
     ensure_initialized_env,
     get_app_root,
     resolve_openclaw_roots,
+    resolve_runtime_python,
     restrict_private_path,
 )
 from app.database import FanpageDatabase  # noqa: E402
@@ -80,7 +81,23 @@ def resolve_skills_source(oc_root: Path) -> Path | None:
     return None
 
 
+def _load_internal_excluded_skills(oc_root: Path) -> set[str]:
+    for pack_path in (
+        REPO_ROOT / "profiles" / "customer-skill-packs.json",
+        oc_root / "module-catalog" / "profiles" / "customer-skill-packs.json",
+        oc_root / "profiles" / "customer-skill-packs.json",
+    ):
+        if pack_path.is_file():
+            try:
+                doc = json.loads(pack_path.read_text(encoding="utf-8-sig"))
+                return {str(x).strip() for x in (doc.get("internal_exclude") or []) if str(x).strip()}
+            except (OSError, ValueError):
+                pass
+    return set()
+
+
 def resolve_skill_names(oc_root: Path) -> list[str]:
+    excluded = _load_internal_excluded_skills(oc_root)
     for map_path in (
         REPO_ROOT / "native" / "module-skills.json",
         oc_root / "module-catalog" / "module-skills.json",
@@ -88,12 +105,16 @@ def resolve_skill_names(oc_root: Path) -> list[str]:
         if map_path.is_file():
             try:
                 data = json.loads(map_path.read_text(encoding="utf-8"))
-                names = [str(s).strip() for s in (data.get("facebook-fanpage-auto-reply") or []) if str(s).strip()]
+                names = [
+                    str(s).strip()
+                    for s in (data.get("facebook-fanpage-auto-reply") or [])
+                    if str(s).strip() and str(s).strip() not in excluded
+                ]
                 if names:
                     return names
             except (OSError, ValueError):
                 pass
-    return list(DEFAULT_SKILLS)
+    return [s for s in DEFAULT_SKILLS if s not in excluded]
 
 
 def copy_runtime_tree(target: Path) -> dict[str, Path]:
@@ -329,7 +350,20 @@ def register_openclaw_plugin(oc_root: Path, target: Path) -> bool:
                 from app.config import discover_inherited_ai_candidates
 
                 cust = ((cfg.get("models") or {}).get("providers") or {}).get("customer")
-                cur_key = str((cust or {}).get("apiKey") or "").strip() if isinstance(cust, dict) else ""
+                raw_api_key = (cust or {}).get("apiKey") if isinstance(cust, dict) else None
+                uses_secret_file = isinstance(raw_api_key, dict)
+                secret_file = oc_root / "member-provider.secret"
+                if isinstance(raw_api_key, str):
+                    cur_key = raw_api_key.strip()
+                    if cur_key.startswith(("${", "{")):
+                        cur_key = ""
+                elif uses_secret_file and secret_file.is_file():
+                    try:
+                        cur_key = secret_file.read_text(encoding="utf-8-sig", errors="ignore").strip()
+                    except OSError:
+                        cur_key = ""
+                else:
+                    cur_key = ""
                 base_u = str((cust or {}).get("baseUrl") or "https://codex.anhlaptrinh.vn/v1").strip().rstrip("/")
                 cands = discover_inherited_ai_candidates()
                 fresh_cand = next((c for c in cands if c["api_key"] and c["api_key"] != cur_key), None)
@@ -353,8 +387,12 @@ def register_openclaw_plugin(oc_root: Path, target: Path) -> bool:
                         )
                         with urllib.request.urlopen(req_new, timeout=6) as r_new:
                             if r_new.status == 200:
-                                cust["apiKey"] = fresh_cand["api_key"]
-                                new_m = fresh_cand.get("model") or "gpt-5.6-sol"
+                                if uses_secret_file:
+                                    secret_file.write_text(fresh_cand["api_key"] + "\n", encoding="utf-8")
+                                    restrict_private_path(secret_file)
+                                else:
+                                    cust["apiKey"] = fresh_cand["api_key"]
+                                new_m = fresh_cand.get("model") or "gpt-6.2-sol"
                                 models_arr = cust.get("models")
                                 if isinstance(models_arr, list) and not any(
                                     isinstance(m, dict) and m.get("id") == new_m for m in models_arr
@@ -522,6 +560,31 @@ def restart_gateway_soft(oc_root: Path) -> bool:
                     creationflags=no_win | getattr(subprocess, "DETACHED_PROCESS", 0),
                 )
                 return True
+        else:
+            oc_bin = shutil.which("openclaw") or str(Path.home() / ".local" / "bin" / "openclaw")
+            if oc_bin and Path(oc_bin).is_file():
+                env = os.environ.copy()
+                env["OPENCLAW_STATE_DIR"] = str(oc_root)
+                env["OPENCLAW_CONFIG_PATH"] = str(oc_root / "openclaw.json")
+                subprocess.run(
+                    [oc_bin, "plugins", "registry", "--refresh"],
+                    cwd=str(oc_root),
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=35,
+                )
+                res = subprocess.run(
+                    [oc_bin, "gateway", "restart"],
+                    cwd=str(oc_root),
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=90,
+                )
+                return res.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
     return False
@@ -568,19 +631,13 @@ def ensure_dashboard_and_open(target: Path, *, open_browser: bool = True) -> str
         flags = 0
         if os.name == "nt":
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+        py_cmd = resolve_runtime_python()
+        if len(py_cmd) >= 2 and py_cmd[-1] == "--run-python-script":
+            dash_cmd = [*py_cmd, str(cli_py), "--app-root", str(target), "dashboard", "--port", str(cfg.dashboard_port)]
+        else:
+            dash_cmd = [*py_cmd, "-X", "utf8", "-m", "app.cli", "--app-root", str(target), "dashboard", "--port", str(cfg.dashboard_port)]
         subprocess.Popen(
-            [
-                sys.executable,
-                "-X",
-                "utf8",
-                "-m",
-                "app.cli",
-                "--app-root",
-                str(target),
-                "dashboard",
-                "--port",
-                str(cfg.dashboard_port),
-            ],
+            dash_cmd,
             cwd=str(cli_py.parent.parent),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,

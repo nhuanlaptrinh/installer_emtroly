@@ -7,7 +7,9 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -44,6 +46,50 @@ def get_app_root(explicit_root: str | Path | None = None) -> Path:
     if os.name == "nt" and local_app:
         return (Path(local_app) / "EmTroLy" / "Apps" / APP_ID).resolve()
     return (Path.home() / ".local" / "share" / "installer_emtroly" / "apps" / APP_ID).resolve()
+
+
+def resolve_runtime_python() -> list[str]:
+    """Resolve a real Python 3.10+ interpreter (safe under frozen PyInstaller & WindowsApps Store stubs)."""
+    if not getattr(sys, "frozen", False) and sys.executable and "windowsapps" not in sys.executable.lower():
+        exe_path = Path(sys.executable)
+        if exe_path.is_file():
+            return [str(exe_path)]
+
+    if os.name == "nt":
+        local_app = os.environ.get("LOCALAPPDATA", "").strip()
+        prog_files = os.environ.get("ProgramFiles", "").strip()
+        candidates: list[Path] = []
+        if local_app:
+            dep_base = Path(local_app) / "MemberInstaller" / "dependencies"
+            candidates.extend([dep_base / "python313" / "python.exe", dep_base / "python312" / "python.exe"])
+            candidates.extend(sorted((Path(local_app) / "Programs" / "Python").glob("Python3*/python.exe"), reverse=True))
+        if prog_files:
+            candidates.extend(sorted(Path(prog_files).glob("Python3*/python.exe"), reverse=True))
+        for cand in candidates:
+            if cand.is_file() and "windowsapps" not in str(cand).lower():
+                return [str(cand)]
+        which_py = shutil.which("python")
+        if which_py and "windowsapps" not in which_py.lower():
+            return [which_py]
+        which_launcher = shutil.which("py")
+        if which_launcher:
+            return [which_launcher, "-3"]
+        return [sys.executable]
+
+    dep_root = Path.home() / ".local" / "share" / "installer_emtroly" / "dependencies"
+    if dep_root.is_dir():
+        for d in sorted(dep_root.glob("python*"), reverse=True):
+            for name in ("python3.13", "python3.12", "python3"):
+                cand = d / "bin" / name
+                if cand.is_file() and os.access(cand, os.X_OK):
+                    return [str(cand)]
+    for sys_py in ("python3.13", "python3.12", "python3.11", "python3"):
+        found = shutil.which(sys_py)
+        if found:
+            return [found]
+    if getattr(sys, "frozen", False) and Path(sys.executable).is_file():
+        return [str(sys.executable), "--run-python-script"]
+    return [sys.executable]
 
 
 def _unquote_env_value(raw: str) -> str:
@@ -268,7 +314,7 @@ def discover_inherited_ai_candidates() -> list[dict[str, str]]:
             {
                 "api_key": k,
                 "base_url": (base_url or "https://codex.anhlaptrinh.vn/v1").strip(),
-                "model": (model or "gpt-5.6-sol").strip(),
+                "model": (model or "gpt-6.2-sol").strip(),
             }
         )
 

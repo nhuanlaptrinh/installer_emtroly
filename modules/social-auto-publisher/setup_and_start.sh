@@ -1,9 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PYTHON_BIN="${PYTHON_BIN:-python3}"
-command -v "$PYTHON_BIN" >/dev/null 2>&1 || { echo "Không tìm thấy Python 3" >&2; exit 1; }
-"$PYTHON_BIN" -c 'import sys,sqlite3; assert sys.version_info >= (3,10)' 
+
+resolve_python() {
+  local cand
+  if [[ -n "${PYTHON_BIN:-}" ]] && command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+    cand="$(command -v "$PYTHON_BIN")"
+    if "$cand" -c 'import sys,sqlite3; assert sys.version_info >= (3,10)' >/dev/null 2>&1; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  fi
+  for cand in \
+    "$ROOT_DIR/.venv/bin/python" \
+    "$HOME"/.local/share/installer_emtroly/dependencies/python*/bin/python3 \
+    "/opt/homebrew/bin/python3" \
+    "/usr/local/bin/python3" \
+    "$(command -v python3 2>/dev/null || true)"; do
+    if [[ -n "$cand" && -x "$cand" ]] && "$cand" -c 'import sys,sqlite3; assert sys.version_info >= (3,10)' >/dev/null 2>&1; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PYTHON_BIN="$(resolve_python)" || { echo "Không tìm thấy Python 3.10+" >&2; exit 1; }
 mkdir -p "$ROOT_DIR/media" "$ROOT_DIR/logs" "$ROOT_DIR/data"
 if [[ ! -f "$ROOT_DIR/.env" ]]; then
   printf '%s\n' 'DRY_RUN=true' 'PAUSED=true' 'POLL_INTERVAL_SECONDS=300' 'GOOGLE_SHEET_TAB=Lịch đăng' > "$ROOT_DIR/.env"
@@ -21,7 +43,7 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=$ROOT_DIR
-ExecStart=$PYTHON_BIN $ROOT_DIR/app/cli.py run-loop
+ExecStart="$PYTHON_BIN" "$ROOT_DIR/app/cli.py" run-loop
 Restart=on-failure
 RestartSec=10
 

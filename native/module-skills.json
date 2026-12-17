@@ -156,10 +156,7 @@
     "core-social-messaging",
     "facebook-messenger-human-pause",
     "messenger-customer-history-archive",
-    "messenger-customer-history-daily-telegram-report",
-    "messenger-qa-proposal-approval",
-    "messenger-bstuannk-fanpage",
-    "facebook-youtube-auto-publisher"
+    "messenger-qa-proposal-approval"
   ],
   "social-auto-publisher": [
     "core-social-publishing",
