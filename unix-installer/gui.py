@@ -3237,6 +3237,10 @@ def main():
                 return True
             if (Path.home() / ".local/share/installer_emtroly/apps/video-factory-ai/video-factory/make_reel.py").is_file():
                 return True
+        if app_item.get("id") == "higgsfield-video-mcp":
+            ir = find_installed_instance_root(_current_store_member())
+            if ir and (ir / "module-state/higgsfield-video-mcp.json").is_file():
+                return True
         if act_type == "skill-pack":
             return _is_unix_skill_pack_installed((app_item.get("skill_pack_id") or app_item.get("id") or "").strip())
         detect_path = (app_item.get("unix_detect_path") or app_item.get("detect_path") or "").strip()
@@ -3256,7 +3260,11 @@ def main():
             return
 
         inst_root = find_installed_instance_root(_current_store_member())
-        tg_rel = "phongbanai-video/telegram.json" if app_id_val == "mc-video" else "openmontage-video/telegram.json"
+        tg_rel = {
+            "mc-video": "phongbanai-video/telegram.json",
+            "openmontage-video": "openmontage-video/telegram.json",
+            "higgsfield-video-mcp": "higgsfield-video-mcp/telegram.json",
+        }.get(app_id_val, "openmontage-video/telegram.json")
         saved_tg = {}
         if inst_root and (inst_root / tg_rel).is_file():
             try:
@@ -3271,7 +3279,8 @@ def main():
         dlg.grab_set()
         dlg.geometry("620x420")
 
-        mode_var = tk.StringVar(value=str(saved_tg.get("mode") or "existing_bot"))
+        default_mode = "separate_bot" if app_id_val == "higgsfield-video-mcp" else "existing_bot"
+        mode_var = tk.StringVar(value=str(saved_tg.get("mode") or default_mode))
         tok_var = tk.StringVar(value="")
         inherit_ids = bool(saved_tg.get("inherit_emtroly_ids", True))
         init_owners = "" if inherit_ids else ",".join(saved_tg.get("custom_owner_ids") or saved_tg.get("owner_ids") or [])
@@ -3408,7 +3417,9 @@ def main():
 
     def invoke_store_app(app_item, installed, force_reinstall=False, configure_telegram=False):
         act_type = (app_item.get("action_type") or "coming_soon").strip().lower()
-        if app_item.get("id") in ("mc-video", "openmontage-video") and (configure_telegram or not installed or force_reinstall):
+        if app_item.get("id") in ("mc-video", "openmontage-video", "higgsfield-video-mcp") and (
+            app_item.get("id") == "higgsfield-video-mcp" or configure_telegram or not installed or force_reinstall
+        ):
             open_video_app_telegram_dialog(app_item, installed, force_reinstall=force_reinstall)
             return
         if act_type == "video-factory":

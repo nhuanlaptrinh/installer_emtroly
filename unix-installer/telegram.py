@@ -143,6 +143,7 @@ def ensure_menu(token):
 
 _APP_DEFAULT_NAMES = {
     "social-auto-publisher": "Đăng Bài Đa Kênh",
+    "higgsfield-video-mcp": "Higgsfield Video MCP",
     "mc-video": "Video Người Dẫn AI",
     "openmontage-video": "Video Đồ Họa Studio",
     "video-factory-ai": "Video Ngắn AI",
@@ -154,6 +155,7 @@ _APP_DEFAULT_NAMES = {
 
 _APP_USAGE_GUIDES = {
     "social-auto-publisher": "👉 Lệnh tắt: dangbai (hoặc /dangbai, dbdk) — Anh/chị điền khóa kết nối (.env) trong Kho ứng dụng rồi nhắn dangbai để lên lịch đăng Fanpage, YouTube, TikTok.",
+    "higgsfield-video-mcp": "👉 Lệnh tắt: higgsfield (hoặc /higgsfield, hfvideo) — Kết nối OAuth Higgsfield rồi nhắn yêu cầu tạo video trong Bot Telegram riêng.",
     "mc-video": '👉 Lệnh tắt: mcvideo (hoặc /mcvideo, vdmc) — Anh/chị gửi video tự quay hoặc nhắn "mcvideo 20s [chủ đề]" để dựng MC AI & hậu kỳ Karaoke ngay tại đây.',
     "openmontage-video": '👉 Lệnh tắt: videodohoa (hoặc /videodohoa, vdh) — Anh/chị nhắn "vdh 24s [chủ đề]" để dựng video đồ họa đa cảnh hoặc ghép clip ngay tại đây.',
     "video-factory-ai": '👉 Lệnh tắt: videongan (hoặc /videongan, vdn) — Anh/chị nhắn "vdn 20s [chủ đề]" ngay tại đây để sản xuất video ngắn Reels/TikTok.',

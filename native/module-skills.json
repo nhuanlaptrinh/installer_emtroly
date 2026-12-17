@@ -181,6 +181,9 @@
   "openmontage-video": [
     "openmontage-video"
   ],
+  "higgsfield-video-mcp": [
+    "higgsfield-video-mcp"
+  ],
   "google-drive-sync": [
     "google-drive-rclone-setup",
     "google-drive-vps-sync"

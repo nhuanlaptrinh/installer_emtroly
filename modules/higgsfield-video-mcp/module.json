@@ -1,0 +1,26 @@
+{
+  "id": "higgsfield-video-mcp",
+  "version": "1.0.0",
+  "name": "Higgsfield Video MCP",
+  "description": "Kết nối Higgsfield MCP chính thức vào OpenClaw để tạo và xử lý video qua Bot Telegram riêng",
+  "tier": "optional",
+  "requires": ["basic-assistant", "member-health-recovery"],
+  "conflicts": [],
+  "platforms": ["docker", "linux", "macos", "windows"],
+  "restart": ["openclaw-gateway"],
+  "healthcheck": "higgsfield-mcp",
+  "requires_external_credentials": true,
+  "runtime": {
+    "state_subdir": "higgsfield-video-mcp",
+    "mcp_url": "https://mcp.higgsfield.ai/mcp",
+    "transport": "streamable-http",
+    "auth": "oauth",
+    "oauth_identity": "shared"
+  },
+  "telegram": {
+    "account_id": "trolyhiggsfield",
+    "agent_id": "higgsfield-video-creator",
+    "group_policy": "allowlist",
+    "private_by_default": true
+  }
+}

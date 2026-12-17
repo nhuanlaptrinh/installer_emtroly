@@ -256,6 +256,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s modules/facebook-fanpage-auto-reply/tests -p 'test_*.py'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s modules/higgsfield-video-mcp/tests -p 'test_*.py'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python native/skills/tao-tro-ly-openclaw-windows-macos-linux/scripts/test_local_native.py WindowsCliTests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

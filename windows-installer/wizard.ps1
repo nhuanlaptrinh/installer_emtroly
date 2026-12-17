@@ -3870,11 +3870,13 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
   $vfLoc = Get-EmTroLyVideoFactoryLocations -InstalledState $st
   $videoInstalled = if ($appId -eq 'video-factory-ai') { [bool]($App.Installed -or $vfLoc.Installed) } else { [bool]$App.Installed }
   Clear-StoreVideoConfig
+  if ($appId -eq 'higgsfield-video-mcp') { Set-StoreVideoMode 'separate_bot' }
 
   $activeReadDir = if ($vfLoc.InstalledStateDir) { [string]$vfLoc.InstalledStateDir } elseif ($st -and $st.Root) { [string]$st.Root } else { '' }
   $tgCfgRel = switch ($appId) {
     'mc-video'          { 'phongbanai-video\telegram.json' }
     'openmontage-video' { 'openmontage-video\telegram.json' }
+    'higgsfield-video-mcp' { 'higgsfield-video-mcp\telegram.json' }
     default             { 'video-factory\config\telegram.json' }
   }
   if ($activeReadDir) {
@@ -3938,7 +3940,7 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
       'openmontage-video' { 'Mở Studio Web' }
       default             { 'Mở Xưởng Video' }
     }
-    $storeVideoOpenStudioBtn.Visibility = if ($videoInstalled) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $storeVideoOpenStudioBtn.Visibility = if ($videoInstalled -and $appId -ne 'higgsfield-video-mcp') { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
   }
   $storeAppConfigStatusText.Text = if ($videoInstalled) {
     "Đã cài $appTitle. Chỉnh Bot / Owner ID / Group ID bên dưới (hoặc để trống để mặc định theo Em Trợ Lý) rồi bấm 'Lưu cấu hình & cập nhật'."
@@ -3991,6 +3993,7 @@ function Get-StoreVideoInstallConfig {
   $tokFileName = switch ($appId) {
     'mc-video'          { 'telegram-mc-video.token' }
     'openmontage-video' { 'telegram-openmontage.token' }
+    'higgsfield-video-mcp' { 'telegram-higgsfield.token' }
     default             { 'telegram-video.token' }
   }
   $hasExistingSepTok = ($targetStateDir -and (Test-Path -LiteralPath (Join-Path $targetStateDir $tokFileName) -PathType Leaf))
@@ -4330,7 +4333,7 @@ function Read-StoreVideoInstallOutput {
     if ($proc.HasExited -and $script:storeInstallStdoutClosed -and $script:storeInstallStderrClosed) {
       $result = $script:storeInstallResult
       $script:storeInstallResult = $null
-      $isScriptVideoApp = ($script:storeConfigApp -and ([string]$script:storeConfigApp.Id -in @('mc-video', 'openmontage-video')))
+      $isScriptVideoApp = ($script:storeConfigApp -and ([string]$script:storeConfigApp.Id -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp')))
       $ok = if ($isScriptVideoApp) { ($proc.ExitCode -eq 0) } else { ($result -and [bool]$result.ok -and $proc.ExitCode -eq 0) }
       $isStandalone = [bool]($result -and $result.PSObject.Properties['standalone'] -and $result.standalone)
       $errText = if ($result -and $result.PSObject.Properties['error'] -and $result.error) {
@@ -4378,10 +4381,11 @@ function Start-StoreVideoInstall {
     $quote = { param([string]$v) '"' + $v.Replace('"', '\"') + '"' }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
 
-    if ($appId -in @('mc-video', 'openmontage-video', 'blender-video')) {
+    if ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'blender-video')) {
       $relPs1 = switch ($appId) {
         'mc-video' { 'modules\mc-video\installer\install-mc-video.ps1' }
         'openmontage-video' { 'modules\openmontage-video\installer\install-openmontage-video.ps1' }
+        'higgsfield-video-mcp' { 'modules\higgsfield-video-mcp\installer\install-higgsfield-mcp.ps1' }
         'blender-video' { 'modules\blender-video\installer\install-blender-video.ps1' }
       }
       $scriptPs1 = Join-Path $PayloadRoot $relPs1
@@ -4442,7 +4446,7 @@ function Start-StoreVideoInstall {
       $script:storeInstallTimer.Add_Tick({ Read-StoreVideoInstallOutput })
     }
     $storeAppConfigProgressBar.Visibility = [System.Windows.Visibility]::Visible
-    $storeAppConfigProgressBar.IsIndeterminate = ($appId -in @('mc-video', 'openmontage-video', 'blender-video'))
+    $storeAppConfigProgressBar.IsIndeterminate = ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'blender-video'))
     $storeAppConfigProgressBar.Value = 5
     $storeAppConfigStatusText.Foreground = New-Brush '#2563EB'
     $storeAppConfigStatusText.Text = "Đang khởi động cài đặt / cấu hình $appTitle..."
@@ -6413,7 +6417,7 @@ function Invoke-StoreAppAction($App, [switch]$ForceReinstall) {
     return
   }
 
-  if ([string]$App.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video')) {
+  if ([string]$App.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp')) {
     Show-StoreVideoConfig $App -ForceReinstall:$ForceReinstall
     return
   }
@@ -6832,7 +6836,7 @@ function Update-StoreView([switch]$SkipReload) {
       }
       $openBtn = New-Object System.Windows.Controls.Button
       $openBtn.Style = $window.FindResource('SecondaryBtn')
-      $openBtn.Content = if ([string]$app.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video')) { 'Cấu hình' } elseif ($app.ActionType -eq 'skill-pack') { 'Xem kỹ năng' } else { 'Mở' }
+      $openBtn.Content = if ([string]$app.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp')) { 'Cấu hình' } elseif ($app.ActionType -eq 'skill-pack') { 'Xem kỹ năng' } else { 'Mở' }
       $openBtn.Height = 30
       $openBtn.Padding = New-Object System.Windows.Thickness(12, 0, 12, 0)
       $openBtn.FontSize = 12

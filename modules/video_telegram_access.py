@@ -72,6 +72,8 @@ VIDEO_APP_ALIASES: dict[str, str] = {
     "video-factory-member": "video-factory-ai",
     "video-factory": "video-factory-ai",
     "phongbanai-video": "mc-video",
+    "higgsfield": "higgsfield-video-mcp",
+    "hfvideo": "higgsfield-video-mcp",
 }
 
 VIDEO_APP_SPECS["blender-video"] = {
@@ -83,6 +85,17 @@ VIDEO_APP_SPECS["blender-video"] = {
     "config_rel_path": "blender-video/telegram.json",
     "backup_tag": "blender-video",
     "plugin_id": "blender-video",
+}
+
+VIDEO_APP_SPECS["higgsfield-video-mcp"] = {
+    "account_id": "trolyhiggsfield",
+    "agent_id": "higgsfield-video-creator",
+    "agent_name": "Trợ Lý Video Higgsfield",
+    "token_filename": "telegram-higgsfield.token",
+    "workspace_subdir": "workspace-higgsfield",
+    "config_rel_path": "higgsfield-video-mcp/telegram.json",
+    "backup_tag": "higgsfield-mcp",
+    "plugin_id": None,
 }
 
 DEDICATED_VIDEO_ACCOUNTS: frozenset[str] = frozenset(
@@ -102,6 +115,9 @@ GROUP_FULL_ALSO_ALLOW = [
 ]
 
 DEFAULT_TELEGRAM_MENU_COMMANDS = [
+    {"command": "higgsfield", "description": "Tạo video bằng Higgsfield MCP"},
+    {"command": "hfvideo", "description": "Viết tắt nhanh Higgsfield Video"},
+    {"command": "hflogin", "description": "Hướng dẫn kết nối Higgsfield OAuth"},
     {"command": "mcvideo", "description": "Video Người Dẫn AI (MC ảo / hậu kỳ clip)"},
     {"command": "vdmc", "description": "Viết tắt nhanh Video Người Dẫn AI"},
     {"command": "videodohoa", "description": "Video Đồ Họa Studio (Motion / ghép clip)"},

@@ -477,6 +477,25 @@ container bằng [zalo/README.md](zalo/README.md):
 Không copy profile Zalo từ member khác. Không tự động quét QR hoặc gửi tin
 Zalo thật trong bước healthcheck. Khi cần cấp full owner và mở group không cần
 mention, dùng script trong `zalo/` với các ID đã xác minh của member đó.
+
+## Higgsfield Video MCP
+
+Module tùy chọn `higgsfield-video-mcp` kết nối OpenClaw tới MCP chính thức của
+Higgsfield tại `https://mcp.higgsfield.ai/mcp` bằng Streamable HTTP và OAuth.
+Module tạo agent cùng Bot Telegram riêng `trolyhiggsfield`, mặc định chỉ nhận
+tin nhắn từ Owner ID đã khai báo và không mở group.
+
+Higgsfield MCP cần tài khoản Higgsfield có gói đang hoạt động và sử dụng credit
+của tài khoản đó. Sau khi cài module, hoàn tất kết nối trên đúng máy Gateway:
+
+```bash
+openclaw mcp login higgsfield
+openclaw mcp doctor higgsfield --probe
+```
+
+Không đưa OAuth token vào module, workspace, log hoặc release. Trình cài chỉ
+lưu định nghĩa MCP và trạng thái `pending_owner_login` cho tới khi OAuth được
+ủy quyền thành công.
 # Owner QR update — 2026-10-16
 
 New Zalo installs include `telegram-zalo-owner-login` in the full V6
