@@ -75,7 +75,7 @@ foreach ($p in @($env:TEMP, $env:TEST_DESKTOP, $env:ProgramFiles, $env:EMTROLY_T
 }
 [IO.File]::WriteAllText((Join-Path $existingIde 'Antigravity IDE.exe'), 'existing-ide-binary')
 [IO.File]::WriteAllText((Join-Path $existingIde 'bin\antigravity-ide.cmd'), '@echo off')
-[IO.File]::WriteAllText((Join-Path $existingIde 'resources\app\product.json'), '{"applicationName":"antigravity-ide","version":"1.109.2","ideVersion":"2.10.0","dataFolderName":".antigravity-ide"}')
+[IO.File]::WriteAllText((Join-Path $existingIde 'resources\app\product.json'), '{"applicationName":"antigravity-ide","version":"1.109.2","ideVersion":"2.11.0","dataFolderName":".antigravity-ide"}')
 [IO.File]::WriteAllText((Join-Path $existingIde 'personal-marker.txt'), 'untouched')
 
 $global:fixtureRegistry = @()
@@ -86,9 +86,9 @@ function global:Start-Process {
   if ($FilePath -match 'cmd\.exe$') {
     if (-not $ArgumentList.Contains((Join-Path $existingIde 'bin\antigravity-ide.cmd'))) { throw 'did-not-use-existing-ide-cli' }
     if ($ArgumentList -match '--user-data-dir' -or $ArgumentList -match '--extensions-dir') { throw 'must-not-use-isolated-flags-on-extension-install' }
-    $ext = Join-Path $env:EMTROLY_TEST_USERPROFILE '.antigravity-ide\extensions\openai.chatgpt-26.51111.21308'
+    $ext = Join-Path $env:EMTROLY_TEST_USERPROFILE '.antigravity-ide\extensions\openai.chatgpt-26.51215.41732'
     [void](New-Item -ItemType Directory -Force -Path (Join-Path $ext 'bin\windows-x86_64'), (Join-Path $ext 'out'))
-    [IO.File]::WriteAllText((Join-Path $ext 'package.json'), '{"publisher":"openai","name":"chatgpt","version":"26.51111.21308"}')
+    [IO.File]::WriteAllText((Join-Path $ext 'package.json'), '{"publisher":"openai","name":"chatgpt","version":"26.51215.41732"}')
     [IO.File]::WriteAllText((Join-Path $ext 'bin\windows-x86_64\codex.exe'), 'fixture')
     [IO.File]::WriteAllText((Join-Path $ext 'out\extension.js'), 'const x = new DisposableStack();')
   }
@@ -187,15 +187,15 @@ $ideDir = Join-Path $env:LOCALAPPDATA 'Programs\Antigravity IDE'
 foreach ($p in @($env:TEMP, $env:TEST_DESKTOP, $env:EMTROLY_TEST_USERPROFILE, $env:EMTROLY_TEST_APPDATA, (Join-Path $ideDir 'bin'), (Join-Path $ideDir 'resources\app'))) {
   [void](New-Item -ItemType Directory -Force -Path $p)
 }
-# Seed older Antigravity IDE 2.7.0 (< 2.9.0) AND Marketplace Codex Extension 26.1120.50957 (> 26.51111.21308)
+# Seed older Antigravity IDE 2.7.0 (< 2.10.0) AND Marketplace Codex Extension 26.1225.50957 (> 26.51215.41732)
 [IO.File]::WriteAllText((Join-Path $ideDir 'Antigravity IDE.exe'), 'old-2.7.0')
 [IO.File]::WriteAllText((Join-Path $ideDir 'bin\antigravity-ide.cmd'), '@echo off')
 [IO.File]::WriteAllText((Join-Path $ideDir 'resources\app\product.json'), '{"applicationName":"antigravity-ide","version":"1.96.0","ideVersion":"2.7.0","dataFolderName":".antigravity-ide"}')
 
-$extHigher = Join-Path $env:EMTROLY_TEST_USERPROFILE '.antigravity-ide\extensions\openai.chatgpt-26.1120.50957'
+$extHigher = Join-Path $env:EMTROLY_TEST_USERPROFILE '.antigravity-ide\extensions\openai.chatgpt-26.1225.50957'
 [void](New-Item -ItemType Directory -Force -Path (Join-Path $extHigher 'bin\windows-x86_64'), (Join-Path $extHigher 'out'))
-[IO.File]::WriteAllText((Join-Path $extHigher 'package.json'), '{"publisher":"openai","name":"chatgpt","version":"26.1120.50957"}')
-[IO.File]::WriteAllText((Join-Path $extHigher 'bin\windows-x86_64\codex.exe'), 'codex-26.1120')
+[IO.File]::WriteAllText((Join-Path $extHigher 'package.json'), '{"publisher":"openai","name":"chatgpt","version":"26.1225.50957"}')
+[IO.File]::WriteAllText((Join-Path $extHigher 'bin\windows-x86_64\codex.exe'), 'codex-26.1225')
 [IO.File]::WriteAllText((Join-Path $extHigher 'out\extension.js'), 'const s = new DisposableStack();')
 
 $global:setupCalls = 0
@@ -206,10 +206,10 @@ function global:Start-Process {
   param($FilePath, $ArgumentList, $WindowStyle, [switch]$PassThru)
   if ($FilePath -match 'antigravity-ide-setup\.exe$') {
     $global:setupCalls++
-    [IO.File]::WriteAllText((Join-Path $ideDir 'resources\app\product.json'), '{"applicationName":"antigravity-ide","version":"1.107.0","ideVersion":"2.9.0","dataFolderName":".antigravity-ide"}')
+    [IO.File]::WriteAllText((Join-Path $ideDir 'resources\app\product.json'), '{"applicationName":"antigravity-ide","version":"1.107.0","ideVersion":"2.10.0","dataFolderName":".antigravity-ide"}')
   }
   if ($FilePath -match 'cmd\.exe$' -and $ArgumentList -match '--install-extension') {
-    throw 'must-not-downgrade-higher-codex-extension-26.1120.50957'
+    throw 'must-not-downgrade-higher-codex-extension-26.1225.50957'
   }
   $proc = [pscustomobject]@{ ExitCode = 0 }
   $proc | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($Ms) return $true }
@@ -226,9 +226,9 @@ $status = Join-Path $Directory 'status.txt'
 & $ModulePath -Settings $settings -StatusFile $status
 if ($global:setupCalls -ne 1) { throw "expected-1-ide-upgrade-call-got-$global:setupCalls" }
 
-# Second run when IDE is now 2.9.0 -> must NOT invoke setup again!
+# Second run when IDE is now 2.10.0 -> must NOT invoke setup again!
 & $ModulePath -Settings $settings -StatusFile $status -AllowUpdateExisting
-if ($global:setupCalls -ne 1) { throw "expected-0-reinstall-when-already-2.9.0-got-$global:setupCalls" }
+if ($global:setupCalls -ne 1) { throw "expected-0-reinstall-when-already-2.10.0-got-$global:setupCalls" }
 """,
                 encoding='utf-8-sig',
             )
@@ -259,7 +259,10 @@ if ($global:setupCalls -ne 1) { throw "expected-0-reinstall-when-already-2.9.0-g
     def test_standard_os_layout_and_auth_without_emtroly_isolation(self):
         script = MODULE.read_text(encoding='utf-8-sig')
         for item in (
-            "$ideVersion = '2.9.0'",
+            "$ideVersion = '2.10.0'",
+            "$extensionVersion = '26.51215.41732'",
+            'Resolve-LatestAntigravityIdeTarget',
+            'Resolve-LatestCodexExtensionTarget',
             "Programs\\Antigravity IDE",
             ".antigravity-ide\\extensions",
             ".codex",
@@ -457,7 +460,7 @@ foreach ($path in @($old, $env:TEST_DESKTOP, $env:EMTROLY_TEST_USERPROFILE, (Joi
 [IO.File]::WriteAllText((Join-Path $old 'keep.txt'), 'keep')
 [IO.File]::WriteAllText((Join-Path $selected 'Antigravity IDE.exe'), 'fixture')
 [IO.File]::WriteAllText((Join-Path $selected 'bin\antigravity-ide.cmd'), 'fixture')
-[IO.File]::WriteAllText((Join-Path $selected 'resources\app\product.json'), '{"applicationName":"antigravity-ide","version":"1.107.0","ideVersion":"2.9.0"}')
+[IO.File]::WriteAllText((Join-Path $selected 'resources\app\product.json'), '{"applicationName":"antigravity-ide","version":"1.107.0","ideVersion":"2.10.0"}')
 function global:Get-AuthenticodeSignature { param($LiteralPath) return @{ Status = 'Valid'; SignerCertificate = @{ Subject = 'CN=Google LLC' } } }
 function global:Get-ItemProperty { param($Path, $ErrorAction) return $global:fixtureRegistry }
 $settings = [pscustomobject]@{job_id='0123456789abcdef0123456789abcdef'; base_url='https://codex.anhlaptrinh.vn/v1'; ai_api_key='fixture'}

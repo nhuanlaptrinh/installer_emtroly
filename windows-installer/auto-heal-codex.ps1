@@ -209,7 +209,7 @@ function Ensure-AutoHealCodexBinary {
     if (Get-Command -Name 'Invoke-EmTroLyNpmPackageWithTlsRetry' -ErrorAction Ignore) {
       $healInstall = Invoke-EmTroLyNpmPackageWithTlsRetry `
         -PrefixDir $autoHealRoot `
-        -Packages @('@openai/codex', '@openai/codex-win32-x64') `
+        -Packages @('@openai/codex@latest', '@openai/codex-win32-x64@latest') `
         -CacheRootDir (Join-Path $autoHealRoot 'npm-cache') `
         -LogsDir (Join-Path $autoHealRoot 'logs') `
         -PayloadRoot $PayloadRoot `
@@ -235,7 +235,7 @@ function Ensure-AutoHealCodexBinary {
       $healCache1 = Join-Path $healCacheBase 'attempt-1'
       [void][IO.Directory]::CreateDirectory($healCache1)
       $env:NPM_CONFIG_CACHE = $healCache1
-      & $npmCmdPath install --prefix $autoHealRoot --include=optional '@openai/codex' '@openai/codex-win32-x64' --no-audit --no-fund --maxsockets=2 *> $null
+      & $npmCmdPath install --prefix $autoHealRoot --include=optional '@openai/codex@latest' '@openai/codex-win32-x64@latest' --no-audit --no-fund --maxsockets=2 *> $null
       if ($LASTEXITCODE -ne 0 -or -not (Test-EmTroLyCodexBinaryRunnable -Executable $cachedCmd)) {
         if (Test-Path -LiteralPath (Join-Path $autoHealRoot 'node_modules') -PathType Container) {
           Remove-Item -LiteralPath (Join-Path $autoHealRoot 'node_modules') -Recurse -Force -ErrorAction SilentlyContinue
@@ -245,7 +245,7 @@ function Ensure-AutoHealCodexBinary {
         $env:NPM_CONFIG_CACHE = $healCache2
         $env:OPENSSL_ia32cap = '~0x200000200000000'
         $env:NODE_OPTIONS = '--tls-max-v1.2 --tls-cipher-list=ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:!AESGCM:!GCM'
-        & $npmCmdPath install --prefix $autoHealRoot --include=optional '@openai/codex' '@openai/codex-win32-x64' --no-audit --no-fund --maxsockets=1 --registry=https://registry.npmmirror.com/ *> $null
+        & $npmCmdPath install --prefix $autoHealRoot --include=optional '@openai/codex@latest' '@openai/codex-win32-x64@latest' --no-audit --no-fund --maxsockets=1 --registry=https://registry.npmmirror.com/ *> $null
       }
     } finally {
       $ErrorActionPreference = $prevEA

@@ -5694,8 +5694,9 @@ function Update-ModularCards {
   $ideNeedsUpg = ($ms.PSObject.Properties['AntigravityNeedsUpgrade'] -and [bool]$ms.AntigravityNeedsUpgrade)
   $extNeedsUpg = ($ms.PSObject.Properties['CodexExtensionNeedsUpgrade'] -and [bool]$ms.CodexExtensionNeedsUpgrade)
   if ($ms.AntigravityInstalled -and $ideNeedsUpg) {
-    Set-ModularBadgeVisual $modBadge2 $modBadgeText2 $false 'heal' '↑ Có bản v2.9.0'
-    $modInstall2Btn.Content = 'Nâng cấp v2.9.0'
+    $ideTargetVerDisp = if ($ms.PSObject.Properties['AntigravityTargetVersion'] -and $ms.AntigravityTargetVersion) { "v$($ms.AntigravityTargetVersion)" } else { 'mới nhất' }
+    Set-ModularBadgeVisual $modBadge2 $modBadgeText2 $false 'heal' "↑ Có bản $ideTargetVerDisp"
+    $modInstall2Btn.Content = "Nâng cấp $ideTargetVerDisp"
   } elseif ($ms.AntigravityInstalled -and -not $agyCliReady -and $env:EMTROLY_SKIP_AGY_CLI_PREFETCH -ne '1') {
     Set-ModularBadgeVisual $modBadge2 $modBadgeText2 $false 'heal' '! Thiếu CLI'
     $modInstall2Btn.Content = 'Cập nhật / Bổ sung'

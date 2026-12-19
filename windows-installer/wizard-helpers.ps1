@@ -1650,9 +1650,9 @@ function Test-EmTroLyHasAnyFootprint {
 
 function Get-EmTroLyModularStatus {
   $userHomeRoot = if ($env:EMTROLY_TEST_USERPROFILE) { $env:EMTROLY_TEST_USERPROFILE } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { '' }
-  $targetIdeVer = '2.9.0'
+  $targetIdeVer = '2.10.0'
   $targetMinProdVer = '1.107.0'
-  $targetExtVer = '26.51111.21308'
+  $targetExtVer = '26.51215.41732'
 
   $normalizeExtVer = {
     param([string]$Raw)
@@ -1887,6 +1887,7 @@ function Get-EmTroLyModularStatus {
     AntigravityPath           = $idePath
     AntigravityIdeVersion     = $(if ($ideMarketingVer) { $ideMarketingVer } else { $ideVer })
     AntigravityProductVersion = $ideVer
+    AntigravityTargetVersion  = $targetIdeVer
     AntigravityNeedsUpgrade   = [bool]$ideNeedsUpgrade
     AntigravityIsHigher       = [bool]$ideIsHigher
     AntigravityDetail         = $ideDetail
@@ -1895,6 +1896,7 @@ function Get-EmTroLyModularStatus {
     AntigravityCliDetail      = $agyCliDetail
     CodexExtensionInstalled   = $extInstalled
     CodexExtensionVersion     = $extVer
+    CodexExtensionTargetVersion = $targetExtVer
     CodexExtensionNeedsUpgrade = [bool]$extNeedsUpgrade
     CodexExtensionIsHigher    = [bool]$extIsHigher
     CodexExtensionDetail      = $extDetail

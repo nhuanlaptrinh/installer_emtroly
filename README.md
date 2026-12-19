@@ -175,8 +175,8 @@ modules are left out of this first local install and can be added later from the
 module catalog. Antigravity IDE and the private Codex Extension remain part of
 the installer flow described below.
 
-The Windows installer additionally installs Antigravity IDE
-2.7.0 and Codex extension 26.51111.21308 using pinned downloads and SHA-256.
+The Windows installer automatically resolves and installs the latest official Antigravity IDE
+(pinned fallback 2.10.0), Codex CLI, and Codex extension in Antigravity (pinned fallback 26.51215.41732) using SHA-256 checksums.
 It verifies Google's Authenticode signature before running the IDE installer. Antigravity user data, the
 extension directory, and `CODEX_HOME` are isolated under
 `%LOCALAPPDATA%\EmTroLy`. A dedicated desktop shortcut starts the editor with

@@ -543,11 +543,22 @@ try {
     $editorInstaller = Join-Path $PayloadRoot 'windows-installer\install-antigravity-codex.ps1'
     if (-not (Test-Path -LiteralPath $editorInstaller -PathType Leaf)) { throw 'editor-module-missing' }
 
-    # Seamless reuse when Antigravity IDE + Codex Extension in %LOCALAPPDATA%\EmTroLy are already complete (e.g. reinstalling OpenClaw)
+    # Seamless reuse only when Antigravity IDE + Codex Extension are already at or above live latest versions
     $emBaseExisting = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'EmTroLy' } else { '' }
     $repairScript = Join-Path $PayloadRoot 'windows-installer\repair-antigravity-shortcut.ps1'
     $stdAgSettingsReuse = if ($env:APPDATA) { Join-Path $env:APPDATA 'Antigravity IDE\User\settings.json' } else { '' }
-    if (-not $EditorOnly -and -not $AllowUpdateExisting -and $ComponentMode -eq 'all' -and $env:TEST_MODE -ne 'editor-existing' -and $emBaseExisting -and
+    $reuseSnapCheck = if (Get-Command -Name 'Get-EmTroLyModularStatus' -ErrorAction Ignore) { Get-EmTroLyModularStatus } else { $null }
+    $reuseIdeLatest = if (Get-Command -Name 'Resolve-EmTroLyAntigravityIdeTarget' -ErrorAction Ignore) { Resolve-EmTroLyAntigravityIdeTarget } else { [pscustomobject]@{ Version = '2.10.0' } }
+    $reuseExtLatest = if (Get-Command -Name 'Resolve-EmTroLyCodexVsixTarget' -ErrorAction Ignore) { Resolve-EmTroLyCodexVsixTarget } else { [pscustomobject]@{ Version = '26.51215.41732' } }
+    $reuseIdeCurrent = ($reuseSnapCheck -and $reuseSnapCheck.AntigravityInstalled -and $reuseSnapCheck.AntigravityIdeVersion -and ((Compare-EmTroLyVersion -Current ([string]$reuseSnapCheck.AntigravityIdeVersion) -Target ([string]$reuseIdeLatest.Version)) -ge 0))
+    $reuseExtCurrent = ($reuseSnapCheck -and $reuseSnapCheck.CodexExtensionInstalled -and $reuseSnapCheck.CodexExtensionVersion -and ((
+      if (Get-Command -Name 'Compare-EmTroLyCodexExtensionVersion' -ErrorAction Ignore) {
+        Compare-EmTroLyCodexExtensionVersion -Current ([string]$reuseSnapCheck.CodexExtensionVersion) -Target ([string]$reuseExtLatest.Version)
+      } else {
+        Compare-EmTroLyVersion -Current ([string]$reuseSnapCheck.CodexExtensionVersion) -Target ([string]$reuseExtLatest.Version)
+      }
+    ) -ge 0))
+    if (-not $EditorOnly -and -not $AllowUpdateExisting -and $ComponentMode -eq 'all' -and $env:TEST_MODE -ne 'editor-existing' -and $reuseIdeCurrent -and $reuseExtCurrent -and $emBaseExisting -and
         (Test-Path -LiteralPath (Join-Path $emBaseExisting 'installer-job.txt') -PathType Leaf) -and (
           ($stdAgSettingsReuse -and (Test-Path -LiteralPath $stdAgSettingsReuse -PathType Leaf)) -or
           (Test-Path -LiteralPath (Join-Path $emBaseExisting 'Antigravity\UserData\User\settings.json') -PathType Leaf)
@@ -920,6 +931,17 @@ requires_openai_auth = true
         }
       }
 
+      $liveIdeTarget = if (('antigravity-ide' -in $requestedComponents) -and (Get-Command -Name 'Resolve-EmTroLyAntigravityIdeTarget' -ErrorAction Ignore)) {
+        Resolve-EmTroLyAntigravityIdeTarget
+      } else {
+        [pscustomobject]@{ Version = '2.10.0'; MinProductVersion = '1.107.0' }
+      }
+      $liveCodexTarget = if ((('codex-cli' -in $requestedComponents) -or ('codex-extension' -in $requestedComponents)) -and (Get-Command -Name 'Resolve-EmTroLyCodexVsixTarget' -ErrorAction Ignore)) {
+        Resolve-EmTroLyCodexVsixTarget
+      } else {
+        [pscustomobject]@{ Version = '26.51215.41732' }
+      }
+
       if ('codex-cli' -in $requestedComponents) {
         $stage = 'codex-cli'
         $codexHasConfigAndShim = ($env:LOCALAPPDATA -and
@@ -929,20 +951,28 @@ requires_openai_auth = true
             (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.codex\config.toml') -PathType Leaf) -and
             (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.codex\auth.json') -PathType Leaf))) -and
           (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'OpenClaw\bin\codex-emtroly.cmd') -PathType Leaf))
-        $codexReadyAndCurrent = ($modSnapNow -and $modSnapNow.CodexCliInstalled -and $codexHasConfigAndShim -and (-not [bool]$modSnapNow.CodexCliNeedsUpgrade))
+        $codexCmpLive = if ($modSnapNow -and $modSnapNow.CodexCliInstalled -and $modSnapNow.CodexCliVersion) {
+          if (Get-Command -Name 'Compare-EmTroLyCodexExtensionVersion' -ErrorAction Ignore) {
+            Compare-EmTroLyCodexExtensionVersion -Current ([string]$modSnapNow.CodexCliVersion) -Target ([string]$liveCodexTarget.Version)
+          } else {
+            Compare-EmTroLyVersion -Current ([string]$modSnapNow.CodexCliVersion) -Target ([string]$liveCodexTarget.Version)
+          }
+        } else { -1 }
+        $codexReadyAndCurrent = ($modSnapNow -and $modSnapNow.CodexCliInstalled -and $codexHasConfigAndShim -and ($codexCmpLive -ge 0))
         if (-not $forceReinstall -and $codexReadyAndCurrent) {
           & $syncCodexConfigAndShortcut
           $cVerTxt = if ($modSnapNow.CodexCliVersion) { " (v$($modSnapNow.CodexCliVersion))" } else { '' }
-          if ($modSnapNow.PSObject.Properties['CodexCliIsHigher'] -and $modSnapNow.CodexCliIsHigher) {
-            Write-SafeStatus "✓ Codex CLI trên máy$cVerTxt cao hơn bản trong Em Trợ Lý — giữ nguyên không cần nâng cấp."
+          if ($codexCmpLive -gt 0) {
+            Write-SafeStatus "✓ Codex CLI trên máy$cVerTxt cao hơn bản mới nhất hiện hành — giữ nguyên không cần nâng cấp."
             $upToDateLabels += "Codex CLI$cVerTxt"
           } else {
-            Write-SafeStatus "✓ Codex CLI đã cài đặt sẵn$cVerTxt — giữ nguyên không cài lại."
+            Write-SafeStatus "✓ Codex CLI đã ở phiên bản mới nhất$cVerTxt — giữ nguyên không cài lại."
             $skippedLabels += 'Codex CLI'
           }
         } else {
           if (-not (Get-Command -Name 'Install-EmTroLyCodexCliFirst' -ErrorAction Ignore)) { throw 'editor-module-missing' }
-          $wantCheckCodexVer = ($forceReinstall -or ($modSnapNow -and [bool]$modSnapNow.CodexCliNeedsUpgrade))
+          $isOfflineModularTest = (-not [string]::IsNullOrEmpty($env:TEST_MODE)) -and [string]::IsNullOrWhiteSpace($env:EMTROLY_CODEX_OPENVSX_URL)
+          $wantCheckCodexVer = (-not $isOfflineModularTest) -or $forceReinstall -or ($modSnapNow -and [bool]$modSnapNow.CodexCliNeedsUpgrade)
           $codexOnlyRes = Install-EmTroLyCodexCliFirst -Settings $settings -PayloadRoot $PayloadRoot -StatusFile $LogFile -EditorJobId $editorJobId -ForceConfigUpdate -CheckLatestVersion:$wantCheckCodexVer
           if (-not $codexOnlyRes.Installed) { throw 'codex-cli-install-failed' }
           if ($wantCheckCodexVer -and $codexOnlyRes.PSObject.Properties['Skipped'] -and $codexOnlyRes.Skipped -and $codexOnlyRes.PSObject.Properties['UpToDate'] -and $codexOnlyRes.UpToDate) {
@@ -964,32 +994,38 @@ requires_openai_auth = true
       }
       if ($wantIde -or $wantExt -or $wantAgyCli) { $stage = 'editor' }
       if ($modSnapNow) {
-        if ($wantIde -and $modSnapNow.AntigravityInstalled -and (-not [bool]$modSnapNow.AntigravityNeedsUpgrade)) {
+        $ideCmpLive = -1
+        if ($modSnapNow.AntigravityInstalled) {
+          if ($modSnapNow.AntigravityIdeVersion -and ($modSnapNow.AntigravityIdeVersion -cne $modSnapNow.AntigravityProductVersion)) {
+            $ideCmpLive = Compare-EmTroLyVersion -Current ([string]$modSnapNow.AntigravityIdeVersion) -Target ([string]$liveIdeTarget.Version)
+          } elseif ($modSnapNow.AntigravityIdeVersion -and ([string]$modSnapNow.AntigravityIdeVersion).StartsWith('2.')) {
+            $ideCmpLive = Compare-EmTroLyVersion -Current ([string]$modSnapNow.AntigravityIdeVersion) -Target ([string]$liveIdeTarget.Version)
+          } elseif ($modSnapNow.AntigravityProductVersion) {
+            $ideCmpLive = Compare-EmTroLyVersion -Current ([string]$modSnapNow.AntigravityProductVersion) -Target ([string]$liveIdeTarget.MinProductVersion)
+          }
+        }
+        if ($wantIde -and $modSnapNow.AntigravityInstalled -and ($ideCmpLive -ge 0)) {
           $dispIdeVer = if ($modSnapNow.AntigravityIdeVersion) { "v$($modSnapNow.AntigravityIdeVersion)" } else { "v$($modSnapNow.AntigravityProductVersion)" }
           if ((Test-Path -LiteralPath $editorInstallerPath -PathType Leaf) -and -not ($modSnapNow.PSObject.Properties['AntigravityCliReady'] -and $modSnapNow.AntigravityCliReady)) {
             $wantAgyCli = $true
           }
           if (-not $wantExt) { & $syncCodexConfigAndShortcut }
-          if (($modSnapNow.PSObject.Properties['AntigravityIsHigher'] -and $modSnapNow.AntigravityIsHigher) -or $forceReinstall) {
-            if ($modSnapNow.PSObject.Properties['AntigravityIsHigher'] -and $modSnapNow.AntigravityIsHigher) {
-              Write-SafeStatus "✓ Antigravity IDE trên máy ($dispIdeVer) cao hơn bản trong Em Trợ Lý (v2.9.0) — đã ở phiên bản mới nhất, giữ nguyên không cần nâng cấp."
+          if (($ideCmpLive -gt 0) -or $forceReinstall) {
+            if ($ideCmpLive -gt 0) {
+              Write-SafeStatus "✓ Antigravity IDE trên máy ($dispIdeVer) cao hơn bản mới nhất hiện hành (v$($liveIdeTarget.Version)) — đã ở phiên bản mới nhất, giữ nguyên không cần nâng cấp."
             } else {
               Write-SafeStatus "✓ Antigravity IDE đã ở phiên bản mới nhất ($dispIdeVer) — giữ nguyên không cần tải lại."
             }
             $upToDateLabels += "Antigravity IDE ($dispIdeVer)"
           } else {
-            Write-SafeStatus "✓ Antigravity IDE đã cài sẵn ($dispIdeVer) — giữ nguyên không cài lại."
+            Write-SafeStatus "✓ Antigravity IDE đã ở phiên bản mới nhất ($dispIdeVer) — giữ nguyên không cài lại."
             $skippedLabels += "Antigravity IDE ($dispIdeVer)"
           }
           $wantIde = $false
         }
         if ($wantExt -and $modSnapNow.CodexExtensionInstalled) {
           $extVerCur = [string]$modSnapNow.CodexExtensionVersion
-          $extTargetNow = if ($forceReinstall -and (Get-Command -Name 'Resolve-EmTroLyCodexVsixTarget' -ErrorAction Ignore)) {
-            [string](Resolve-EmTroLyCodexVsixTarget).Version
-          } else {
-            '26.51111.21308'
-          }
+          $extTargetNow = [string]$liveCodexTarget.Version
           $extCmpNow = if (Get-Command -Name 'Compare-EmTroLyCodexExtensionVersion' -ErrorAction Ignore) {
             Compare-EmTroLyCodexExtensionVersion -Current $extVerCur -Target $extTargetNow
           } else {
@@ -999,13 +1035,13 @@ requires_openai_auth = true
             & $syncCodexConfigAndShortcut
             if ($extCmpNow -gt 0 -or $forceReinstall) {
               if ($extCmpNow -gt 0) {
-                Write-SafeStatus "✓ Codex Extension trên máy (v$extVerCur) cao hơn bản trong Em Trợ Lý — đã ở phiên bản mới nhất, giữ nguyên không cần nâng cấp."
+                Write-SafeStatus "✓ Codex Extension trên máy (v$extVerCur) cao hơn bản mới nhất hiện hành (v$extTargetNow) — đã ở phiên bản mới nhất, giữ nguyên không cần nâng cấp."
               } else {
                 Write-SafeStatus "✓ Codex Extension đã ở phiên bản mới nhất (v$extVerCur) — giữ nguyên không cần tải lại."
               }
               $upToDateLabels += "Codex Extension (v$extVerCur)"
             } else {
-              Write-SafeStatus "✓ Codex Extension đã cài sẵn (v$extVerCur) — giữ nguyên không cài lại."
+              Write-SafeStatus "✓ Codex Extension đã ở phiên bản mới nhất (v$extVerCur) — giữ nguyên không cài lại."
               $skippedLabels += "Codex Extension (v$extVerCur)"
             }
             $wantExt = $false
@@ -1123,8 +1159,25 @@ requires_openai_auth = true
     if (-not $settings.skip_editor) {
       $stage = 'editor'
       $fullModSnap = if (Get-Command -Name 'Get-EmTroLyModularStatus' -ErrorAction Ignore) { Get-EmTroLyModularStatus } else { $null }
-      $ideNeedsWork = (-not $fullModSnap) -or (-not [bool]$fullModSnap.AntigravityInstalled) -or [bool]$fullModSnap.AntigravityNeedsUpgrade
-      $extNeedsWork = (-not $fullModSnap) -or (-not [bool]$fullModSnap.CodexExtensionInstalled) -or [bool]$fullModSnap.CodexExtensionNeedsUpgrade
+      $fullIdeTarget = if (Get-Command -Name 'Resolve-EmTroLyAntigravityIdeTarget' -ErrorAction Ignore) { Resolve-EmTroLyAntigravityIdeTarget } else { [pscustomobject]@{ Version = '2.10.0'; MinProductVersion = '1.107.0' } }
+      $fullExtTarget = if (Get-Command -Name 'Resolve-EmTroLyCodexVsixTarget' -ErrorAction Ignore) { Resolve-EmTroLyCodexVsixTarget } else { [pscustomobject]@{ Version = '26.51215.41732' } }
+      $fullIdeCmp = -1
+      if ($fullModSnap -and $fullModSnap.AntigravityInstalled) {
+        if ($fullModSnap.AntigravityIdeVersion -and (($fullModSnap.AntigravityIdeVersion -cne $fullModSnap.AntigravityProductVersion) -or ([string]$fullModSnap.AntigravityIdeVersion).StartsWith('2.'))) {
+          $fullIdeCmp = Compare-EmTroLyVersion -Current ([string]$fullModSnap.AntigravityIdeVersion) -Target ([string]$fullIdeTarget.Version)
+        } elseif ($fullModSnap.AntigravityProductVersion) {
+          $fullIdeCmp = Compare-EmTroLyVersion -Current ([string]$fullModSnap.AntigravityProductVersion) -Target ([string]$fullIdeTarget.MinProductVersion)
+        }
+      }
+      $fullExtCmp = if ($fullModSnap -and $fullModSnap.CodexExtensionInstalled -and $fullModSnap.CodexExtensionVersion) {
+        if (Get-Command -Name 'Compare-EmTroLyCodexExtensionVersion' -ErrorAction Ignore) {
+          Compare-EmTroLyCodexExtensionVersion -Current ([string]$fullModSnap.CodexExtensionVersion) -Target ([string]$fullExtTarget.Version)
+        } else {
+          Compare-EmTroLyVersion -Current ([string]$fullModSnap.CodexExtensionVersion) -Target ([string]$fullExtTarget.Version)
+        }
+      } else { -1 }
+      $ideNeedsWork = (-not $fullModSnap) -or (-not [bool]$fullModSnap.AntigravityInstalled) -or ($fullIdeCmp -lt 0)
+      $extNeedsWork = (-not $fullModSnap) -or (-not [bool]$fullModSnap.CodexExtensionInstalled) -or ($fullExtCmp -lt 0)
       if (-not $ideNeedsWork -and -not $extNeedsWork) {
         if (Get-Command -Name 'Sync-EmTroLyUserCodexHome' -ErrorAction Ignore) {
           try { [void](Sync-EmTroLyUserCodexHome -ApiKey ([string]$settings.ai_api_key) -Model ([string]$settings.model) -BaseUrl 'https://codex.anhlaptrinh.vn/v1') } catch { }
@@ -1135,7 +1188,7 @@ requires_openai_auth = true
         if (Get-Command -Name 'Install-EmTroLyAltCodexSkillAndGuard' -ErrorAction Ignore) {
           try { Install-EmTroLyAltCodexSkillAndGuard -PayloadRoot $PayloadRoot } catch { }
         }
-        Write-SafeStatus '✓ Antigravity IDE & Codex Extension đã sẵn sàng (bằng hoặc cao hơn bản trong Em Trợ Lý) — giữ nguyên không cài lại.'
+        Write-SafeStatus '✓ Antigravity IDE & Codex Extension đã ở phiên bản mới nhất — giữ nguyên không cài lại.'
         $editorCompletedEarly = $true
       } else {
         $fullEditorMode = if (-not $ideNeedsWork -and $extNeedsWork) { 'extension-only' } else { 'all' }
@@ -1150,7 +1203,7 @@ requires_openai_auth = true
             ai_api_key = [string]$settings.ai_api_key
             job_id     = $editorJobId
           }
-          Invoke-EditorStepWithCodexAutoHeal -EditorSettingsObj $editorSettings -ComponentMode $fullEditorMode
+          Invoke-EditorStepWithCodexAutoHeal -EditorSettingsObj $editorSettings -ComponentMode $fullEditorMode -AllowUpdateExisting
           $editorCompletedEarly = $true
         } catch {
           $deferredEditorError = [string]$_.Exception.Message
@@ -1607,7 +1660,7 @@ requires_openai_auth = true
   if (-not (Test-Path -LiteralPath $pending)) { throw 'invalid-editor-job' }
   $editorSettings = [pscustomobject]@{ model=$job.model; base_url='https://codex.anhlaptrinh.vn/v1'; ai_api_key=$settings.ai_api_key; job_id=$job.id }
   if (Get-Command -Name 'Install-EmTroLyCodexCliFirst' -ErrorAction Ignore) {
-    [void](Install-EmTroLyCodexCliFirst -Settings $editorSettings -PayloadRoot $PayloadRoot -StatusFile $LogFile -EditorJobId $job.id)
+    [void](Install-EmTroLyCodexCliFirst -Settings $editorSettings -PayloadRoot $PayloadRoot -StatusFile $LogFile -EditorJobId $job.id -CheckLatestVersion)
   }
   Invoke-EditorStepWithCodexAutoHeal -EditorSettingsObj $editorSettings
   if (Get-Command -Name 'Install-EmTroLyAppShortcut' -ErrorAction Ignore) {

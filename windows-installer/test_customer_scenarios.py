@@ -922,20 +922,20 @@ Write-Output 'WIZARD_BRAND_NEW_USER_UI_OK'
             for d in (home, local, roaming):
                 d.mkdir(parents=True, exist_ok=True)
 
-            # 1. Seed higher Antigravity IDE (2.10.0 > 2.9.0) + Marketplace Codex Extension (26.1120.50957 > 26.51111.21308)
+            # 1. Seed higher Antigravity IDE (2.11.0 > 2.10.0) + Marketplace Codex Extension (26.1225.50957 > 26.51215.41732)
             ide_dir = local / "Programs/Antigravity IDE"
             (ide_dir / "bin").mkdir(parents=True)
             (ide_dir / "resources/app").mkdir(parents=True)
             (ide_dir / "Antigravity IDE.exe").write_text("exe", encoding="utf-8")
             (ide_dir / "bin/antigravity-ide.cmd").write_text("@echo off\r\n", encoding="utf-8")
             (ide_dir / "resources/app/product.json").write_text(
-                json.dumps({"applicationName": "antigravity-ide", "version": "1.109.0", "ideVersion": "2.10.0"}),
+                json.dumps({"applicationName": "antigravity-ide", "version": "1.109.0", "ideVersion": "2.11.0"}),
                 encoding="utf-8",
             )
-            ext_dir = home / ".antigravity-ide/extensions/openai.chatgpt-26.1120.50957"
+            ext_dir = home / ".antigravity-ide/extensions/openai.chatgpt-26.1225.50957"
             (ext_dir / "bin/windows-x86_64").mkdir(parents=True)
             (ext_dir / "package.json").write_text(
-                json.dumps({"publisher": "openai", "name": "chatgpt", "version": "26.1120.50957"}),
+                json.dumps({"publisher": "openai", "name": "chatgpt", "version": "26.1225.50957"}),
                 encoding="utf-8",
             )
             (ext_dir / "bin/windows-x86_64/codex.exe").write_text("codex", encoding="utf-8")
