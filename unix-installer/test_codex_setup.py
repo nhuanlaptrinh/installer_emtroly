@@ -217,9 +217,17 @@ class UnixCodexSetupTests(unittest.TestCase):
         class MockMetaHandler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 if self.path.endswith("/@openai/codex/latest"):
-                    body = json.dumps({"version": "0.172.0"}).encode("utf-8")
+                    body = json.dumps({"version": "0.180.0"}).encode("utf-8")
                 elif self.path.endswith("/openai/chatgpt/latest"):
-                    body = json.dumps({"version": "26.51120.50957"}).encode("utf-8")
+                    body = json.dumps({"version": "26.51225.50957"}).encode("utf-8")
+                elif "/api/update/" in self.path:
+                    body = json.dumps(
+                        {
+                            "productVersion": "1.107.0",
+                            "sha256hash": "67efd77fb1883f59c56b54394155fb0c8116d4cc57419214a6bb43a77675d0dd",
+                            "url": f"http://127.0.0.1:{self.server.server_port}/antigravity/stable/2.11.0-999999999/darwin-arm/Antigravity%20IDE.zip",
+                        }
+                    ).encode("utf-8")
                 else:
                     self.send_response(404)
                     self.end_headers()
@@ -252,14 +260,14 @@ class UnixCodexSetupTests(unittest.TestCase):
                 npm_pkg = codex_setup.data_root(home) / "codex-cli/node_modules/@openai/codex/package.json"
                 npm_bin.parent.mkdir(parents=True, exist_ok=True)
                 npm_pkg.parent.mkdir(parents=True, exist_ok=True)
-                npm_bin.write_text("#!/bin/sh\necho codex-cli 0.172.0\n", encoding="utf-8")
+                npm_bin.write_text("#!/bin/sh\necho codex-cli 0.180.0\n", encoding="utf-8")
                 npm_bin.chmod(0o755)
-                npm_pkg.write_text(json.dumps({"version": "0.172.0"}), encoding="utf-8")
+                npm_pkg.write_text(json.dumps({"version": "0.180.0"}), encoding="utf-8")
 
-                ext_dir = home / ".antigravity-ide/extensions/openai.chatgpt-26.51120.50957"
+                ext_dir = home / ".antigravity-ide/extensions/openai.chatgpt-26.51225.50957"
                 (ext_dir / "bin/darwin-arm64").mkdir(parents=True, exist_ok=True)
                 (ext_dir / "package.json").write_text(
-                    json.dumps({"publisher": "openai", "name": "chatgpt", "version": "26.51120.50957"}),
+                    json.dumps({"publisher": "openai", "name": "chatgpt", "version": "26.51225.50957"}),
                     encoding="utf-8",
                 )
 
@@ -268,6 +276,7 @@ class UnixCodexSetupTests(unittest.TestCase):
                     "EMTROLY_ANTIGRAVITY_CLI": str(fake_ide),
                     "EMTROLY_CODEX_NPM_LATEST_URL": f"http://127.0.0.1:{port}/@openai/codex/latest",
                     "EMTROLY_CODEX_OPENVSX_URL": f"http://127.0.0.1:{port}/api/openai/chatgpt/latest",
+                    "EMTROLY_ANTIGRAVITY_IDE_UPDATE_URL": f"http://127.0.0.1:{port}/api/update/darwin-arm64/stable/0000000000000000000000000000000000000000",
                 }
                 calls = []
 
@@ -298,7 +307,11 @@ class UnixCodexSetupTests(unittest.TestCase):
                         f"Expected zero npm/@openai/codex or --install-extension calls when up to date, got: {calls}",
                     )
 
-                    # 2. Downgrade codex-cli (0.169.0) & extension (26.51111.21308) -> triggers both installs cleanly
+                    ide_target = codex_setup.fetch_latest_antigravity_ide_target(sys_name="Darwin", arch="arm64")
+                    self.assertEqual(ide_target["version"], "2.11.0")
+                    self.assertTrue(ide_target["remote_resolved"])
+
+                    # 2. Downgrade codex-cli (0.169.0) & extension (26.51111.21308) -> triggers both installs cleanly even WITHOUT force_reinstall
                     npm_pkg.write_text(json.dumps({"version": "0.169.0"}), encoding="utf-8")
                     (ext_dir / "package.json").write_text(
                         json.dumps({"publisher": "openai", "name": "chatgpt", "version": "26.51111.21308"}),
@@ -308,7 +321,7 @@ class UnixCodexSetupTests(unittest.TestCase):
                         ["codex-cli", "codex-extension"],
                         ai_vals,
                         source,
-                        force_reinstall=True,
+                        force_reinstall=False,
                     )
                     self.assertFalse(res_upg["codex"]["skipped"])
                     self.assertFalse(res_upg["codex_extension"]["skipped"])
@@ -360,7 +373,7 @@ class UnixCodexSetupTests(unittest.TestCase):
             self.assertTrue((rt_higher / "package.json").is_file())
 
             self.assertGreater(
-                codex_setup.compare_codex_extension_versions("26.1120.50957", "26.51111.21308"),
+                codex_setup.compare_codex_extension_versions("26.1225.50957", "26.51215.41732"),
                 0,
             )
 

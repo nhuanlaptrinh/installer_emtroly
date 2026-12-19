@@ -664,19 +664,27 @@ def install_components(components, values, source, progress=lambda message: None
     mod_status = codex_setup.get_modular_status(home, preferred_member=member_name)
 
     if "codex-cli" in ordered:
-        if not force_reinstall and mod_status.get("codex_cli", {}).get("installed"):
+        codex_st = mod_status.get("codex_cli", {})
+        cur_codex_ver = str(codex_st.get("version") or "").strip()
+        latest_npm_ver = codex_setup.fetch_latest_npm_codex_version()
+        codex_needs_upg = bool(
+            codex_st.get("installed")
+            and latest_npm_ver
+            and (not cur_codex_ver or codex_setup.compare_versions(cur_codex_ver, latest_npm_ver) < 0)
+        )
+        if not force_reinstall and codex_st.get("installed") and not codex_needs_upg:
             codex_setup.install_alt_codex_skill_and_guard(home, source=source)
-            progress("✓ Codex CLI đã có sẵn trên máy — bỏ qua không cài lại.")
-            results["codex"] = {"installed": True, "skipped": True, "reason": "already-installed"}
+            progress("✓ Codex CLI đã ở phiên bản mới nhất trên máy — bỏ qua không cài lại.")
+            results["codex"] = {"installed": True, "skipped": True, "up_to_date": True, "version": cur_codex_ver, "reason": "already-installed"}
             results["skipped"].append("codex-cli")
         else:
-            progress("Phần 1 · Đang chuẩn bị Node.js và kiểm tra/cài đặt Codex CLI riêng...")
+            progress("Phần 1 · Đang chuẩn bị Node.js và kiểm tra/cập nhật Codex CLI mới nhất...")
             node_pair = dependencies.install_node(dependency_root)
             prev_force = os.environ.get("EMTROLY_FORCE_CODEX_INSTALL")
             try:
                 os.environ["EMTROLY_FORCE_CODEX_INSTALL"] = "1"
                 c_info = codex_setup.install_codex_cli_first(
-                    values_checked, home, node_pair[0], node_pair[1], progress=progress, check_latest=bool(force_reinstall)
+                    values_checked, home, node_pair[0], node_pair[1], progress=progress, check_latest=True
                 )
             finally:
                 if prev_force is None:
@@ -691,33 +699,48 @@ def install_components(components, values, source, progress=lambda message: None
 
     if "antigravity-ide" in ordered:
         ide_st = mod_status.get("antigravity_ide", {})
-        if ide_st.get("installed") and not ide_st.get("needs_upgrade"):
-            if ide_st.get("is_higher"):
-                progress(f"✓ Antigravity IDE trên máy (v{ide_st.get('version')}) cao hơn bản trong Em Trợ Lý — giữ nguyên không cần nâng cấp.")
+        live_ide_target = codex_setup.fetch_latest_antigravity_ide_target()
+        live_ide_ver = str(live_ide_target.get("version") or codex_setup.TARGET_ANTIGRAVITY_IDE_VERSION)
+        cur_ide_ver = str(ide_st.get("version") or "").strip()
+        live_ide_needs_upg = bool(
+            ide_st.get("installed")
+            and cur_ide_ver
+            and codex_setup.compare_versions(cur_ide_ver, live_ide_ver) < 0
+        )
+        if ide_st.get("installed") and not ide_st.get("needs_upgrade") and not live_ide_needs_upg:
+            if cur_ide_ver and codex_setup.compare_versions(cur_ide_ver, live_ide_ver) > 0:
+                progress(f"✓ Antigravity IDE trên máy (v{cur_ide_ver}) cao hơn bản mới nhất hiện hành (v{live_ide_ver}) — giữ nguyên không cần nâng cấp.")
             else:
-                progress("✓ Antigravity IDE đã có sẵn trên máy — giữ nguyên không cài lại.")
-            results["antigravity_ide"] = {"installed": True, "skipped": True, "up_to_date": True, "version": ide_st.get("version", ""), "reason": "already-installed"}
+                progress("✓ Antigravity IDE đã ở phiên bản mới nhất trên máy — giữ nguyên không cài lại.")
+            results["antigravity_ide"] = {"installed": True, "skipped": True, "up_to_date": True, "version": cur_ide_ver, "target_version": live_ide_ver, "reason": "already-installed"}
             results["skipped"].append("antigravity-ide")
         else:
-            progress("Phần 2 · Đang kiểm tra Antigravity IDE chuẩn trên máy...")
-            ide_res = codex_setup.install_antigravity_ide_only(values_checked, home, progress=progress)
+            progress("Phần 2 · Đang kiểm tra/cập nhật Antigravity IDE mới nhất...")
+            ide_res = codex_setup.install_antigravity_ide_only(values_checked, home, progress=progress, check_latest=True)
             results["antigravity_ide"] = ide_res
             if ide_res.get("skipped"):
                 results["skipped"].append("antigravity-ide")
 
     if "codex-extension" in ordered:
         ext_st = mod_status.get("codex_extension", {})
-        if not force_reinstall and ext_st.get("installed") and not ext_st.get("needs_upgrade"):
+        live_ext_ver = codex_setup.fetch_latest_codex_extension_version()
+        cur_ext_ver = str(ext_st.get("version") or "").strip()
+        live_ext_needs_upg = bool(
+            ext_st.get("installed")
+            and cur_ext_ver
+            and codex_setup.compare_codex_extension_versions(cur_ext_ver, live_ext_ver) < 0
+        )
+        if not force_reinstall and ext_st.get("installed") and not ext_st.get("needs_upgrade") and not live_ext_needs_upg:
             codex_setup.patch_codex_extension_compatibility(home)
             codex_setup.install_alt_codex_skill_and_guard(home, source=source)
-            if ext_st.get("is_higher"):
-                progress(f"✓ Codex Extension trên máy (v{ext_st.get('version')}) cao hơn bản trong Em Trợ Lý — giữ nguyên không cần nâng cấp.")
+            if cur_ext_ver and codex_setup.compare_codex_extension_versions(cur_ext_ver, live_ext_ver) > 0:
+                progress(f"✓ Codex Extension trên máy (v{cur_ext_ver}) cao hơn bản mới nhất hiện hành — giữ nguyên không cần nâng cấp.")
             else:
-                progress("✓ Codex Extension đã có sẵn trên máy — giữ nguyên không cài lại.")
-            results["codex_extension"] = {"configured": True, "installed": True, "skipped": True, "up_to_date": True, "version": ext_st.get("version", ""), "reason": "already-installed"}
+                progress("✓ Codex Extension đã ở phiên bản mới nhất trên máy — giữ nguyên không cài lại.")
+            results["codex_extension"] = {"configured": True, "installed": True, "skipped": True, "up_to_date": True, "version": cur_ext_ver, "target_version": live_ext_ver, "reason": "already-installed"}
             results["skipped"].append("codex-extension")
         else:
-            progress("Phần 3 · Đang kiểm tra/cài đặt Codex Extension trong Antigravity IDE chuẩn...")
+            progress("Phần 3 · Đang kiểm tra/cài đặt Codex Extension mới nhất trong Antigravity IDE...")
             ext_res = codex_setup.install_codex_extension_only(values_checked, home, progress=progress)
             results["codex_extension"] = ext_res
             if ext_res.get("skipped"):

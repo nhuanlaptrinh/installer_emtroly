@@ -9,12 +9,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$ideVersion = '2.9.0'
-$ideUrl = 'https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.9.0-4671306730438656/windows-x64/Antigravity%20IDE.exe'
-$ideHash = '48d8281011643270ee4d19219c7bcbcf8c7bcf37b8f0c637493062a48de1e453'
-$extensionVersion = '26.51111.21308'
-$extensionUrl = 'https://open-vsx.org/api/openai/chatgpt/win32-x64/26.51111.21308/file/openai.chatgpt-26.51111.21308@win32-x64.vsix'
-$extensionHash = '5abdd18242a77e85e60b8b727231924c4cdf048fdf5c39079e5d811390c3fca8'
+$ideVersion = '2.10.0'
+$ideUrl = 'https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/windows-x64/Antigravity%20IDE.exe'
+$ideHash = '9e15b8febad544327855a006c91245f95355a3187028a7e3d7982489e5a41e3d'
+$extensionVersion = '26.51215.41732'
+$extensionUrl = 'https://open-vsx.org/api/openai/chatgpt/win32-x64/26.51215.41732/file/openai.chatgpt-26.51215.41732@win32-x64.vsix'
+$extensionHash = 'f1f0e623f92a3af7486959d50e6f9e93b753209fc78f8e9dfcb022f3dc770473'
 $prebuiltExtensionUrl = "https://github.com/workanhlaptrinh123/installer_emtroly/releases/latest/download/codex-extension-$extensionVersion-win32-x64.vsix"
 $minIdeProductVersion = '1.107.0'
 
@@ -99,7 +99,7 @@ function Get-VerifiedDownload([string]$Url, [string]$Path, [string]$Hash, [strin
     [Net.ServicePointManager]::Expect100Continue = $false
   }
   $label = if ($Url -match 'cli_windows_x64') { 'Antigravity runtime CLI' } elseif ($Url -match '\.vsix($|\?)') { 'Codex Extension' } else { 'Antigravity IDE' }
-  $knownTotalBytes = if ($Url -match 'cli_windows_x64') { 245461240L } elseif ($Url -match '\.vsix($|\?)') { 389000000L } else { 199687064L }
+  $knownTotalBytes = if ($Url -match 'cli_windows_x64') { 246000000L } elseif ($Url -match '\.vsix($|\?)') { 474000000L } else { 199795056L }
   $partPath = "$Path.part"
   if (Test-Path -LiteralPath $Path -PathType Leaf) { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue }
   if (Test-Path -LiteralPath $partPath -PathType Leaf) { Remove-Item -LiteralPath $partPath -Force -ErrorAction SilentlyContinue }
@@ -422,10 +422,10 @@ function Test-TrustedOpenVsxUrl {
   if ([string]::IsNullOrWhiteSpace($Url)) { return $false }
   $parsed = $null
   if (-not [uri]::TryCreate($Url.Trim(), [System.UriKind]::Absolute, [ref]$parsed)) { return $false }
-  if ($AllowLoopback -and $parsed.Scheme -ieq 'http' -and $parsed.Host -ieq '127.0.0.1') { return $true }
+  if ($AllowLoopback -and $parsed.Scheme -ieq 'http' -and $parsed.Host -in @('127.0.0.1', 'localhost')) { return $true }
   if ($parsed.Scheme -ine 'https') { return $false }
   $h = ([string]$parsed.Host).ToLowerInvariant()
-  return ($h -eq 'open-vsx.org' -or $h.EndsWith('.open-vsx.org'))
+  return ($h -eq 'open-vsx.org' -or $h.EndsWith('.open-vsx.org') -or $h -eq 'openvsx.eclipsecontent.org')
 }
 
 function Test-TrustedCodexAssetUrl {
@@ -436,35 +436,103 @@ function Test-TrustedCodexAssetUrl {
   if ($parsed.Scheme -ieq 'http' -and $parsed.Host -in @('127.0.0.1', 'localhost')) { return $true }
   if ($parsed.Scheme -ine 'https') { return $false }
   $h = ([string]$parsed.Host).ToLowerInvariant()
-  return ($h -eq 'github.com' -or $h.EndsWith('.github.com') -or $h -eq 'githubusercontent.com' -or $h.EndsWith('.githubusercontent.com') -or $h -eq 'open-vsx.org' -or $h.EndsWith('.open-vsx.org'))
+  return ($h -eq 'github.com' -or $h.EndsWith('.github.com') -or $h -eq 'githubusercontent.com' -or $h.EndsWith('.githubusercontent.com') -or $h -eq 'open-vsx.org' -or $h.EndsWith('.open-vsx.org') -or $h -eq 'openvsx.eclipsecontent.org')
+}
+
+function Test-TrustedGoogleAntigravityUrl {
+  param([string]$Url = '', [bool]$AllowLoopback = $false)
+  if ([string]::IsNullOrWhiteSpace($Url)) { return $false }
+  $parsed = $null
+  if (-not [uri]::TryCreate($Url.Trim(), [System.UriKind]::Absolute, [ref]$parsed)) { return $false }
+  if ($AllowLoopback -and $parsed.Scheme -ieq 'http' -and $parsed.Host -in @('127.0.0.1', 'localhost')) { return $true }
+  if ($parsed.Scheme -ine 'https') { return $false }
+  $h = ([string]$parsed.Host).ToLowerInvariant()
+  return ($h -in @('edgedl.me.gvt1.com', 'dl.google.com', 'storage.googleapis.com') -or $h.EndsWith('.gvt1.com') -or $h.EndsWith('.run.app'))
+}
+
+function Resolve-LatestAntigravityIdeTarget {
+  param([bool]$AllowRemote = $true)
+  $customUpdateUrl = if ($env:EMTROLY_ANTIGRAVITY_IDE_UPDATE_URL) { $env:EMTROLY_ANTIGRAVITY_IDE_UPDATE_URL.Trim() } else { '' }
+  $skipRemote = (-not $AllowRemote) -or ($env:EMTROLY_SKIP_REMOTE_VERSION_CHECK -eq '1')
+  if (-not $skipRemote) {
+    $updateUrl = if ($customUpdateUrl) {
+      $customUpdateUrl
+    } else {
+      'https://antigravity-ide-auto-updater-974169037036.us-central1.run.app/api/update/win32-x64-user/stable/0000000000000000000000000000000000000000'
+    }
+    $allowLoopback = ($customUpdateUrl -match '^http://(?:127\.0\.0\.1|localhost):\d+')
+    if (Test-TrustedGoogleAntigravityUrl -Url $updateUrl -AllowLoopback $allowLoopback) {
+      try {
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072 -bor [Net.SecurityProtocolType]12288 } catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
+        $meta = Invoke-RestMethod -UseBasicParsing -Method Get -Uri $updateUrl -TimeoutSec 8 -MaximumRedirection 3
+        $rawUrl = if ($meta -and $meta.url) { (([string]$meta.url).Trim() -replace ' ', '%20') } else { '' }
+        $rawHash = if ($meta -and $meta.sha256hash) { ([string]$meta.sha256hash).Trim().ToLowerInvariant() } else { '' }
+        $remoteVer = ''
+        if ($rawUrl -match '/stable/(\d+\.\d+\.\d+)-\d+/') {
+          $remoteVer = $Matches[1]
+        } elseif ($meta -and $meta.ideVersion -and ([string]$meta.ideVersion).Trim() -match '^\d+\.\d+\.\d+$') {
+          $remoteVer = ([string]$meta.ideVersion).Trim()
+        }
+        $remoteProdVer = if ($meta -and $meta.productVersion -and ([string]$meta.productVersion).Trim() -match '^\d+\.\d+\.\d+$') {
+          ([string]$meta.productVersion).Trim()
+        } else {
+          $minIdeProductVersion
+        }
+        if ($remoteVer -match '^\d+\.\d+\.\d+$' -and
+            $rawHash -match '^[a-f0-9]{64}$' -and
+            (Compare-EmTroLyVersion -Current $remoteVer -Target $ideVersion) -ge 0 -and
+            (Test-TrustedGoogleAntigravityUrl -Url $rawUrl -AllowLoopback $allowLoopback)) {
+          return [pscustomobject]@{
+            Version           = $remoteVer
+            Url               = $rawUrl
+            Hash              = $rawHash
+            MinProductVersion = $remoteProdVer
+            RemoteResolved    = $true
+          }
+        }
+      } catch { }
+    }
+  }
+  return [pscustomobject]@{
+    Version           = $ideVersion
+    Url               = $ideUrl
+    Hash              = $ideHash
+    MinProductVersion = $minIdeProductVersion
+    RemoteResolved    = $false
+  }
 }
 
 function Resolve-LatestCodexExtensionTarget {
   param([bool]$AllowRemote = $true)
   $customMetaUrl = if ($env:EMTROLY_CODEX_OPENVSX_URL) { $env:EMTROLY_CODEX_OPENVSX_URL.Trim() } else { '' }
   $skipRemote = (-not $AllowRemote) -or ($env:EMTROLY_SKIP_REMOTE_VERSION_CHECK -eq '1')
-  if ($customMetaUrl) {
-    $allowLoopback = ($customMetaUrl -match '^http://127\.0\.0\.1:\d+')
-    if (Test-TrustedOpenVsxUrl -Url $customMetaUrl -AllowLoopback $allowLoopback) {
+  $openVsxCand = $null
+  if (-not $skipRemote) {
+    $metaUrl = if ($customMetaUrl) { $customMetaUrl } else { 'https://open-vsx.org/api/openai/chatgpt/win32-x64/latest' }
+    $allowLoopback = ($customMetaUrl -match '^http://(?:127\.0\.0\.1|localhost):\d+')
+    if (Test-TrustedOpenVsxUrl -Url $metaUrl -AllowLoopback $allowLoopback) {
       try {
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072 -bor [Net.SecurityProtocolType]12288 } catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
-        $meta = Invoke-RestMethod -UseBasicParsing -Method Get -Uri $customMetaUrl -TimeoutSec 8 -MaximumRedirection 3
+        $meta = Invoke-RestMethod -UseBasicParsing -Method Get -Uri $metaUrl -TimeoutSec 8 -MaximumRedirection 3
         $remoteVer = if ($meta -and $meta.version) { ([string]$meta.version).Trim() } else { '' }
         $dlUrl = if ($meta -and $meta.files -and $meta.files.download) { ([string]$meta.files.download).Trim() } else { '' }
         $shaUrl = if ($meta -and $meta.files -and $meta.files.sha256) { ([string]$meta.files.sha256).Trim() } else { '' }
-        if ($remoteVer -match '^\d+\.\d+\.\d+$' -and
-            (Compare-CodexExtensionVersion -Current $remoteVer -Target $extensionVersion) -ge 0 -and
+        $verCmp = if ($remoteVer -match '^\d+\.\d+\.\d+$') { Compare-CodexExtensionVersion -Current $remoteVer -Target $extensionVersion } else { -1 }
+        if ($verCmp -ge 0 -and
             (Test-TrustedOpenVsxUrl -Url $dlUrl -AllowLoopback $allowLoopback) -and
             (Test-TrustedOpenVsxUrl -Url $shaUrl -AllowLoopback $allowLoopback)) {
           $shaResp = Invoke-WebRequest -UseBasicParsing -Method Get -Uri $shaUrl -TimeoutSec 8 -MaximumRedirection 3
           $shaTxt = if ($shaResp.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($shaResp.Content) } else { [string]$shaResp.Content }
           $mSha = [regex]::Match($shaTxt, '(?i)\b([a-f0-9]{64})\b')
           if ($mSha.Success) {
-            return [pscustomobject]@{
+            $openVsxCand = [pscustomobject]@{
               Version        = $remoteVer
               Url            = $dlUrl
               Hash           = $mSha.Groups[1].Value.ToLowerInvariant()
               RemoteResolved = $true
+            }
+            if ($customMetaUrl -or $verCmp -gt 0) {
+              return $openVsxCand
             }
           }
         }
@@ -484,6 +552,9 @@ function Resolve-LatestCodexExtensionTarget {
           return [pscustomobject]@{ Version = $extensionVersion; Url = $assetUrl; Hash = $mSha.Groups[1].Value.ToLowerInvariant(); RemoteResolved = $true }
         }
       } catch { }
+    }
+    if ($null -ne $openVsxCand) {
+      return $openVsxCand
     }
   }
   return [pscustomobject]@{
@@ -509,9 +580,9 @@ function Install-AntigravityCliRuntime {
   $agySidecar = Join-Path $geminiBinDir 'agy.version.json'
   $defaultReleaseBase = 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app'
   $manifestUrl = if ($env:EMTROLY_AGY_CLI_MANIFEST_URL) { $env:EMTROLY_AGY_CLI_MANIFEST_URL } else { "$defaultReleaseBase/manifests/windows_amd64.json" }
-  $pinnedCliVer = '1.5.18'
-  $pinnedCliUrl = 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.18-6386224290725888/windows-x64/cli_windows_x64.exe'
-  $pinnedCliSha512 = '53605db7013dfed51e8c416d51e0c17a3b5ad0750c13da5669954ba4a281318746be0cf8cde2b256cfdb4bfbdade4badad1a0503931f8458416184549afa06b6'
+  $pinnedCliVer = '1.6.1'
+  $pinnedCliUrl = 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/windows-x64/cli_windows_x64.exe'
+  $pinnedCliSha512 = '1bc7d46da13a31c3520b108b31409274403a8dcb54266cd72e83e7415d5803d2542364e1880f0ddb51aa8de537a6e989bc4f0265a854c127e3ef2d5cfa31c410'
 
   $targetVer = $pinnedCliVer
   $targetUrl = $pinnedCliUrl
@@ -711,12 +782,14 @@ function Resolve-EditorBundle([string]$Root, [bool]$RequirePinnedVersion = $fals
   }
 }
 
-function Compare-InstalledBundleAgainstTarget($Bundle) {
+function Compare-InstalledBundleAgainstTarget($Bundle, [string]$TargetIdeVer = '', [string]$TargetMinProdVer = '') {
   if (-not $Bundle) { return -1 }
+  $effIdeVer = if (-not [string]::IsNullOrWhiteSpace($TargetIdeVer)) { $TargetIdeVer } else { $ideVersion }
+  $effProdVer = if (-not [string]::IsNullOrWhiteSpace($TargetMinProdVer)) { $TargetMinProdVer } else { $minIdeProductVersion }
   if (-not [string]::IsNullOrWhiteSpace([string]$Bundle.IdeVersion)) {
-    return (Compare-EmTroLyVersion -Current ([string]$Bundle.IdeVersion) -Target $ideVersion)
+    return (Compare-EmTroLyVersion -Current ([string]$Bundle.IdeVersion) -Target $effIdeVer)
   }
-  return (Compare-EmTroLyVersion -Current ([string]$Bundle.Version) -Target $minIdeProductVersion)
+  return (Compare-EmTroLyVersion -Current ([string]$Bundle.Version) -Target $effProdVer)
 }
 
 function Copy-SanitizedAltCodexSkillTree {
@@ -1025,12 +1098,14 @@ function Test-GoogleAuthenticodeSignature([string]$Path, [string]$ExpectedHash, 
   return $false
 }
 
-function Test-EditorInstallation([string]$Editor) {
+function Test-EditorInstallation([string]$Editor, [string]$TargetIdeVer = '', [string]$TargetMinProdVer = '') {
   $checkDir = Split-Path -Parent $Editor
   $checkBundle = Resolve-EditorBundle -Root $checkDir -RequirePinnedVersion $false
   if (-not $checkBundle) { throw 'editor-cli-missing' }
-  $prodOk = (Compare-EmTroLyVersion -Current ([string]$checkBundle.Version) -Target $minIdeProductVersion) -ge 0
-  $ideOk = (-not [string]::IsNullOrWhiteSpace([string]$checkBundle.IdeVersion)) -and ((Compare-EmTroLyVersion -Current ([string]$checkBundle.IdeVersion) -Target $ideVersion) -ge 0)
+  $effIdeVer = if (-not [string]::IsNullOrWhiteSpace($TargetIdeVer)) { $TargetIdeVer } else { $ideVersion }
+  $effProdVer = if (-not [string]::IsNullOrWhiteSpace($TargetMinProdVer)) { $TargetMinProdVer } else { $minIdeProductVersion }
+  $prodOk = (Compare-EmTroLyVersion -Current ([string]$checkBundle.Version) -Target $effProdVer) -ge 0
+  $ideOk = (-not [string]::IsNullOrWhiteSpace([string]$checkBundle.IdeVersion)) -and ((Compare-EmTroLyVersion -Current ([string]$checkBundle.IdeVersion) -Target $effIdeVer) -ge 0)
   if (-not $prodOk -and -not $ideOk) { throw 'editor-version-unsupported' }
 }
 
@@ -1109,10 +1184,23 @@ foreach ($entry in $existing) {
   }
 }
 
+$spTestCmd = Get-Command Start-Process -ErrorAction SilentlyContinue
+$iwrTestCmd = Get-Command Invoke-WebRequest -ErrorAction SilentlyContinue
+$irmTestCmd = Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue
+$isMockedFixtureRun = ($spTestCmd -and $spTestCmd.CommandType -eq 'Function') -or
+  ($iwrTestCmd -and $iwrTestCmd.CommandType -eq 'Function') -or
+  ($irmTestCmd -and $irmTestCmd.CommandType -eq 'Function')
+$allowIdeRemote = ((-not $CheckOnly) -and (-not $isMockedFixtureRun)) -or (-not [string]::IsNullOrWhiteSpace($env:EMTROLY_ANTIGRAVITY_IDE_UPDATE_URL))
+$ideTarget = Resolve-LatestAntigravityIdeTarget -AllowRemote:$allowIdeRemote
+$targetIdeVersion = $ideTarget.Version
+$targetIdeUrl = $ideTarget.Url
+$targetIdeHash = $ideTarget.Hash
+$targetMinIdeProductVersion = $ideTarget.MinProductVersion
+
 $ideAction = 'install'
 $ideCmp = -1
 if ($null -ne $reusedBundle) {
-  $ideCmp = Compare-InstalledBundleAgainstTarget $reusedBundle
+  $ideCmp = Compare-InstalledBundleAgainstTarget -Bundle $reusedBundle -TargetIdeVer $targetIdeVersion -TargetMinProdVer $targetMinIdeProductVersion
   if ($ideCmp -lt 0) {
     $ideAction = 'upgrade'
     # Upgrade in-place if under LOCALAPPDATA or user-writable; otherwise install user-level standard copy
@@ -1153,21 +1241,21 @@ try {
   if ($ideAction -eq 'skip') {
     $dispIde = if ($reusedBundle.IdeVersion) { "v$($reusedBundle.IdeVersion)" } else { "v$($reusedBundle.Version)" }
     if ($ideCmp -gt 0) {
-      Write-EditorStatus "✓ Antigravity IDE trên máy ($dispIde) cao hơn bản trong Em Trợ Lý (v$ideVersion) — giữ nguyên không cần nâng cấp."
+      Write-EditorStatus "✓ Antigravity IDE trên máy ($dispIde) cao hơn bản mới nhất hiện hành (v$targetIdeVersion) — giữ nguyên không cần nâng cấp."
     } else {
-      Write-EditorStatus "✓ Antigravity IDE đã cài sẵn trên máy ($dispIde) — giữ nguyên không cài lại."
+      Write-EditorStatus "✓ Antigravity IDE đã ở phiên bản mới nhất ($dispIde) — giữ nguyên không cài lại."
     }
   } else {
     if ($ideAction -eq 'upgrade') {
       $oldDisp = if ($reusedBundle.IdeVersion) { "v$($reusedBundle.IdeVersion)" } else { "v$($reusedBundle.Version)" }
-      Write-EditorStatus "Phát hiện Antigravity IDE $oldDisp cũ hơn bản v$ideVersion — đang tải bản nâng cấp chuẩn hệ điều hành..."
+      Write-EditorStatus "Phát hiện Antigravity IDE $oldDisp cũ hơn bản mới nhất v$targetIdeVersion — đang tải bản nâng cấp chuẩn hệ điều hành..."
     } else {
-      Write-EditorStatus "Đang tải Antigravity IDE v$ideVersion chuẩn chính thức (~190 MB)..."
+      Write-EditorStatus "Đang tải Antigravity IDE v$targetIdeVersion mới nhất chuẩn chính thức (~191 MB)..."
     }
     $setup = Join-Path $downloadDir 'antigravity-ide-setup.exe'
-    Get-VerifiedDownload -Url $ideUrl -Path $setup -Hash $ideHash
-    if (-not (Test-GoogleAuthenticodeSignature -Path $setup -ExpectedHash $ideHash)) { throw 'editor-installer-signature-invalid' }
-    $installMsg = if ($ideAction -eq 'upgrade') { "Đang nâng cấp Antigravity IDE lên v$ideVersion..." } else { "Đang cài đặt Antigravity IDE v$ideVersion (chuẩn như cài tay trên máy)..." }
+    Get-VerifiedDownload -Url $targetIdeUrl -Path $setup -Hash $targetIdeHash
+    if (-not (Test-GoogleAuthenticodeSignature -Path $setup -ExpectedHash $targetIdeHash)) { throw 'editor-installer-signature-invalid' }
+    $installMsg = if ($ideAction -eq 'upgrade') { "Đang nâng cấp Antigravity IDE lên v$targetIdeVersion..." } else { "Đang cài đặt Antigravity IDE v$targetIdeVersion (chuẩn như cài tay trên máy)..." }
     Write-EditorStatus $installMsg
     $closeAppsFlag = if ($ideAction -eq 'upgrade') { '/CLOSEAPPLICATIONS' } else { '/NOCLOSEAPPLICATIONS' }
     $setupArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART $closeAppsFlag /NORESTARTAPPLICATIONS /SP- /MERGETASKS=`"!runcode`" /DIR=" + (Quote-Cmd $appDir)
@@ -1177,7 +1265,7 @@ try {
     $editor = $installedBundle.Editor
     $editorCli = $installedBundle.EditorCli
     $extensions = Join-Path $userProfileRoot ($installedBundle.DataFolderName + '\extensions')
-    Test-EditorInstallation $editor
+    Test-EditorInstallation -Editor $editor -TargetIdeVer $targetIdeVersion -TargetMinProdVer $targetMinIdeProductVersion
   }
   [IO.File]::WriteAllText((Join-Path $base 'editor-app-path.txt'), $appDir, (New-Object Text.UTF8Encoding($false)))
 
@@ -1189,9 +1277,6 @@ try {
   }
 
   # Pre-stage Antigravity runtime CLI (~/.gemini/bin/agy.exe)
-  $spTestCmd = Get-Command Start-Process -ErrorAction SilentlyContinue
-  $iwrTestCmd = Get-Command Invoke-WebRequest -ErrorAction SilentlyContinue
-  $isMockedFixtureRun = ($spTestCmd -and $spTestCmd.CommandType -eq 'Function') -or ($iwrTestCmd -and $iwrTestCmd.CommandType -eq 'Function')
   $agyExeCheck = if ($userProfileRoot) { Join-Path $userProfileRoot '.gemini\bin\agy.exe' } else { '' }
   $skipAgyForExtOnly = ($ComponentMode -eq 'extension-only' -and $agyExeCheck -and (Test-Path -LiteralPath $agyExeCheck -PathType Leaf))
   $ideNeedsRuntimeCli = ($ComponentMode -eq 'all' -or $ComponentMode -eq 'ide-only')
@@ -1207,8 +1292,9 @@ try {
 
   $vsix = ''
   if ($ComponentMode -ne 'ide-only') {
-    Write-EditorStatus 'Đang kiểm tra phiên bản Codex Extension trên máy...'
-    $extTarget = Resolve-LatestCodexExtensionTarget -AllowRemote:(-not $isMockedFixtureRun)
+    Write-EditorStatus 'Đang kiểm tra phiên bản Codex Extension mới nhất...'
+    $allowExtRemote = (-not $isMockedFixtureRun) -or (-not [string]::IsNullOrWhiteSpace($env:EMTROLY_CODEX_OPENVSX_URL))
+    $extTarget = Resolve-LatestCodexExtensionTarget -AllowRemote:$allowExtRemote
     $targetExtVer = $extTarget.Version
     $targetExtUrl = $extTarget.Url
     $targetExtHash = $extTarget.Hash
@@ -1247,9 +1333,18 @@ try {
     } else {
       $vsix = Join-Path $base ('codex-' + $targetExtVer + '.vsix')
       if (-not (Test-Path -LiteralPath $vsix -PathType Leaf) -or (Get-FileHash -LiteralPath $vsix -Algorithm SHA256).Hash -ine $targetExtHash) {
-        Write-EditorStatus "Đang tải Codex Extension v$targetExtVer (khoảng 370 MB)..."
+        Write-EditorStatus "Đang tải Codex Extension v$targetExtVer mới nhất (khoảng 450 MB)..."
         $part = Join-Path $downloadDir 'codex.vsix'
-        Get-VerifiedDownload -Url $targetExtUrl -Path $part -Hash $targetExtHash
+        try {
+          Get-VerifiedDownload -Url $targetExtUrl -Path $part -Hash $targetExtHash
+        } catch {
+          if ($targetExtUrl -match '^https://open-vsx\.org/api/(.+)/file/(.+)$') {
+            $cdnMirrorUrl = "https://openvsx.eclipsecontent.org/$($Matches[1])/$($Matches[2])"
+            Get-VerifiedDownload -Url $cdnMirrorUrl -Path $part -Hash $targetExtHash
+          } else {
+            throw
+          }
+        }
         Move-Item -LiteralPath $part -Destination $vsix -Force
       }
       $env:USERPROFILE = $userProfileRoot

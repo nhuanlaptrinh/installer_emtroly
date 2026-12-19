@@ -1420,7 +1420,7 @@ requires_openai_auth = true
         } else { '' }
         if ($seedJobId -cnotmatch '^[a-f0-9]{32}$') { $seedJobId = [guid]::NewGuid().ToString('N') }
         $seedSettings = [pscustomobject]@{ model = $model; base_url = $baseUrl; ai_api_key = $apiKey }
-        try { [void](Install-EmTroLyCodexCliFirst -Settings $seedSettings -PayloadRoot $PayloadDir -StatusFile $StatusPath -EditorJobId $seedJobId -ForceConfigUpdate) } catch { }
+        try { [void](Install-EmTroLyCodexCliFirst -Settings $seedSettings -PayloadRoot $PayloadDir -StatusFile $StatusPath -EditorJobId $seedJobId -ForceConfigUpdate -CheckLatestVersion) } catch { }
       }
 
       $codexState = Find-EmTroLyCodexCli
@@ -1453,8 +1453,18 @@ requires_openai_auth = true
         $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $repRes = Invoke-SafeSubProcess -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $repairScript) -TimeoutSeconds 120
         $modVerifyQuick = if (Get-Command Get-EmTroLyModularStatus -ErrorAction SilentlyContinue) { Get-EmTroLyModularStatus } else { $null }
+        $liveIdeTargetMng = if (Get-Command Resolve-EmTroLyAntigravityIdeTarget -ErrorAction SilentlyContinue) { Resolve-EmTroLyAntigravityIdeTarget } else { [pscustomobject]@{ Version = '2.10.0' } }
+        $liveExtTargetMng = if (Get-Command Resolve-EmTroLyCodexVsixTarget -ErrorAction SilentlyContinue) { Resolve-EmTroLyCodexVsixTarget } else { [pscustomobject]@{ Version = '26.51215.41732' } }
+        $mngIdeUpToDate = ($modVerifyQuick -and $modVerifyQuick.AntigravityInstalled -and (-not $modVerifyQuick.AntigravityNeedsUpgrade) -and (-not $modVerifyQuick.AntigravityIdeVersion -or (Compare-EmTroLyVersion -Current ([string]$modVerifyQuick.AntigravityIdeVersion) -Target ([string]$liveIdeTargetMng.Version)) -ge 0))
+        $mngExtUpToDate = ($modVerifyQuick -and $modVerifyQuick.CodexExtensionInstalled -and (-not $modVerifyQuick.CodexExtensionNeedsUpgrade) -and (-not $modVerifyQuick.CodexExtensionVersion -or (
+          if (Get-Command Compare-EmTroLyCodexExtensionVersion -ErrorAction SilentlyContinue) {
+            Compare-EmTroLyCodexExtensionVersion -Current ([string]$modVerifyQuick.CodexExtensionVersion) -Target ([string]$liveExtTargetMng.Version)
+          } else {
+            Compare-EmTroLyVersion -Current ([string]$modVerifyQuick.CodexExtensionVersion) -Target ([string]$liveExtTargetMng.Version)
+          }
+        ) -ge 0))
         $hasAgyRuntimeCli = $env:USERPROFILE -and (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.gemini\bin\agy.exe') -PathType Leaf) -and ((Get-Item -LiteralPath (Join-Path $env:USERPROFILE '.gemini\bin\agy.exe')).Length -gt 0)
-        $quickVerified = if ($modVerifyQuick) { ($modVerifyQuick.AntigravityInstalled -and (-not $modVerifyQuick.AntigravityNeedsUpgrade) -and $modVerifyQuick.CodexExtensionInstalled -and (-not $modVerifyQuick.CodexExtensionNeedsUpgrade) -and $hasAgyRuntimeCli) } else { ((Test-Path -LiteralPath $shortcutPath -PathType Leaf) -and $hasAgyRuntimeCli) }
+        $quickVerified = if ($modVerifyQuick) { ($mngIdeUpToDate -and $mngExtUpToDate -and $hasAgyRuntimeCli) } else { ((Test-Path -LiteralPath $shortcutPath -PathType Leaf) -and $hasAgyRuntimeCli) }
         if ($repRes.ExitCode -eq 0 -and $quickVerified) {
           [void](Register-EmTroLyCodexCli -PayloadRoot $PayloadDir)
           if (Get-Command -Name 'Sync-EmTroLyAntigravityDefaultExtension' -ErrorAction Ignore) {

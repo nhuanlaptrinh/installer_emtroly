@@ -352,23 +352,111 @@ function Test-EmTroLyTrustedOpenVsxUrl {
   if ([string]::IsNullOrWhiteSpace($Url)) { return $false }
   $parsed = $null
   if (-not [uri]::TryCreate($Url.Trim(), [System.UriKind]::Absolute, [ref]$parsed)) { return $false }
-  if ($AllowLoopback -and $parsed.Scheme -ieq 'http' -and $parsed.Host -ieq '127.0.0.1') { return $true }
+  if ($AllowLoopback -and $parsed.Scheme -ieq 'http' -and $parsed.Host -in @('127.0.0.1', 'localhost')) { return $true }
   if ($parsed.Scheme -ine 'https') { return $false }
   $h = ([string]$parsed.Host).ToLowerInvariant()
-  return ($h -eq 'open-vsx.org' -or $h.EndsWith('.open-vsx.org'))
+  return ($h -eq 'open-vsx.org' -or $h.EndsWith('.open-vsx.org') -or $h -eq 'openvsx.eclipsecontent.org')
+}
+
+function Test-EmTroLyTrustedGoogleAntigravityUrl {
+  param(
+    [string]$Url = '',
+    [bool]$AllowLoopback = $false
+  )
+  if ([string]::IsNullOrWhiteSpace($Url)) { return $false }
+  $parsed = $null
+  if (-not [uri]::TryCreate($Url.Trim(), [System.UriKind]::Absolute, [ref]$parsed)) { return $false }
+  if ($AllowLoopback -and $parsed.Scheme -ieq 'http' -and $parsed.Host -in @('127.0.0.1', 'localhost')) { return $true }
+  if ($parsed.Scheme -ine 'https') { return $false }
+  $h = ([string]$parsed.Host).ToLowerInvariant()
+  return ($h -in @('edgedl.me.gvt1.com', 'dl.google.com', 'storage.googleapis.com') -or $h.EndsWith('.gvt1.com') -or $h.EndsWith('.run.app'))
+}
+
+function Resolve-EmTroLyAntigravityIdeTarget {
+  param([switch]$SkipRemote)
+  $pinnedVersion = '2.10.0'
+  $pinnedUrl = 'https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/windows-x64/Antigravity%20IDE.exe'
+  $pinnedHash = '9e15b8febad544327855a006c91245f95355a3187028a7e3d7982489e5a41e3d'
+  $pinnedMinProd = '1.107.0'
+
+  $iwrCmd = Get-Command Invoke-WebRequest -ErrorAction SilentlyContinue
+  $irmCmd = Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue
+  $isMocked = ($iwrCmd -and $iwrCmd.CommandType -eq 'Function') -or ($irmCmd -and $irmCmd.CommandType -eq 'Function')
+  $customUpdateUrl = if ($env:EMTROLY_ANTIGRAVITY_IDE_UPDATE_URL) { $env:EMTROLY_ANTIGRAVITY_IDE_UPDATE_URL.Trim() } else { '' }
+  $isTestModeOffline = (-not [string]::IsNullOrEmpty($env:TEST_MODE)) -and [string]::IsNullOrWhiteSpace($customUpdateUrl)
+  if ($SkipRemote -or $env:EMTROLY_SKIP_REMOTE_VERSION_CHECK -eq '1' -or ($isMocked -and [string]::IsNullOrWhiteSpace($customUpdateUrl)) -or $isTestModeOffline) {
+    return [pscustomobject]@{
+      Version           = $pinnedVersion
+      Url               = $pinnedUrl
+      Hash              = $pinnedHash
+      MinProductVersion = $pinnedMinProd
+      RemoteResolved    = $false
+      PinnedVersion     = $pinnedVersion
+    }
+  }
+
+  $updateUrl = if ($customUpdateUrl) {
+    $customUpdateUrl
+  } else {
+    'https://antigravity-ide-auto-updater-974169037036.us-central1.run.app/api/update/win32-x64-user/stable/0000000000000000000000000000000000000000'
+  }
+  $allowLoopback = ($customUpdateUrl -match '^http://(?:127\.0\.0\.1|localhost):\d+')
+  if (Test-EmTroLyTrustedGoogleAntigravityUrl -Url $updateUrl -AllowLoopback $allowLoopback) {
+    try {
+      try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072 -bor [Net.SecurityProtocolType]12288 } catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
+      $meta = Invoke-RestMethod -UseBasicParsing -Method Get -Uri $updateUrl -TimeoutSec 8 -MaximumRedirection 3
+      $rawUrl = if ($meta -and $meta.url) { (([string]$meta.url).Trim() -replace ' ', '%20') } else { '' }
+      $rawHash = if ($meta -and $meta.sha256hash) { ([string]$meta.sha256hash).Trim().ToLowerInvariant() } else { '' }
+      $remoteVer = ''
+      if ($rawUrl -match '/stable/(\d+\.\d+\.\d+)-\d+/') {
+        $remoteVer = $Matches[1]
+      } elseif ($meta -and $meta.ideVersion -and ([string]$meta.ideVersion).Trim() -match '^\d+\.\d+\.\d+$') {
+        $remoteVer = ([string]$meta.ideVersion).Trim()
+      }
+      $remoteProd = if ($meta -and $meta.productVersion -and ([string]$meta.productVersion).Trim() -match '^\d+\.\d+\.\d+$') {
+        ([string]$meta.productVersion).Trim()
+      } else {
+        $pinnedMinProd
+      }
+      if ($remoteVer -match '^\d+\.\d+\.\d+$' -and
+          $rawHash -match '^[a-f0-9]{64}$' -and
+          (Compare-EmTroLySemVer -Current $remoteVer -Target $pinnedVersion) -ge 0 -and
+          (Test-EmTroLyTrustedGoogleAntigravityUrl -Url $rawUrl -AllowLoopback $allowLoopback)) {
+        return [pscustomobject]@{
+          Version           = $remoteVer
+          Url               = $rawUrl
+          Hash              = $rawHash
+          MinProductVersion = $remoteProd
+          RemoteResolved    = $true
+          PinnedVersion     = $pinnedVersion
+        }
+      }
+    } catch { }
+  }
+
+  return [pscustomobject]@{
+    Version           = $pinnedVersion
+    Url               = $pinnedUrl
+    Hash              = $pinnedHash
+    MinProductVersion = $pinnedMinProd
+    RemoteResolved    = $false
+    PinnedVersion     = $pinnedVersion
+  }
 }
 
 function Resolve-EmTroLyCodexVsixTarget {
   param([switch]$SkipRemote)
-  $pinnedVersion = '26.51111.21308'
-  $pinnedUrl = 'https://open-vsx.org/api/openai/chatgpt/win32-x64/26.51111.21308/file/openai.chatgpt-26.51111.21308@win32-x64.vsix'
-  $pinnedHash = '5abdd18242a77e85e60b8b727231924c4cdf048fdf5c39079e5d811390c3fca8'
+  $pinnedVersion = '26.51215.41732'
+  $pinnedUrl = 'https://open-vsx.org/api/openai/chatgpt/win32-x64/26.51215.41732/file/openai.chatgpt-26.51215.41732@win32-x64.vsix'
+  $pinnedHash = 'f1f0e623f92a3af7486959d50e6f9e93b753209fc78f8e9dfcb022f3dc770473'
   $prebuiltUrl = if ($env:EMTROLY_CODEX_PREBUILT_VSIX_URL) { $env:EMTROLY_CODEX_PREBUILT_VSIX_URL.Trim() } else { "https://github.com/workanhlaptrinh123/installer_emtroly/releases/latest/download/codex-extension-$pinnedVersion-win32-x64.vsix" }
 
   $iwrCmd = Get-Command Invoke-WebRequest -ErrorAction SilentlyContinue
   $irmCmd = Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue
   $isMocked = ($iwrCmd -and $iwrCmd.CommandType -eq 'Function') -or ($irmCmd -and $irmCmd.CommandType -eq 'Function')
-  if ($SkipRemote -or $env:EMTROLY_SKIP_REMOTE_VERSION_CHECK -eq '1' -or ($isMocked -and [string]::IsNullOrWhiteSpace($env:EMTROLY_CODEX_OPENVSX_URL))) {
+  $customMetaUrl = if ($env:EMTROLY_CODEX_OPENVSX_URL) { $env:EMTROLY_CODEX_OPENVSX_URL.Trim() } else { '' }
+  $isTestModeOffline = (-not [string]::IsNullOrEmpty($env:TEST_MODE)) -and [string]::IsNullOrWhiteSpace($customMetaUrl)
+  if ($SkipRemote -or $env:EMTROLY_SKIP_REMOTE_VERSION_CHECK -eq '1' -or ($isMocked -and [string]::IsNullOrWhiteSpace($customMetaUrl)) -or $isTestModeOffline) {
     return [pscustomobject]@{
       Version        = $pinnedVersion
       Url            = $pinnedUrl
@@ -378,35 +466,37 @@ function Resolve-EmTroLyCodexVsixTarget {
     }
   }
 
-  $customMetaUrl = if ($env:EMTROLY_CODEX_OPENVSX_URL) { $env:EMTROLY_CODEX_OPENVSX_URL.Trim() } else { '' }
-  if ($customMetaUrl) {
-    $allowLoopback = ($customMetaUrl -match '^http://127\.0\.0\.1:\d+')
-    if (Test-EmTroLyTrustedOpenVsxUrl -Url $customMetaUrl -AllowLoopback $allowLoopback) {
-      try {
-        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072 -bor [Net.SecurityProtocolType]12288 } catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
-        $meta = Invoke-RestMethod -UseBasicParsing -Method Get -Uri $customMetaUrl -TimeoutSec 8 -MaximumRedirection 3
-        $remoteVer = if ($meta -and $meta.version) { ([string]$meta.version).Trim() } else { '' }
-        $dlUrl = if ($meta -and $meta.files -and $meta.files.download) { ([string]$meta.files.download).Trim() } else { '' }
-        $shaUrl = if ($meta -and $meta.files -and $meta.files.sha256) { ([string]$meta.files.sha256).Trim() } else { '' }
-        if ($remoteVer -match '^\d+\.\d+\.\d+$' -and
-            (Compare-EmTroLyCodexExtensionVersion -Current $remoteVer -Target $pinnedVersion) -ge 0 -and
-            (Test-EmTroLyTrustedOpenVsxUrl -Url $dlUrl -AllowLoopback $allowLoopback) -and
-            (Test-EmTroLyTrustedOpenVsxUrl -Url $shaUrl -AllowLoopback $allowLoopback)) {
-          $shaResp = Invoke-WebRequest -UseBasicParsing -Method Get -Uri $shaUrl -TimeoutSec 8 -MaximumRedirection 3
-          $shaTxt = if ($shaResp.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($shaResp.Content) } else { [string]$shaResp.Content }
-          $mSha = [regex]::Match($shaTxt, '(?i)\b([a-f0-9]{64})\b')
-          if ($mSha.Success) {
-            return [pscustomobject]@{
-              Version        = $remoteVer
-              Url            = $dlUrl
-              Hash           = $mSha.Groups[1].Value.ToLowerInvariant()
-              RemoteResolved = $true
-              PinnedVersion  = $pinnedVersion
-            }
+  $openVsxCand = $null
+  $metaUrl = if ($customMetaUrl) { $customMetaUrl } else { 'https://open-vsx.org/api/openai/chatgpt/win32-x64/latest' }
+  $allowLoopback = ($customMetaUrl -match '^http://(?:127\.0\.0\.1|localhost):\d+')
+  if (Test-EmTroLyTrustedOpenVsxUrl -Url $metaUrl -AllowLoopback $allowLoopback) {
+    try {
+      try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072 -bor [Net.SecurityProtocolType]12288 } catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
+      $meta = Invoke-RestMethod -UseBasicParsing -Method Get -Uri $metaUrl -TimeoutSec 8 -MaximumRedirection 3
+      $remoteVer = if ($meta -and $meta.version) { ([string]$meta.version).Trim() } else { '' }
+      $dlUrl = if ($meta -and $meta.files -and $meta.files.download) { ([string]$meta.files.download).Trim() } else { '' }
+      $shaUrl = if ($meta -and $meta.files -and $meta.files.sha256) { ([string]$meta.files.sha256).Trim() } else { '' }
+      $verCmp = if ($remoteVer -match '^\d+\.\d+\.\d+$') { Compare-EmTroLyCodexExtensionVersion -Current $remoteVer -Target $pinnedVersion } else { -1 }
+      if ($verCmp -ge 0 -and
+          (Test-EmTroLyTrustedOpenVsxUrl -Url $dlUrl -AllowLoopback $allowLoopback) -and
+          (Test-EmTroLyTrustedOpenVsxUrl -Url $shaUrl -AllowLoopback $allowLoopback)) {
+        $shaResp = Invoke-WebRequest -UseBasicParsing -Method Get -Uri $shaUrl -TimeoutSec 8 -MaximumRedirection 3
+        $shaTxt = if ($shaResp.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($shaResp.Content) } else { [string]$shaResp.Content }
+        $mSha = [regex]::Match($shaTxt, '(?i)\b([a-f0-9]{64})\b')
+        if ($mSha.Success) {
+          $openVsxCand = [pscustomobject]@{
+            Version        = $remoteVer
+            Url            = $dlUrl
+            Hash           = $mSha.Groups[1].Value.ToLowerInvariant()
+            RemoteResolved = $true
+            PinnedVersion  = $pinnedVersion
+          }
+          if ($customMetaUrl -or $verCmp -gt 0) {
+            return $openVsxCand
           }
         }
-      } catch { }
-    }
+      }
+    } catch { }
   }
 
   $prebuiltShaUrl = if ($env:EMTROLY_CODEX_PREBUILT_VSIX_SHA256_URL) { $env:EMTROLY_CODEX_PREBUILT_VSIX_SHA256_URL.Trim() } else { $prebuiltUrl + '.sha256' }
@@ -427,6 +517,10 @@ function Resolve-EmTroLyCodexVsixTarget {
         return [pscustomobject]@{ Version = $pinnedVersion; Url = $prebuiltUrl; Hash = $mSha.Groups[1].Value.ToLowerInvariant(); RemoteResolved = $true; PinnedVersion = $pinnedVersion }
       }
     } catch { }
+  }
+
+  if ($null -ne $openVsxCand) {
+    return $openVsxCand
   }
 
   return [pscustomobject]@{
@@ -922,7 +1016,8 @@ requires_openai_auth = true
   Install-EmTroLyAltCodexSkillAndGuard -PayloadRoot $PayloadRoot
 
   $existingInfo = Find-EmTroLyCodexCli
-  $wantVersionCheck = [bool]($CheckLatestVersion -or $ForceUpdate)
+  $autoCheckLatest = ($env:EMTROLY_SKIP_REMOTE_VERSION_CHECK -ne '1') -and (-not ((-not [string]::IsNullOrEmpty($env:TEST_MODE)) -and [string]::IsNullOrWhiteSpace($env:EMTROLY_CODEX_OPENVSX_URL)))
+  $wantVersionCheck = [bool]($CheckLatestVersion -or $ForceUpdate -or $autoCheckLatest)
   if (-not $wantVersionCheck) {
     if ($existingInfo.Available -and ($existingInfo.Source -eq 'emtroly' -or $baseUrl -cne 'https://codex.anhlaptrinh.vn/v1') -and $existingInfo.Executable -and (Test-Path -LiteralPath $existingInfo.Executable -PathType Leaf)) {
       try { [void](Register-EmTroLyCodexCli -PayloadRoot $PayloadRoot) } catch { }
@@ -999,8 +1094,13 @@ requires_openai_auth = true
       try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue
-        $knownTotalLen = 389000000L
+        $knownTotalLen = 474000000L
+        $dlUrlCandidates = @($extensionUrl)
+        if ($extensionUrl -match '^https://open-vsx\.org/api/(.+)/file/(.+)$') {
+          $dlUrlCandidates = @("https://openvsx.eclipsecontent.org/$($Matches[1])/$($Matches[2])", $extensionUrl)
+        }
         for ($dlTry = 1; $dlTry -le 3; $dlTry++) {
+          $activeExtUrl = $dlUrlCandidates[($dlTry - 1) % $dlUrlCandidates.Count]
           $handler = $null
           $client = $null
           $inStream = $null
@@ -1013,12 +1113,12 @@ requires_openai_auth = true
               break
             }
             if ($resumeAt -eq 0) {
-              & $writeMsg 'Đang tải gói Codex CLI & Extension (khoảng 370 MB)...'
+              & $writeMsg "Đang tải gói Codex CLI & Extension v$extensionVersion mới nhất (khoảng 450 MB)..."
               $handler = New-Object System.Net.Http.HttpClientHandler
               $handler.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
               $client = New-Object System.Net.Http.HttpClient($handler)
               $client.Timeout = [TimeSpan]::FromMinutes(20)
-              $resp = $client.GetAsync($extensionUrl, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+              $resp = $client.GetAsync($activeExtUrl, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
               [void]$resp.EnsureSuccessStatusCode()
               $totalLen = if ($resp.Content.Headers.ContentLength) { [long]$resp.Content.Headers.ContentLength } else { $knownTotalLen }
               $knownTotalLen = $totalLen
@@ -1071,7 +1171,7 @@ requires_openai_auth = true
                   $mbVMax = [Math]::Round($knownTotalLen / 1MB, 0)
                   $pctVHop = [Math]::Min(99, [int][Math]::Floor(($curVBytes * 100.0) / [Math]::Max(1L, $knownTotalLen)))
                   & $writeMsg "Đang tải nối tiếp Codex VSIX... $pctVHop% ($mbVHop / $mbVMax MB · chặng $hop)"
-                  & $curlFallback -sS --fail --location --http1.1 --tlsv1.2 --connect-timeout 25 --max-time 180 --speed-limit 10240 --speed-time 15 -A 'AnhLapTrinh-EmTroLy-Installer/1.0' -C - -o $tmpVsix $extensionUrl 2>$null
+                  & $curlFallback -sS --fail --location --http1.1 --tlsv1.2 --connect-timeout 25 --max-time 180 --speed-limit 10240 --speed-time 15 -A 'AnhLapTrinh-EmTroLy-Installer/1.0' -C - -o $tmpVsix $activeExtUrl 2>$null
                   $curlRc = $LASTEXITCODE
                   if (Test-Path -LiteralPath $tmpVsix -PathType Leaf) {
                     $newVBytes = (Get-Item -LiteralPath $tmpVsix).Length

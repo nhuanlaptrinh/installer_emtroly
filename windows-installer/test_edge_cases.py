@@ -2019,7 +2019,7 @@ Write-Output 'WPF_UPDATE_BANNER_AND_DOWNLOAD_OK'
 
             # Pre-seed installed Codex CLI, Antigravity IDE, and Codex Extension so modular run exercises rapid skip status writes
             codex_dir = local / "EmTroLy/Codex"
-            ext_dir = home / ".antigravity-ide/extensions/openai.chatgpt-26.51111.21308/bin/windows-x86_64"
+            ext_dir = home / ".antigravity-ide/extensions/openai.chatgpt-26.51215.41732/bin/windows-x86_64"
             ide_dir = local / "Programs/Antigravity IDE/resources/app"
             bin_dir = local / "OpenClaw/bin"
             desk_dir = root / "desktop"
@@ -2030,13 +2030,13 @@ Write-Output 'WPF_UPDATE_BANNER_AND_DOWNLOAD_OK'
             (bin_dir / "codex-emtroly.cmd").write_text("@echo off\r\n", encoding="ascii")
             (ext_dir / "codex.exe").write_text("bin", encoding="utf-8")
             (ext_dir.parents[1] / "package.json").write_text(
-                json.dumps({"publisher": "openai", "name": "chatgpt", "version": "26.51111.21308"}),
+                json.dumps({"publisher": "openai", "name": "chatgpt", "version": "26.51215.41732"}),
                 encoding="utf-8",
             )
             (ide_dir.parents[1] / "Antigravity IDE.exe").write_text("exe", encoding="utf-8")
             (ide_dir.parents[1] / "bin/antigravity-ide.cmd").write_text("@echo off", encoding="utf-8")
             (ide_dir / "product.json").write_text(
-                json.dumps({"applicationName": "antigravity-ide", "version": "1.107.0", "ideVersion": "2.9.0"}),
+                json.dumps({"applicationName": "antigravity-ide", "version": "1.107.0", "ideVersion": "2.10.0"}),
                 encoding="utf-8",
             )
 
@@ -2618,22 +2618,39 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("extension/package.json", '{"publisher":"openai","name":"chatgpt","version":"26.51120.50957"}')
-            zf.writestr("extension/bin/windows-x86_64/codex.exe", b"MZ_FAKE_CODEX_2651120")
+            zf.writestr("extension/package.json", '{"publisher":"openai","name":"chatgpt","version":"26.51225.50957"}')
+            zf.writestr("extension/bin/windows-x86_64/codex.exe", b"MZ_FAKE_CODEX_2651225")
         vsix_bytes = buf.getvalue()
         vsix_sha256 = hashlib.sha256(vsix_bytes).hexdigest()
-        counts = {"meta": 0, "vsix": 0, "sha": 0}
+        ide_exe_bytes = b"MZ_FAKE_ANTIGRAVITY_2_11_0"
+        ide_exe_sha256 = hashlib.sha256(ide_exe_bytes).hexdigest()
+        counts = {"meta": 0, "vsix": 0, "sha": 0, "ide_meta": 0}
 
         class MockOpenVsxHandler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                if "/api/update/" in self.path:
+                    counts["ide_meta"] += 1
+                    body = json.dumps(
+                        {
+                            "productVersion": "1.107.0",
+                            "sha256hash": ide_exe_sha256,
+                            "url": f"http://127.0.0.1:{self.server.server_port}/antigravity/stable/2.11.0-999999999/windows-x64/Antigravity%20IDE.exe",
+                        }
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 if self.path.endswith("/latest"):
                     counts["meta"] += 1
                     body = json.dumps(
                         {
-                            "version": "26.51120.50957",
+                            "version": "26.51225.50957",
                             "files": {
-                                "download": f"http://127.0.0.1:{self.server.server_port}/openai.chatgpt-26.51120.50957@win32-x64.vsix",
-                                "sha256": f"http://127.0.0.1:{self.server.server_port}/openai.chatgpt-26.51120.50957@win32-x64.sha256",
+                                "download": f"http://127.0.0.1:{self.server.server_port}/openai.chatgpt-26.51225.50957@win32-x64.vsix",
+                                "sha256": f"http://127.0.0.1:{self.server.server_port}/openai.chatgpt-26.51225.50957@win32-x64.sha256",
                             },
                         }
                     ).encode("utf-8")
@@ -2645,7 +2662,7 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                     return
                 if self.path.endswith(".sha256"):
                     counts["sha"] += 1
-                    body = (vsix_sha256 + "  openai.chatgpt-26.51120.50957@win32-x64.vsix\n").encode("utf-8")
+                    body = (vsix_sha256 + "  openai.chatgpt-26.51225.50957@win32-x64.vsix\n").encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Type", "text/plain")
                     self.send_header("Content-Length", str(len(body)))
@@ -2704,6 +2721,7 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                     "TEMP": str(temp_dir),
                     "EMTROLY_TEST_DESKTOP_DIR": str(desktop),
                     "EMTROLY_CODEX_OPENVSX_URL": f"http://127.0.0.1:{port}/api/openai/chatgpt/win32-x64/latest",
+                    "EMTROLY_ANTIGRAVITY_IDE_UPDATE_URL": f"http://127.0.0.1:{port}/api/update/win32-x64-user/stable/0000000000000000000000000000000000000000",
                     "EMTROLY_SKIP_AGY_CLI_PREFETCH": "1",
                 }
 
@@ -2713,15 +2731,18 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                     f". ([ScriptBlock]::Create([IO.File]::ReadAllText('{codex_ps1}', [Text.Encoding]::UTF8)))\n"
                     "$s = [pscustomobject]@{ model='gpt-6.2-sol'; base_url='https://codex.anhlaptrinh.vn/v1'; ai_api_key='sk-test-latest'; skip_editor=$true }\n"
                     f"$r1 = Install-EmTroLyCodexCliFirst -Settings $s -PayloadRoot '{ROOT}' -StatusFile '{status_file}' -ForceConfigUpdate -CheckLatestVersion\n"
-                    "if (-not $r1.Installed -or $r1.Skipped -or $r1.Version -ne '26.51120.50957') { throw ('unexpected-r1:' + ($r1 | ConvertTo-Json -Compress)) }\n"
+                    "if (-not $r1.Installed -or $r1.Skipped -or $r1.Version -ne '26.51225.50957') { throw ('unexpected-r1:' + ($r1 | ConvertTo-Json -Compress)) }\n"
                     f"$r2 = Install-EmTroLyCodexCliFirst -Settings $s -PayloadRoot '{ROOT}' -StatusFile '{status_file}' -ForceConfigUpdate -CheckLatestVersion\n"
-                    "if (-not $r2.Installed -or -not $r2.Skipped -or -not $r2.UpToDate -or $r2.Version -ne '26.51120.50957') { throw ('unexpected-r2:' + ($r2 | ConvertTo-Json -Compress)) }\n"
+                    "if (-not $r2.Installed -or -not $r2.Skipped -or -not $r2.UpToDate -or $r2.Version -ne '26.51225.50957') { throw ('unexpected-r2:' + ($r2 | ConvertTo-Json -Compress)) }\n"
+                    "$ideT = Resolve-EmTroLyAntigravityIdeTarget\n"
+                    "if ($ideT.Version -ne '2.11.0' -or -not $ideT.RemoteResolved) { throw ('unexpected-ideT:' + ($ideT | ConvertTo-Json -Compress)) }\n"
                     "Write-Output 'CODEX_CLI_LATEST_SKIP_OK'\n",
                     env=env,
                 )
                 self.assertEqual(res1.returncode, 0, res1.stdout + res1.stderr)
                 self.assertIn("CODEX_CLI_LATEST_SKIP_OK", res1.stdout)
                 self.assertEqual(counts["vsix"], 1, f"Expected 1 VSIX download, got {counts}")
+                self.assertGreaterEqual(counts["ide_meta"], 1)
                 self.assertIn("phiên bản mới nhất", status_file.read_text(encoding="utf-8"))
                 user_codex_cfg = (home / ".codex/config.toml").read_text(encoding="utf-8")
                 self.assertIn('base_url = "https://codex.anhlaptrinh.vn/v1"', user_codex_cfg)
@@ -2731,7 +2752,7 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                 user_codex_auth = json.loads((home / ".codex/auth.json").read_text(encoding="utf-8"))
                 self.assertEqual(user_codex_auth["OPENAI_API_KEY"], "sk-test-latest")
 
-                # 2. Extension already at latest (26.51120.50957): install-antigravity-codex.ps1 must skip download & --install-extension
+                # 2. IDE & Extension already at live latest (2.11.0 & 26.51225.50957): install-antigravity-codex.ps1 must skip download & --install-extension
                 staged_ed = root / "install-antigravity-codex.ps1"
                 ed_src = editor_ps1.read_text(encoding="utf-8-sig").replace("([Environment]::GetFolderPath('Desktop'))", "$env:TEST_DESKTOP")
                 staged_ed.write_text(ed_src, encoding="utf-8-sig")
@@ -2742,14 +2763,14 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                     d.mkdir(parents=True, exist_ok=True)
                 (ide_dir / "Antigravity IDE.exe").write_text("ide-bin", encoding="utf-8")
                 (ide_dir / "bin/antigravity-ide.cmd").write_text("@echo off", encoding="utf-8")
-                (ide_dir / "resources/app/product.json").write_text('{"applicationName":"antigravity-ide","version":"1.107.0","ideVersion":"2.9.0"}', encoding="utf-8")
+                (ide_dir / "resources/app/product.json").write_text('{"applicationName":"antigravity-ide","version":"1.107.0","ideVersion":"2.11.0"}', encoding="utf-8")
 
                 em_base = local / "EmTroLy"
                 (em_base / "installer-job.txt").write_text("0123456789abcdef0123456789abcdef", encoding="utf-8")
                 (em_base / "editor-app-path.txt").write_text(str(ide_dir), encoding="utf-8")
-                ext_latest = home / ".antigravity-ide/extensions/openai.chatgpt-26.51120.50957-win32-x64/bin/windows-x86_64"
+                ext_latest = home / ".antigravity-ide/extensions/openai.chatgpt-26.51225.50957-win32-x64/bin/windows-x86_64"
                 ext_latest.mkdir(parents=True, exist_ok=True)
-                (ext_latest.parent.parent / "package.json").write_text('{"publisher":"openai","name":"chatgpt","version":"26.51120.50957"}', encoding="utf-8")
+                (ext_latest.parent.parent / "package.json").write_text('{"publisher":"openai","name":"chatgpt","version":"26.51225.50957"}', encoding="utf-8")
                 (ext_latest / "codex.exe").write_text("codex-bin", encoding="utf-8")
 
                 env_ed = {**env, "TEST_DESKTOP": str(desktop), "EMTROLY_TEST_DESKTOP_DIR": str(desktop)}
@@ -2814,11 +2835,11 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                 self.assertEqual(runner_res.returncode, 0, status_text + runner_res.stdout + runner_res.stderr)
                 self.assertIn("đã ở phiên bản mới nhất", status_text)
                 self.assertEqual(counts["vsix"], 1, f"Runner update should download 0 times when latest: {counts}")
-                self.assertTrue((home / ".antigravity-ide/extensions/openai.chatgpt-26.51120.50957-win32-x64/package.json").is_file())
+                self.assertTrue((home / ".antigravity-ide/extensions/openai.chatgpt-26.51225.50957-win32-x64/package.json").is_file())
                 self.assertTrue((home / ".antigravity-ide/extensions/extensions.json").is_file())
 
                 # 4. Downgrading installed extension to older 26.51111.21308 triggers VSIX download & cleanup of old dir
-                shutil.rmtree(home / ".antigravity-ide/extensions/openai.chatgpt-26.51120.50957-win32-x64")
+                shutil.rmtree(home / ".antigravity-ide/extensions/openai.chatgpt-26.51225.50957-win32-x64")
                 ext_old = home / ".antigravity-ide/extensions/openai.chatgpt-26.51111.21308/bin/windows-x86_64"
                 ext_old.mkdir(parents=True, exist_ok=True)
                 (ext_old.parent.parent / "package.json").write_text('{"publisher":"openai","name":"chatgpt","version":"26.51111.21308"}', encoding="utf-8")
@@ -2830,9 +2851,9 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                     "  param($FilePath, $ArgumentList, $WindowStyle, [switch]$PassThru)\n"
                     "  if ($FilePath -match 'antigravity-ide-setup\\.exe$') { throw 'should-not-download-ide' }\n"
                     "  if ($FilePath -match 'cmd\\.exe$' -and $ArgumentList -match '--install-extension') {\n"
-                    "    $newExt = Join-Path $env:USERPROFILE '.antigravity-ide\\extensions\\openai.chatgpt-26.51120.50957-win32-x64'\n"
+                    "    $newExt = Join-Path $env:USERPROFILE '.antigravity-ide\\extensions\\openai.chatgpt-26.51225.50957-win32-x64'\n"
                     "    [void](New-Item -ItemType Directory -Force -Path (Join-Path $newExt 'bin\\windows-x86_64'))\n"
-                    "    [IO.File]::WriteAllText((Join-Path $newExt 'package.json'), '{\"publisher\":\"openai\",\"name\":\"chatgpt\",\"version\":\"26.51120.50957\"}')\n"
+                    "    [IO.File]::WriteAllText((Join-Path $newExt 'package.json'), '{\"publisher\":\"openai\",\"name\":\"chatgpt\",\"version\":\"26.51225.50957\"}')\n"
                     "    [IO.File]::WriteAllText((Join-Path $newExt 'bin\\windows-x86_64\\codex.exe'), 'upgraded-codex')\n"
                     "  }\n"
                     "  if ($FilePath -match 'Antigravity IDE\\.exe$') { [IO.File]::WriteAllText($env:EMTROLY_CODEX_ACTIVATION_MARKER, 'ok') }\n"
@@ -2847,7 +2868,7 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                 self.assertIn("EXT_UPGRADE_OK", res4.stdout)
                 self.assertEqual(counts["vsix"], 2)
                 self.assertFalse((home / ".antigravity-ide/extensions/openai.chatgpt-26.51111.21308").exists())
-                self.assertTrue((home / ".antigravity-ide/extensions/openai.chatgpt-26.51120.50957-win32-x64/package.json").is_file())
+                self.assertTrue((home / ".antigravity-ide/extensions/openai.chatgpt-26.51225.50957-win32-x64/package.json").is_file())
         finally:
             server.shutdown()
             server.server_close()
