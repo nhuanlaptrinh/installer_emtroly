@@ -183,15 +183,22 @@ def main(argv=None):
         settings.validate(values)
         source = Path(__file__).resolve().parent.parent
         result = runner.install(values, source, progress=lambda message: print(message, flush=True))
-        print("\nCài đặt hoàn tất. Đăng nhập Zalo vẫn cần quét QR bằng /zaloqr.")
+        cli_info = result.get("cli") or {}
+        command_name = cli_info.get("command") or "openclaw"
+        command_dir = cli_info.get("directory") or str(Path.home() / ".local/bin")
+        if result.get("skipped"):
+            print("\nEm Trợ Lý đã có trên máy và Gateway đã được kiểm tra. Không cài lại.")
+        elif result.get("upgraded"):
+            print("\nĐã nâng cấp OpenClaw và kiểm tra Gateway. Đăng nhập Zalo vẫn cần quét QR bằng /zaloqr.")
+        else:
+            print("\nCài đặt hoàn tất. Đăng nhập Zalo vẫn cần quét QR bằng /zaloqr.")
         print("Thư mục: " + result["root"])
-        print("Lệnh kiểm tra: " + result["cli"]["command"] + " status")
+        print("Lệnh kiểm tra: " + command_name + " status")
         print('Nếu cài bằng bash, chạy trong terminal hiện tại: export PATH="$PATH:$HOME/.local/bin"; hash -r')
-        shell_path = result["cli"].get("shell_path", {})
+        shell_path = cli_info.get("shell_path", {})
         if not (shell_path.get("updated") or shell_path.get("reason") == "already-configured"):
             print("Chưa thiết lập được PATH lâu dài (" + shell_path.get("reason", "không rõ") + ").")
-        print("Lệnh trực tiếp: " + shlex.quote(str(Path(result["cli"]["directory"]) /
-                                                   result["cli"]["command"])) + " status")
+        print("Lệnh trực tiếp: " + shlex.quote(str(Path(command_dir) / command_name)) + " status")
         print("Trên Telegram dùng /zaloqr hoặc /zalostatus.")
         return 0
     except (EOFError, KeyboardInterrupt):

@@ -245,7 +245,18 @@ if (-not [string]::IsNullOrWhiteSpace($rawGroup)) {
   }
 }
 $GroupId = ($groupIds -join ',')
-$zaloSelected = ($Profile -eq 'installer-basic') -or ($Modules -contains 'zalo-personal') -or ($Modules -contains 'zalo-qr-basic')
+$zaloSelected = ($Profile -in @('installer-basic', 'basic-assistant-full', 'zalo')) -or ($Modules -contains 'zalo-personal') -or ($Modules -contains 'zalo-qr-basic')
+if (-not $zaloSelected) {
+  $profileFile = Join-Path $PSScriptRoot ('profiles\' + $Profile + '.json')
+  if (Test-Path -LiteralPath $profileFile -PathType Leaf) {
+    try {
+      $profileObj = [IO.File]::ReadAllText($profileFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+      foreach ($profileModule in @($profileObj.modules)) {
+        if ([string]$profileModule -in @('zalo-personal', 'zalo-qr-basic')) { $zaloSelected = $true; break }
+      }
+    } catch { }
+  }
+}
 if ($zaloSelected -and (-not [string]::IsNullOrWhiteSpace($QrOwnerId)) -and $owners.Count -gt 0 -and ($QrOwnerId -notin $owners)) { throw 'QrOwnerId must be one of the Telegram owner IDs.' }
 if ($DryRun) { Write-Host "DRY-RUN: native OpenClaw $OpenClawVersion for $Name (model: $Model); no files or services changed."; exit 0 }
 $root = Join-Path $env:USERPROFILE ('.openclaw-member-' + $Name)
@@ -572,10 +583,24 @@ if ($FullBundle) {
     $packArgs = @('-X', 'utf8', $skillPackScript, 'apply', '--openclaw-root', $root, '--pack', 'customer-essential', '--sync-installed-packs', '--pull-github-best-effort', '--timeout', '18', '--auto-global-if-under-home')
     if ($zaloSelected) { $packArgs += '--include-zalo' }
     $prevPackEap = $ErrorActionPreference
+    $packExit = 1
     try {
       $ErrorActionPreference = 'Continue'
       & $verifiedPythonExe @packArgs *> $null
-    } catch { } finally { $ErrorActionPreference = $prevPackEap }
+      $packExit = $LASTEXITCODE
+    } catch {
+      $packExit = 1
+    } finally { $ErrorActionPreference = $prevPackEap }
+    if ($packExit -ne 0) { throw 'Customer skill pack sync failed.' }
+    $requiredPackSkills = @('cap-full-quyen-telegram-openclaw')
+    if ($zaloSelected) {
+      $requiredPackSkills += @('telegram-zalo-owner-login', 'openclaw-telegram-zalo-qr-delivery', 'openclaw-zalo-reply-mention')
+    }
+    foreach ($requiredPackSkill in $requiredPackSkills) {
+      if (-not (Test-Path -LiteralPath (Join-Path $workspace ("skills\$requiredPackSkill\SKILL.md")) -PathType Leaf)) {
+        throw "Required skill was not installed: $requiredPackSkill"
+      }
+    }
   }
 }
 if ($FullBundle) {

@@ -2548,6 +2548,10 @@ def main():
                 )
                 events.put(("oc_upg_done", res))
             except Exception as exc:
+                try:
+                    updater.mark_openclaw_auto_upgrade_attempted(t_ver, "failed")
+                except Exception:
+                    pass
                 events.put(("oc_upg_error", scrub_all_secrets(str(exc))))
 
         threading.Thread(target=_bg_upg, daemon=True).start()
@@ -2693,16 +2697,27 @@ def main():
             messagebox.showinfo("Gateway", "Chưa tìm thấy Em Trợ Lý đã cài trên máy.")
             return
         node_bin = find_node_binary()
-        entry_js = inst_root / "runtime/node_modules/openclaw/openclaw.mjs"
-        if not (node_bin and entry_js.is_file()):
+        import runtime
+        entry_js = runtime.resolve_runtime_entry(inst_root)
+        if not (node_bin and entry_js and entry_js.is_file()):
             messagebox.showwarning("Gateway", "Không tìm thấy runtime OpenClaw. Hãy bấm '★ Tự sửa lỗi bằng Codex'.")
             return
         env_g = os.environ.copy()
         env_g["OPENCLAW_STATE_DIR"] = str(inst_root)
         env_g["OPENCLAW_CONFIG_PATH"] = str(inst_root / "openclaw.json")
         try:
-            subprocess.run([str(node_bin), str(entry_js), "gateway", "restart"], env=env_g, capture_output=True, text=True, timeout=45)
+            restarted = subprocess.run(
+                [str(node_bin), str(entry_js), "gateway", "restart"],
+                env=env_g,
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
             refresh_unix_dashboard()
+            if restarted.returncode != 0:
+                detail = (restarted.stderr or restarted.stdout or "").strip() or "gateway restart failed"
+                messagebox.showerror("Lỗi Gateway", detail)
+                return
             messagebox.showinfo("OpenClaw Gateway", "✓ Đã gửi lệnh khởi động lại OpenClaw Gateway!")
         except Exception as exc:
             messagebox.showerror("Lỗi Gateway", str(exc))
@@ -3921,11 +3936,27 @@ def main():
                 refresh_unix_dashboard()
                 if kind == "oc_upg_done":
                     t_ver = str(value.get("target_version") or runner.runtime.OPENCLAW_VERSION)
-                    updater.mark_openclaw_auto_upgrade_attempted(t_ver, "completed")
-                    sync_openclaw_update_indicators()
-                    msg = f"✓ Đã nâng cấp OpenClaw lên v{t_ver} thành công!"
-                    update_banner_var.set(msg)
-                    messagebox.showinfo("Nâng cấp OpenClaw hoàn tất", msg)
+                    if value.get("skipped"):
+                        updater.mark_openclaw_auto_upgrade_attempted(t_ver, "completed")
+                        sync_openclaw_update_indicators()
+                        installed_ver = str(value.get("installed_version") or t_ver)
+                        msg = f"OpenClaw trên máy (v{installed_ver}) không cần nâng cấp."
+                        update_banner_var.set(msg)
+                        messagebox.showinfo("OpenClaw đã sẵn sàng", msg)
+                    elif value.get("upgraded"):
+                        updater.mark_openclaw_auto_upgrade_attempted(t_ver, "completed")
+                        sync_openclaw_update_indicators()
+                        msg = f"✓ Đã nâng cấp OpenClaw lên v{t_ver} thành công!"
+                        update_banner_var.set(msg)
+                        messagebox.showinfo("Nâng cấp OpenClaw hoàn tất", msg)
+                    else:
+                        updater.mark_openclaw_auto_upgrade_attempted(t_ver, "failed")
+                        show_rich_failure_diagnostics(
+                            "Nâng cấp OpenClaw chưa hoàn tất.",
+                            error_code="openclaw-upgrade-incomplete",
+                            stage_override="Nâng cấp OpenClaw Runtime",
+                        )
+                        navigate("progress")
                 else:
                     show_rich_failure_diagnostics(str(value), error_code="openclaw-upgrade-error", stage_override="Nâng cấp OpenClaw Runtime")
                     navigate("progress")
@@ -3963,14 +3994,23 @@ def main():
                 cli_info = value.get("cli") or {}
                 command_str = cli_info.get("command") or "emtroly"
                 codex_dir_var.set(value.get("root") or default_workspace_dir())
-                status.set("✓ Hoàn tất cài đặt trọn gói! Em Trợ Lý đã sẵn sàng hoạt động.")
+                if value.get("skipped"):
+                    status.set("✓ Em Trợ Lý đã có trên máy và Gateway đã được kiểm tra.")
+                else:
+                    status.set("✓ Hoàn tất cài đặt trọn gói! Em Trợ Lý đã sẵn sàng hoạt động.")
                 refresh_codex_state()
                 refresh_modular_status()
                 refresh_unix_dashboard()
-                messagebox.showinfo(
-                    "Cài đặt hoàn tất",
-                    f"✓ Đã cài đặt thành công Codex CLI, OpenClaw và Gateway!\n\nThư mục: {value.get('root', '')}\nLệnh CLI: {command_str} status",
-                )
+                if value.get("skipped"):
+                    messagebox.showinfo(
+                        "Đã kiểm tra bản cài",
+                        f"Em Trợ Lý đã có trên máy và Gateway đang hoạt động.\n\nThư mục: {value.get('root', '')}\nLệnh CLI: {command_str} status",
+                    )
+                else:
+                    messagebox.showinfo(
+                        "Cài đặt hoàn tất",
+                        f"✓ Đã cài đặt thành công Codex CLI, OpenClaw và Gateway!\n\nThư mục: {value.get('root', '')}\nLệnh CLI: {command_str} status",
+                    )
                 if zalo_var.get():
                     navigate("zaloqr")
                     start_qr_session()
@@ -4071,21 +4111,32 @@ def main():
                 update_banner_var.set(uval)
             elif ukind == "apply_done":
                 update_state["downloading"] = False
-                if uval.get("relaunched"):
+                if not uval.get("ok"):
+                    update_now_btn.state(["!disabled"])
+                    update_dismiss_btn.state(["!disabled"])
+                    update_hdr_btn.state(["!disabled"])
+                    manual_cmd = uval.get("manual_command", "")
+                    message = "Cập nhật chưa được cài vào máy."
+                    if manual_cmd:
+                        message += "\n\nChạy lệnh:\n" + manual_cmd
+                    update_banner_var.set(message)
+                    messagebox.showerror("Cập nhật chưa hoàn tất", message)
+                elif uval.get("relaunched"):
                     persist_unix_draft()
                     stop_qr_session()
                     window.destroy()
                     return
-                update_now_btn.state(["!disabled"])
-                update_dismiss_btn.state(["!disabled"])
-                update_hdr_btn.state(["!disabled"])
-                saved_to = uval.get("installed_path", "")
-                manual_cmd = uval.get("manual_command", "")
-                update_banner_var.set(f"✓ Đã tải & xác minh SHA-256 v{uval.get('version', '')}: {saved_to}")
-                messagebox.showinfo(
-                    "Đã tải xong bản cập nhật",
-                    f"Đã tải bản v{uval.get('version', '')} tại:\n{saved_to}" + (f"\n\nChạy lệnh:\n{manual_cmd}" if manual_cmd else ""),
-                )
+                else:
+                    update_now_btn.state(["!disabled"])
+                    update_dismiss_btn.state(["!disabled"])
+                    update_hdr_btn.state(["!disabled"])
+                    saved_to = uval.get("installed_path", "")
+                    manual_cmd = uval.get("manual_command", "")
+                    update_banner_var.set(f"✓ Đã tải & xác minh SHA-256 v{uval.get('version', '')}: {saved_to}")
+                    messagebox.showinfo(
+                        "Đã tải xong bản cập nhật",
+                        f"Đã tải bản v{uval.get('version', '')} tại:\n{saved_to}" + (f"\n\nChạy lệnh:\n{manual_cmd}" if manual_cmd else ""),
+                    )
             elif ukind == "apply_error":
                 update_state["downloading"] = False
                 update_now_btn.state(["!disabled"])

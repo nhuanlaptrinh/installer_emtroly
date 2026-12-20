@@ -13,6 +13,28 @@ from python_exec import restore_library_path
 OPENCLAW_VERSION = "2026.12.12"
 
 
+def resolve_runtime_entry(root):
+    """Return the OpenClaw CLI entry for an installed instance, if present."""
+    runtime_dir = Path(root) / "runtime"
+    if not runtime_dir.is_dir() or runtime_dir.is_symlink():
+        return None
+    preferred = runtime_dir / OPENCLAW_VERSION / "node_modules" / "openclaw" / "openclaw.mjs"
+    if preferred.is_file() and not preferred.is_symlink():
+        return preferred
+    candidates = []
+    try:
+        children = list(runtime_dir.iterdir())
+    except OSError:
+        return None
+    for candidate in children:
+        entry = candidate / "node_modules" / "openclaw" / "openclaw.mjs"
+        if entry.is_file() and not entry.is_symlink():
+            candidates.append(entry)
+    if not candidates:
+        return None
+    return max(candidates, key=lambda path: path.stat().st_mtime)
+
+
 def instance_environment(root, home, node):
     root, home, node = Path(root), Path(home), Path(node)
     prefix = ".openclaw-member-"

@@ -744,7 +744,7 @@ requires_openai_auth = true
               $openClawSyncExistingMode = $true
             }
           } elseif ($hasCompleteInstance) {
-            $openClawSkipUpToDate = $true
+            throw 'incomplete-openclaw-state'
           } else {
             # openclaw.json without Em Tro Ly launchers is an incomplete install, never a successful skip.
             throw 'incomplete-openclaw-state'
@@ -1228,6 +1228,76 @@ requires_openai_auth = true
       exit 0
     }
 
+    function Assert-EmTroLyExistingGatewayHealthy {
+      param(
+        [Parameter(Mandatory=$true)][string]$Root,
+        [Parameter(Mandatory=$true)]$SettingsObj
+      )
+      $requiredExisting = @(
+        'openclaw.json',
+        'installer-instance.json',
+        'openclaw-instance.ps1'
+      )
+      foreach ($required in $requiredExisting) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Root $required) -PathType Leaf)) { throw 'incomplete-installation' }
+      }
+      $instance = Get-Content -LiteralPath (Join-Path $Root 'installer-instance.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+      $cliEntry = $null
+      $rtBase = Join-Path $Root 'runtime'
+      if (Test-Path -LiteralPath $rtBase -PathType Container) {
+        foreach ($rtDir in @(Get-ChildItem -LiteralPath $rtBase -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending)) {
+          $cand = Join-Path $rtDir.FullName 'node_modules\openclaw\openclaw.mjs'
+          if (Test-Path -LiteralPath $cand -PathType Leaf) { $cliEntry = $cand; break }
+        }
+      }
+      if (-not $cliEntry) { throw 'runtime-version-mismatch' }
+      $env:OPENCLAW_STATE_DIR = $Root
+      $env:OPENCLAW_CONFIG_PATH = Join-Path $Root 'openclaw.json'
+      $env:OPENCLAW_PROFILE = [string]$instance.profile
+      $nodeVerify = if ($instance.PSObject.Properties['node'] -and $instance.node -and (Test-Path -LiteralPath $instance.node -PathType Leaf)) { [string]$instance.node } else { 'node' }
+      $zaloOn = [bool]$SettingsObj.configure_zalo
+      $hasToken = -not [string]::IsNullOrWhiteSpace([string]$SettingsObj.telegram_token)
+      $maxTries = if ([string]::IsNullOrEmpty($env:TEST_MODE)) { 8 } else { 1 }
+      $health = $null
+      for ($try = 1; $try -le $maxTries; $try++) {
+        try {
+          $prevEap = $ErrorActionPreference
+          $raw = ''
+          $exitCode = 1
+          try {
+            $ErrorActionPreference = 'Continue'
+            $raw = (& $nodeVerify $cliEntry gateway health --json 2>$null | Out-String)
+            $exitCode = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $prevEap
+          }
+          $health = if (-not [string]::IsNullOrWhiteSpace($raw)) { $raw | ConvertFrom-Json } else { $null }
+          if ($exitCode -eq 0 -and $health -and $health.ok) {
+            $needZalo = $zaloOn
+            $needQr = ($zaloOn -and $hasToken)
+            if (-not $needZalo -or ('zalouser' -in @($health.plugins.loaded) -and (-not $needQr -or 'telegram-zalo-owner-login' -in @($health.plugins.loaded)))) {
+              return
+            }
+          }
+        } catch { }
+        if ($try -eq 1) {
+          try {
+            $prevRestartEap = $ErrorActionPreference
+            try {
+              $ErrorActionPreference = 'Continue'
+              & $nodeVerify $cliEntry gateway restart *> $null
+            } finally {
+              $ErrorActionPreference = $prevRestartEap
+            }
+          } catch { }
+        }
+        if ($try -lt $maxTries) { Start-Sleep -Seconds 2 }
+      }
+      if (-not $health -or -not $health.ok) { throw 'gateway-health-failed' }
+      if ($zaloOn -and ('zalouser' -notin @($health.plugins.loaded))) { throw 'zalo-plugin-not-loaded' }
+      if ($zaloOn -and $hasToken -and ('telegram-zalo-owner-login' -notin @($health.plugins.loaded))) { throw 'zalo-qr-plugin-not-loaded' }
+    }
+
     if ($openClawSkipUpToDate) {
       $stage = 'install'
       if (Get-Command -Name 'Register-EmTroLyCodexCli' -ErrorAction Ignore) {
@@ -1237,18 +1307,19 @@ requires_openai_auth = true
         try { [void](Install-EmTroLyAppShortcut -PayloadRoot $PayloadRoot) } catch { }
       }
       if (Get-Command -Name 'Invoke-EmTroLySkillPack' -ErrorAction Ignore) {
-        try {
-          [void](Invoke-EmTroLySkillPack -PackId 'customer-essential' -PayloadRoot $PayloadRoot -OpenClawRoot $root)
-          if ([bool]$settings.configure_zalo) {
-            [void](Invoke-EmTroLySkillPack -PackId 'skill-pack-zalo' -PayloadRoot $PayloadRoot -OpenClawRoot $root)
-          }
-        } catch { }
+        $skipPack = Invoke-EmTroLySkillPack -PackId 'customer-essential' -PayloadRoot $PayloadRoot -OpenClawRoot $root
+        if (-not $skipPack -or -not $skipPack.Ok) { throw 'skill-pack-sync-failed' }
+        if ([bool]$settings.configure_zalo) {
+          $skipZaloPack = Invoke-EmTroLySkillPack -PackId 'skill-pack-zalo' -PayloadRoot $PayloadRoot -OpenClawRoot $root
+          if (-not $skipZaloPack -or -not $skipZaloPack.Ok) { throw 'skill-pack-sync-failed' }
+        }
       }
       if (-not [string]::IsNullOrWhiteSpace($deferredEditorError)) {
         $stage = 'editor'
         if ($deferredEditorTechDetail) { $lastTechnicalDetail = $deferredEditorTechDetail }
         throw $deferredEditorError
       }
+      Assert-EmTroLyExistingGatewayHealthy -Root $root -SettingsObj $settings
       $ocSkipVer = if ($ocVerCheck -and $ocVerCheck.InstalledVersion) { "v$($ocVerCheck.InstalledVersion)" } else { "v$expectedVersion" }
       if ($ocVerCheck -and $ocVerCheck.PSObject.Properties['IsHigherVersion'] -and $ocVerCheck.IsHigherVersion) {
         Write-SafeStatus "Hoàn tất: OpenClaw trên máy ($ocSkipVer) cao hơn bản trong Em Trợ Lý (v$expectedVersion) — đã giữ nguyên toàn bộ không cần nâng cấp!"
@@ -1306,13 +1377,14 @@ requires_openai_auth = true
         try { [void](Install-EmTroLyAppShortcut -PayloadRoot $PayloadRoot) } catch { }
       }
       if (Get-Command -Name 'Invoke-EmTroLySkillPack' -ErrorAction Ignore) {
-        try {
-          [void](Invoke-EmTroLySkillPack -PackId 'customer-essential' -PayloadRoot $PayloadRoot -OpenClawRoot $root)
-          if ([bool]$settings.configure_zalo) {
-            [void](Invoke-EmTroLySkillPack -PackId 'skill-pack-zalo' -PayloadRoot $PayloadRoot -OpenClawRoot $root)
-          }
-        } catch { }
+        $syncPack = Invoke-EmTroLySkillPack -PackId 'customer-essential' -PayloadRoot $PayloadRoot -OpenClawRoot $root
+        if (-not $syncPack -or -not $syncPack.Ok) { throw 'skill-pack-sync-failed' }
+        if ([bool]$settings.configure_zalo) {
+          $syncZaloPack = Invoke-EmTroLySkillPack -PackId 'skill-pack-zalo' -PayloadRoot $PayloadRoot -OpenClawRoot $root
+          if (-not $syncZaloPack -or -not $syncZaloPack.Ok) { throw 'skill-pack-sync-failed' }
+        }
       }
+      Assert-EmTroLyExistingGatewayHealthy -Root $root -SettingsObj $settings
       $botReady = $true
       if (-not [string]::IsNullOrWhiteSpace($deferredEditorError)) {
         $job = @{ id = $editorJobId; model = $settings.model }

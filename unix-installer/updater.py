@@ -623,7 +623,7 @@ def apply_and_relaunch_update(
                 "installed_path": "/usr/bin/emtroly",
             }
         return {
-            "ok": True,
+            "ok": False,
             "relaunched": False,
             "installed_path": str(pkg_path),
             "manual_command": f"sudo apt install -y {pkg_path}",
@@ -705,7 +705,11 @@ def has_attempted_openclaw_auto_upgrade(
             return False
         obj = json.loads(state_path.read_text(encoding="utf-8"))
         targets = obj.get("targets") if isinstance(obj, dict) else None
-        return bool(isinstance(targets, dict) and target in targets)
+        if not isinstance(targets, dict) or target not in targets:
+            return False
+        record = targets.get(target)
+        status = record.get("status") if isinstance(record, dict) else "started"
+        return str(status or "started") != "failed"
     except (OSError, json.JSONDecodeError):
         return False
 
