@@ -32,6 +32,7 @@ function Install-EmTroLyWindows {
   $tagResolved = ''
   $exeDownloadUrl = ''
   $shaDownloadUrl = ''
+  $release = $null
   try {
     $release = Invoke-RestMethod -UseBasicParsing -Uri $apiUrl -Headers $headers -TimeoutSec 25
     $exeAsset = @($release.assets | Where-Object { $_.name -eq 'emtroly.exe' } | Select-Object -First 1)
@@ -47,7 +48,8 @@ function Install-EmTroLyWindows {
 
   if (-not $exeDownloadUrl -or -not $shaDownloadUrl) {
     if ($env:EMTROLY_BOOTSTRAP_API_BASE) {
-      throw "Khong tim thay emtroly.exe tren phien ban $($release.tag_name). Vui long doi GitHub Actions dong goi xong roi thu lai."
+      $releaseName = if ($release -and $release.tag_name) { [string]$release.tag_name } else { $Version }
+      throw "Khong tim thay emtroly.exe tren phien ban $releaseName. Vui long doi GitHub Actions dong goi xong roi thu lai."
     }
     $cdnBase = if ($Version -eq 'latest') {
       "https://github.com/$repo/releases/latest/download"

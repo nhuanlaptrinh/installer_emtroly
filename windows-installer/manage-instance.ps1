@@ -543,7 +543,7 @@ function Invoke-ManageWorkerMain {
         if (Test-Path -LiteralPath $cmdExeRm -PathType Leaf) {
           $rmPsiTree = New-Object System.Diagnostics.ProcessStartInfo
           $rmPsiTree.FileName = $cmdExeRm
-          $rmPsiTree.Arguments = '/d /s /c "rmdir /s /q "' + $TargetDir + '""'
+          $rmPsiTree.Arguments = '/d /c rmdir /s /q "' + ($TargetDir.Replace('"','')) + '"'
           $rmPsiTree.UseShellExecute = $false
           $rmPsiTree.CreateNoWindow = $true
           $rmPsiTree.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -950,7 +950,7 @@ function Invoke-ManageWorkerMain {
           if (Test-Path -LiteralPath $cmdExeUn -PathType Leaf) {
             $rmPsiUn = New-Object System.Diagnostics.ProcessStartInfo
             $rmPsiUn.FileName = $cmdExeUn
-            $rmPsiUn.Arguments = '/d /s /c "rmdir /s /q "' + $root + '""'
+            $rmPsiUn.Arguments = '/d /c rmdir /s /q "' + ($root.Replace('"','')) + '"'
             $rmPsiUn.UseShellExecute = $false
             $rmPsiUn.CreateNoWindow = $true
             $rmPsiUn.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -1621,7 +1621,7 @@ try {
         if (Test-Path -LiteralPath $cmdExe -PathType Leaf) {
           $rmPsi = New-Object System.Diagnostics.ProcessStartInfo
           $rmPsi.FileName = $cmdExe
-          $rmPsi.Arguments = '/d /s /c "rmdir /s /q "' + $root + '""'
+          $rmPsi.Arguments = '/d /c rmdir /s /q "' + ($root.Replace('"','')) + '"'
           $rmPsi.UseShellExecute = $false
           $rmPsi.CreateNoWindow = $true
           $rmPsi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden

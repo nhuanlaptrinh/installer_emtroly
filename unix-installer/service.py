@@ -75,8 +75,7 @@ def _json(node, entry, env, arguments):
 def install_and_verify(node, entry, env, port, wait_seconds=90, enable_zalo=True, force_reinstall=False, has_telegram=True):
     if platform.system() == "Linux" and isinstance(env, dict):
         _populate_linux_user_bus_env(env)
-        if not ensure_linux_linger():
-            raise RuntimeError("linux-linger-required")
+        ensure_linux_linger()
     install_cmd = [node, entry, "gateway", "install"]
     if force_reinstall:
         install_cmd.append("--force")
@@ -111,3 +110,28 @@ def install_and_verify(node, entry, env, port, wait_seconds=90, enable_zalo=True
             not {"zaloqr", "zalostatus"}.issubset(set(inspection.get("commands") or []))):
         raise RuntimeError("Zalo commands were not registered")
     return health
+
+
+def ensure_gateway_healthy(node, entry, env, wait_seconds=30):
+    """Restart the existing gateway if needed and require a healthy JSON probe."""
+    try:
+        health = _json(node, entry, env, ["gateway", "health", "--json"])
+        if health.get("ok") is True:
+            return health
+    except RuntimeError:
+        pass
+    try:
+        _run([node, entry, "gateway", "restart"], env, 120, "Gateway restart")
+    except RuntimeError:
+        _run([node, entry, "gateway", "start"], env, 120, "Gateway start")
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        try:
+            health = _json(node, entry, env, ["gateway", "health", "--json"])
+            if health.get("ok") is True:
+                return health
+        except RuntimeError:
+            pass
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Gateway did not become healthy")
+        time.sleep(2)

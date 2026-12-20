@@ -157,6 +157,8 @@ def main(argv=None):
         preflight(interactive=not (args.check or args.uninstall))
         if args.check:
             print("Điều kiện user/systemd đạt. Chưa tải môi trường hoặc kiểm tra Telegram/provider.")
+            if platform.system() == "Linux" and not service.ensure_linux_linger():
+                print("Cảnh báo: chưa bật systemd linger. Cài đặt vẫn chạy được, nhưng bot có thể tắt khi thoát SSH. Hãy dùng: sudo loginctl enable-linger $USER")
             return 0
         if args.uninstall:
             res = uninstaller.uninstall_instance(args.uninstall)

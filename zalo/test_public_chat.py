@@ -26,7 +26,7 @@ class PublicChatTests(unittest.TestCase):
             update({'channels': {'zalouser': {'dmPolicy': 'open'}}}, False, True)
 
     def test_local_prompt_public_zalo_and_private_telegram(self):
-        source = RELEASE.parents[1] / 'installer-web/local_prompt.py'
+        source = next((parent / 'installer-web/local_prompt.py' for parent in (RELEASE, *RELEASE.parents) if (parent / 'installer-web/local_prompt.py').is_file()), RELEASE / 'installer-web/local_prompt.py')
         if not source.is_file():
             self.skipTest('External installer-web repository is not present')
         spec = importlib.util.spec_from_file_location('local_prompt', source)

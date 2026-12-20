@@ -130,6 +130,62 @@ function Write-SafeStatus([string]$Text) {
   Write-RedactedInstallLog -Entry ("STATUS: " + $Text)
 }
 
+function Confirm-ExistingEmTroLyGateway {
+  param([Parameter(Mandatory=$true)][string]$Root)
+  $instPath = Join-Path $Root 'installer-instance.json'
+  if (-not (Test-Path -LiteralPath $instPath -PathType Leaf)) { throw 'incomplete-openclaw-state' }
+  $instance = Get-Content -LiteralPath $instPath -Encoding UTF8 -Raw | ConvertFrom-Json
+  $cliEntry = ''
+  if ($instance.PSObject.Properties['cli_entry'] -and $instance.cli_entry -and (Test-Path -LiteralPath ([string]$instance.cli_entry) -PathType Leaf)) {
+    $cliEntry = [string]$instance.cli_entry
+  } else {
+    $cliEntry = @(Get-ChildItem -LiteralPath (Join-Path $Root 'runtime') -Filter 'openclaw.mjs' -Recurse -ErrorAction SilentlyContinue |
+      Where-Object { $_.FullName -like '*\node_modules\openclaw\openclaw.mjs' } |
+      Sort-Object LastWriteTime -Descending |
+      Select-Object -First 1 -ExpandProperty FullName)
+    if ($cliEntry.Count -gt 0) { $cliEntry = [string]$cliEntry[0] } else { $cliEntry = '' }
+  }
+  if (-not $cliEntry) { throw 'runtime-version-mismatch' }
+  $nodeVerify = if ($instance.PSObject.Properties['node'] -and $instance.node -and (Test-Path -LiteralPath ([string]$instance.node) -PathType Leaf)) { [string]$instance.node } else { 'node' }
+  $env:OPENCLAW_STATE_DIR = $Root
+  $env:OPENCLAW_CONFIG_PATH = Join-Path $Root 'openclaw.json'
+  $healthy = $false
+  for ($try = 1; $try -le 8; $try++) {
+    $prevEap = $ErrorActionPreference
+    $healthExit = 1
+    $healthRaw = ''
+    try {
+      $ErrorActionPreference = 'Continue'
+      $healthRaw = (& $nodeVerify $cliEntry gateway health --json 2>$null | Out-String)
+      $healthExit = $LASTEXITCODE
+    } finally {
+      $ErrorActionPreference = $prevEap
+    }
+    $health = $null
+    if ($healthExit -eq 0 -and -not [string]::IsNullOrWhiteSpace($healthRaw)) {
+      try { $health = $healthRaw | ConvertFrom-Json } catch { $health = $null }
+    }
+    if ($health -and $health.ok) { $healthy = $true; break }
+    if ($try -eq 1) {
+      $gwHelper = Join-Path $Root 'user-gateway.ps1'
+      try {
+        if (Test-Path -LiteralPath $gwHelper -PathType Leaf) {
+          . $gwHelper
+          if (Get-Command -Name 'Invoke-InstanceCli' -ErrorAction SilentlyContinue) {
+            Invoke-InstanceCli -Root $Root -CliEntry $cliEntry gateway start
+          } else {
+            & $nodeVerify $cliEntry gateway start 2>$null | Out-Null
+          }
+        } else {
+          & $nodeVerify $cliEntry gateway start 2>$null | Out-Null
+        }
+      } catch { }
+    }
+    Start-Sleep -Seconds 2
+  }
+  if (-not $healthy) { throw 'gateway-health-failed' }
+}
+
 function Invoke-TelegramApi {
   param(
     [Parameter(Mandatory=$true)][string]$Token,
@@ -495,7 +551,7 @@ function Remove-IncompleteOpenClawDirectory([string]$DirPath, [switch]$AllowBrok
       try {
         $psiCh = New-Object System.Diagnostics.ProcessStartInfo
         $psiCh.FileName = $cmdExe
-        $psiCh.Arguments = '/d /s /c "rmdir /s /q "' + $ch.FullName + '""'
+        $psiCh.Arguments = '/d /c rmdir /s /q "' + ($ch.FullName.Replace('"','')) + '"'
         $psiCh.UseShellExecute = $false
         $psiCh.CreateNoWindow = $true
         $psiCh.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -512,7 +568,7 @@ function Remove-IncompleteOpenClawDirectory([string]$DirPath, [switch]$AllowBrok
     if (Test-Path -LiteralPath $cmdExe -PathType Leaf) {
       $psi = New-Object System.Diagnostics.ProcessStartInfo
       $psi.FileName = $cmdExe
-      $psi.Arguments = '/d /s /c "rmdir /s /q "' + $DirPath + '""'
+      $psi.Arguments = '/d /c rmdir /s /q "' + ($DirPath.Replace('"','')) + '"'
       $psi.UseShellExecute = $false
       $psi.CreateNoWindow = $true
       $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -743,8 +799,10 @@ requires_openai_auth = true
             } else {
               $openClawSyncExistingMode = $true
             }
-          } elseif ($hasCompleteInstance) {
+          } elseif ($hasCompleteInstance -and $ocVerCheck -and $ocVerCheck.InstalledVersion) {
             $openClawSkipUpToDate = $true
+          } elseif ($hasCompleteInstance) {
+            throw 'incomplete-openclaw-state'
           } else {
             # openclaw.json without Em Tro Ly launchers is an incomplete install, never a successful skip.
             throw 'incomplete-openclaw-state'
@@ -1255,6 +1313,7 @@ requires_openai_auth = true
       } else {
         Write-SafeStatus "Hoàn tất: OpenClaw ($ocSkipVer) đã có sẵn trên máy — đã giữ nguyên không cài lại!"
       }
+      Confirm-ExistingEmTroLyGateway -Root $root
       Invoke-SafeTelegramInstallNotice -TargetType 'emtroly' -SettingsObj $settings -OpenClawRoot $root
       exit 0
     }
@@ -1323,6 +1382,7 @@ requires_openai_auth = true
         if ($deferredEditorTechDetail) { $lastTechnicalDetail = $deferredEditorTechDetail }
         throw $deferredEditorError
       }
+      Confirm-ExistingEmTroLyGateway -Root $root
       Write-SafeStatus 'Hoàn tất: Đã cài đặt & đồng bộ trọn gói từ A–Z (giữ nguyên dữ liệu OpenClaw sẵn có trên máy).'
       Invoke-SafeTelegramInstallNotice -TargetType 'emtroly' -SettingsObj $settings -OpenClawRoot $root
       exit 0

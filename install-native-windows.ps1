@@ -199,7 +199,7 @@ function Clear-IncompleteRootInPlace([string]$DirPath) {
       try {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $cmdExe
-        $psi.Arguments = '/d /s /c "rmdir /s /q "' + $ch.FullName + '""'
+        $psi.Arguments = '/d /c rmdir /s /q "' + ($ch.FullName.Replace('"','')) + '"'
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
         $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -306,7 +306,10 @@ $tg = ([string]$tg).Trim()
 $hasTelegram = (-not [string]::IsNullOrWhiteSpace($tg))
 if ([string]::IsNullOrWhiteSpace($key)) { throw 'Provider API key must not be empty.' }
 if ($hasTelegram -and $owners.Count -eq 0) { throw 'At least one positive Telegram owner ID is required when Telegram Bot Token is set.' }
-if ($hasTelegram -and $zaloSelected -and ($QrOwnerId -notin $owners)) { throw 'QrOwnerId must be one of the Telegram owner IDs.' }
+if ($hasTelegram -and $zaloSelected) {
+  if ([string]::IsNullOrWhiteSpace($QrOwnerId) -and $owners.Count -gt 0) { $QrOwnerId = [string]$owners[0] }
+  if ($QrOwnerId -notin $owners) { throw 'QrOwnerId must be one of the Telegram owner IDs.' }
+}
 $status = 'Đang kiểm tra và cài Node.js, Python, FFmpeg nếu máy còn thiếu…'
 Write-NativeInstallStatus $status
 Optimize-NativeProcessPath
@@ -356,7 +359,10 @@ if ($primaryNodeDir) {
   $env:Path = $primaryNodeDir + ';' + $env:Path
 }
 if (-not $verifiedPythonExe) { $verifiedPythonExe = Resolve-VerifiedPythonExe }
-if (-not $verifiedPythonExe) { throw 'Python is unavailable. Reopen PowerShell as Administrator and retry.' }
+if (-not $verifiedPythonExe) {
+  if ($UserInstall) { throw 'Python is unavailable. The installer could not prepare the private Python runtime.' }
+  throw 'Python is unavailable. Reopen PowerShell as Administrator and retry.'
+}
 $env:Path = (Split-Path -Parent $verifiedPythonExe) + ';' + $env:Path
 
 New-Item -ItemType Directory -Force -Path $root,$workspace,(Join-Path $workspace 'skills') | Out-Null
@@ -575,7 +581,10 @@ if ($FullBundle) {
     try {
       $ErrorActionPreference = 'Continue'
       & $verifiedPythonExe @packArgs *> $null
-    } catch { } finally { $ErrorActionPreference = $prevPackEap }
+      if ($LASTEXITCODE -ne 0) { Write-NativeInstallStatus 'Kho Skill GitHub chua dong bo duoc; dang dung bo skill kem theo bo cai.' }
+    } catch {
+      Write-NativeInstallStatus 'Kho Skill GitHub chua dong bo duoc; dang dung bo skill kem theo bo cai.'
+    } finally { $ErrorActionPreference = $prevPackEap }
   }
 }
 if ($FullBundle) {

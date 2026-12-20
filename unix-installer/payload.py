@@ -86,6 +86,7 @@ def install(root, source, enable_zalo=True, replace_existing=False):
         try:
             subprocess.run(python_command(*pack_args), check=True, capture_output=True, timeout=180)
         except (OSError, subprocess.SubprocessError):
+            # Offline fallback still has to leave the required local skills in place.
             pass
     expected_skills = ["cap-full-quyen-telegram-openclaw"]
     if enable_zalo:

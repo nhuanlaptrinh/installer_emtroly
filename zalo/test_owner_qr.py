@@ -14,7 +14,7 @@ SPEC = importlib.util.spec_from_file_location("native_owner_qr", RELEASE / "nati
 NATIVE = importlib.util.module_from_spec(SPEC)
 sys.path.insert(0, str(Path(SPEC.origin).parent))
 SPEC.loader.exec_module(NATIVE)
-WEB_DIR = RELEASE.parents[1] / "installer-web"
+WEB_DIR = next((parent / "installer-web" for parent in (RELEASE, *RELEASE.parents) if (parent / "installer-web").is_dir()), RELEASE / "installer-web")
 if WEB_DIR.is_dir():
     sys.path.insert(0, str(WEB_DIR))
     from local_prompt import skill_install_guide
