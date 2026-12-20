@@ -157,7 +157,11 @@ function Invoke-InstanceCli {
     $prevGwStEap = $ErrorActionPreference
     try {
       $ErrorActionPreference = 'Continue'
-      & $nodeExe $CliEntry gateway health --json 2>$null
+      if ($Arguments -contains '--require-rpc') {
+        & $nodeExe $CliEntry @Arguments
+      } else {
+        & $nodeExe $CliEntry gateway health --json 2>$null
+      }
       $global:LASTEXITCODE = $LASTEXITCODE
     } finally {
       $ErrorActionPreference = $prevGwStEap
@@ -293,6 +297,21 @@ function Invoke-InstanceCli {
       if ($healthExit -eq 0) { $global:LASTEXITCODE = 0; return }
     }
     throw 'User gateway did not become healthy. Inspect user-gateway.log; do not start another gateway.'
+  }
+  if ($action -in @('start','restart') -and $target) {
+    $prevExistingHealthEap = $ErrorActionPreference
+    $existingHealthExit = 1
+    try {
+      $ErrorActionPreference = 'Continue'
+      & $nodeExe $CliEntry gateway health --json *> $null
+      $existingHealthExit = $LASTEXITCODE
+    } catch {
+      $existingHealthExit = 1
+    } finally {
+      $ErrorActionPreference = $prevExistingHealthEap
+    }
+    if ($existingHealthExit -eq 0) { $global:LASTEXITCODE = 0; return }
+    throw 'User gateway process exists but is not healthy. Inspect user-gateway.log; do not start another gateway.'
   }
   $global:LASTEXITCODE = 0
 }

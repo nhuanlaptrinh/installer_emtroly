@@ -5,7 +5,7 @@ import unittest
 
 
 RELEASE = Path(__file__).resolve().parents[1]
-WEB_DIR = RELEASE.parents[1] / "installer-web"
+WEB_DIR = next((parent / "installer-web" for parent in (RELEASE, *RELEASE.parents) if (parent / "installer-web").is_dir()), RELEASE / "installer-web")
 if WEB_DIR.is_dir():
     sys.path.insert(0, str(WEB_DIR))
     from local_prompt import skill_install_guide
@@ -91,8 +91,10 @@ class LocalPromptTests(unittest.TestCase):
         self.assertNotIn("Do not run\n   `openclaw gateway install --force`", reference)
 
     def test_host_and_container_source_and_cache_revision_agree(self):
-        source = RELEASE.parents[1] / "installer-web"
-        controller = RELEASE.parents[1] / "installer-control-giang/installer-web"
+        source = WEB_DIR
+        controller = next((parent / "installer-control-giang/installer-web" for parent in (RELEASE, *RELEASE.parents) if (parent / "installer-control-giang/installer-web").is_dir()), RELEASE / "installer-control-giang/installer-web")
+        if not source.is_dir() or not controller.is_dir():
+            self.skipTest("External installer-web repository is not present")
         for filename in ("local_prompt.py", "static/local-install.js", "README.md"):
             self.assertEqual((source / filename).read_bytes(), (controller / filename).read_bytes())
         self.assertIn("20261023-telegram-group-allowlist", (source / "static/local-install.js").read_text())

@@ -348,7 +348,7 @@ function Clear-EmTroLyDirectorySafe {
     try {
       $psi = New-Object System.Diagnostics.ProcessStartInfo
       $psi.FileName = $cmdExe
-      $psi.Arguments = '/d /s /c "rmdir /s /q "' + $DirPath + '""'
+      $psi.Arguments = '/d /c rmdir /s /q "' + ($DirPath.Replace('"','')) + '"'
       $psi.UseShellExecute = $false
       $psi.CreateNoWindow = $true
       $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden

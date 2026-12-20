@@ -55,6 +55,16 @@ class RunnerTests(unittest.TestCase):
             self.assertIn("Gateway có thể đã chạy", str(error.exception))
             self.assertIn(str(root), str(error.exception))
 
+    def test_unknown_existing_version_is_not_treated_as_up_to_date(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve() / ".openclaw-member-member01"
+            root.mkdir()
+            (root / "openclaw.json").write_text("{}", encoding="utf-8")
+            info = runner.get_openclaw_version_info(root)
+            self.assertTrue(info["installed"])
+            self.assertFalse(info["up_to_date"])
+            self.assertEqual(info["installed_version"], "")
+
     def test_missing_systemd_stops_before_network_and_instance_creation(self):
         with patch.object(runner.os, "geteuid", return_value=1000), \
                 patch.object(runner.platform, "system", return_value="Linux"), \

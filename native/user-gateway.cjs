@@ -133,16 +133,38 @@ function isTcpPortListening(port, host = '127.0.0.1', timeoutMs = 1500) {
   });
 }
 
+function clearStalePidFile() {
+  if (!fs.existsSync(pidFile)) return false;
+  try {
+    const rec = JSON.parse(fs.readFileSync(pidFile, 'utf8'));
+    if (isProcessAlive(rec && rec.pid) || isProcessAlive(rec && rec.supervisorPid)) {
+      return true;
+    }
+  } catch {}
+  try { fs.unlinkSync(pidFile); } catch {}
+  return fs.existsSync(pidFile);
+}
+
 function spawnDetachedSupervisor() {
   try {
     if (fs.existsSync(stopFile)) fs.unlinkSync(stopFile);
   } catch {}
+  if (clearStalePidFile()) {
+    return;
+  }
   rotateGatewayLogIfNeeded();
-  fs.writeFileSync(
-    pidFile,
-    JSON.stringify({pid: null, supervisorPid: null, startedAt: Date.now(), cli_entry: manifest.cli_entry}),
-    {mode: 0o600, flag: 'wx'},
-  );
+  try {
+    fs.writeFileSync(
+      pidFile,
+      JSON.stringify({pid: null, supervisorPid: null, startedAt: Date.now(), cli_entry: manifest.cli_entry}),
+      {mode: 0o600, flag: 'wx'},
+    );
+  } catch (err) {
+    if (err && err.code === 'EEXIST' && clearStalePidFile()) {
+      return;
+    }
+    throw err;
+  }
   const environment = buildGatewayEnvironment();
   const log = fs.openSync(logPath, 'a', 0o600);
   const supervisor = spawn(process.execPath, [__filename, 'supervise'], {

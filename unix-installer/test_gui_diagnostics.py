@@ -213,6 +213,14 @@ class GuiDiagnosticsTests(unittest.TestCase):
         build_sh = (UNIX_DIR.parent / "build-unix-installer.sh").read_text(encoding="utf-8")
         self.assertIn("--hidden-import venv", build_sh)
 
+    def test_gui_uses_real_zalo_qr_flags_and_versioned_runtime(self):
+        src = (UNIX_DIR / "gui.py").read_text(encoding="utf-8")
+        self.assertIn("--root", src)
+        self.assertIn("--qr-out", src)
+        self.assertNotIn("--qr-file", src)
+        self.assertNotIn('runtime/node_modules/openclaw/openclaw.mjs', src)
+        self.assertIn("find_openclaw_cli_entry", src)
+
 
 if __name__ == "__main__":
     unittest.main()

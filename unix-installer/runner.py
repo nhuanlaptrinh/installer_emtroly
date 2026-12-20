@@ -118,6 +118,8 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
             if not uninstaller.instance_runtime_ready(prospective):
                 raise RuntimeError("Incomplete OpenClaw instance; it was not changed")
             oc_ver_existing = get_openclaw_version_info(prospective, source, home=home)
+            if not oc_ver_existing.get("installed_version"):
+                raise RuntimeError("Incomplete OpenClaw instance; it was not changed")
         else:
             raise FileExistsError("Instance already exists; it was not changed")
 
@@ -125,7 +127,7 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
     if platform.system() == "Linux" and not oc_ver_existing:
         service.check_linux_user_service()
         if not service.ensure_linux_linger():
-            raise RuntimeError("linux-linger-required")
+            progress("Cảnh báo: chưa bật được systemd linger. Bot vẫn được cài cho phiên hiện tại; để chạy 24/7 hãy dùng: sudo loginctl enable-linger $USER")
     has_telegram = bool(values_checked.get("telegram_token"))
     progress("Đang kiểm tra Telegram và nhà cung cấp AI..." if has_telegram else "Đang kiểm tra nhà cung cấp AI (Telegram tùy chọn: bỏ qua)...")
     if not oc_ver_existing and has_telegram:
@@ -180,7 +182,13 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
             progress(f"✓ OpenClaw trên máy (v{cur_v}) cao hơn bản trong Em Trợ Lý (v{oc_ver_existing.get('target_version')}) — giữ nguyên không cần nâng cấp.")
         else:
             progress(f"✓ OpenClaw đã cài sẵn trên máy ({'v' + cur_v if cur_v else prospective.name}) — giữ nguyên không cài lại.")
-        existing_target_root = prospective if (prospective / "openclaw.json").is_file() else (home / ".openclaw")
+        existing_target_root = prospective
+        entry = runtime.find_cli_entry(existing_target_root)
+        if entry is None:
+            raise RuntimeError("Incomplete OpenClaw instance; it was not changed")
+        progress("Đang kiểm tra Gateway của bản đã cài...")
+        env = runtime.instance_environment(existing_target_root, home, node)
+        service.ensure_gateway_healthy(node, entry, env)
         if _notify_telegram:
             telegram.send_owner_install_notice(
                 target_type="emtroly",
@@ -446,7 +454,7 @@ def get_openclaw_version_info(root: Path, source: Path | None = None, home: Path
     installed = em_installed or external_installed
     cmp_val = compare_versions(cur_ver, target_ver) if (installed and cur_ver) else 0
     needs_upgrade = bool(installed and cur_ver and cmp_val < 0)
-    up_to_date = bool(installed and (not cur_ver or cmp_val >= 0))
+    up_to_date = bool(installed and cur_ver and cmp_val >= 0)
     is_higher = bool(installed and cur_ver and cmp_val > 0)
     return {
         "installed": installed,

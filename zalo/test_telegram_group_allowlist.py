@@ -11,7 +11,7 @@ from unittest import mock
 
 
 RELEASE = Path(__file__).resolve().parents[1]
-WEB_DIR = RELEASE.parents[1] / "installer-web"
+WEB_DIR = next((parent / "installer-web" for parent in (RELEASE, *RELEASE.parents) if (parent / "installer-web").is_dir()), RELEASE / "installer-web")
 if WEB_DIR.is_dir():
     sys.path.insert(0, str(WEB_DIR))
     import app as installer_web

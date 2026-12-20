@@ -65,6 +65,17 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Building version $version for ${{ matrix.target }}"
 
+          manifest_version="$(tr -d '\r' < MANIFEST.txt | sed -n 's/^installer_version=//p' | head -n 1)"
+          if [[ ! "$manifest_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "Invalid installer_version in MANIFEST.txt: $manifest_version" >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$version" != "$manifest_version" ]]; then
+            echo "Release tag v$version does not match MANIFEST.txt installer_version=$manifest_version" >&2
+            echo "Update MANIFEST.txt before creating the release tag." >&2
+            exit 1
+          fi
+
       - name: Install PyInstaller build tools
         shell: bash
         run: |
@@ -208,7 +219,8 @@ jobs:
             "$OUTPUT/emtroly-${{ matrix.target }}.tar.gz" \
             "$OUTPUT/emtroly-${{ matrix.target }}.tar.gz.sha256" \
             "$OUTPUT/emtroly-${{ matrix.target }}.deb" \
-            "$OUTPUT/emtroly-${{ matrix.target }}.deb.sha256"; do
+            "$OUTPUT/emtroly-${{ matrix.target }}.deb.sha256" \
+            "MANIFEST.txt"; do
             if [[ -f "$candidate" ]]; then
               assets+=("$candidate")
             fi

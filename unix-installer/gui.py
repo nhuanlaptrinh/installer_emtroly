@@ -193,6 +193,11 @@ def find_installed_instance_root(preferred_member="emtroly"):
     return None
 
 
+def find_openclaw_cli_entry(inst_root):
+    import runtime
+    return runtime.find_cli_entry(inst_root)
+
+
 def find_node_binary():
     home = Path.home()
     dep_root = home / ".local/share/installer_emtroly/dependencies"
@@ -232,7 +237,7 @@ def read_installer_version(source: Path) -> str:
         for line in manifest.read_text(encoding="utf-8", errors="ignore").splitlines():
             if line.startswith("installer_version="):
                 return line.split("=", 1)[1].strip()
-    return "2026.12.09.1"
+    return "2026.12.20.1"
 
 
 def _open_path_in_os(target: Path) -> None:
@@ -2693,17 +2698,25 @@ def main():
             messagebox.showinfo("Gateway", "Chưa tìm thấy Em Trợ Lý đã cài trên máy.")
             return
         node_bin = find_node_binary()
-        entry_js = inst_root / "runtime/node_modules/openclaw/openclaw.mjs"
-        if not (node_bin and entry_js.is_file()):
+        entry_js = find_openclaw_cli_entry(inst_root)
+        if not (node_bin and entry_js and Path(entry_js).is_file()):
             messagebox.showwarning("Gateway", "Không tìm thấy runtime OpenClaw. Hãy bấm '★ Tự sửa lỗi bằng Codex'.")
             return
         env_g = os.environ.copy()
         env_g["OPENCLAW_STATE_DIR"] = str(inst_root)
         env_g["OPENCLAW_CONFIG_PATH"] = str(inst_root / "openclaw.json")
         try:
-            subprocess.run([str(node_bin), str(entry_js), "gateway", "restart"], env=env_g, capture_output=True, text=True, timeout=45)
+            restarted = subprocess.run([str(node_bin), str(entry_js), "gateway", "restart"], env=env_g, capture_output=True, text=True, timeout=45)
+            if restarted.returncode != 0:
+                started = subprocess.run([str(node_bin), str(entry_js), "gateway", "start"], env=env_g, capture_output=True, text=True, timeout=45)
+                if started.returncode != 0:
+                    raise RuntimeError((started.stderr or restarted.stderr or "Gateway restart failed").strip())
+            health = subprocess.run([str(node_bin), str(entry_js), "gateway", "health", "--json"], env=env_g, capture_output=True, text=True, timeout=30)
             refresh_unix_dashboard()
-            messagebox.showinfo("OpenClaw Gateway", "✓ Đã gửi lệnh khởi động lại OpenClaw Gateway!")
+            if health.returncode == 0:
+                messagebox.showinfo("OpenClaw Gateway", "✓ Gateway đã khởi động lại và đang khỏe.")
+            else:
+                messagebox.showwarning("OpenClaw Gateway", "Đã gửi lệnh khởi động lại, nhưng Gateway chưa báo khỏe. Hãy bấm '★ Tự sửa lỗi bằng Codex'.")
         except Exception as exc:
             messagebox.showerror("Lỗi Gateway", str(exc))
 
@@ -2953,10 +2966,11 @@ def main():
                 env_q["OPENCLAW_STATE_DIR"] = str(inst_root)
                 env_q["OPENCLAW_CONFIG_PATH"] = str(inst_root / "openclaw.json")
                 proc = subprocess.Popen(
-                    [str(node_bin), str(qr_script), "--state-file", str(state_file), "--qr-file", str(img_file), "--openclaw-root", str(inst_root)],
+                    [str(node_bin), str(qr_script), "--root", str(inst_root), "--state-file", str(state_file), "--qr-out", str(img_file)],
                     env=env_q,
                     stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    text=True,
                 )
                 state["qr_proc"] = proc
                 while not state["qr_stop"].is_set():
@@ -2972,9 +2986,15 @@ def main():
                         break
                     time.sleep(0.5)
                 rc = proc.poll()
-                qr_events.put(("done", rc))
+                err_text = ""
+                if rc not in (0, None) and proc.stderr:
+                    try:
+                        err_text = proc.stderr.read() or ""
+                    except Exception:
+                        err_text = ""
+                qr_events.put(("done", (rc, err_text)))
             except Exception:
-                qr_events.put(("done", 1))
+                qr_events.put(("done", (1, "")))
 
         threading.Thread(target=_watch, daemon=True).start()
 
@@ -4027,9 +4047,12 @@ def main():
                     stop_qr_session()
                     messagebox.showinfo("Đăng nhập Zalo thành công", "Em Trợ Lý đã kết nối Zalo cá nhân thành công!")
             elif qkind == "done":
-                if qval not in (0, None) and qr_photo_ref["mtime"] == 0.0:
+                rc, err_text = qval if isinstance(qval, tuple) else (qval, "")
+                if rc not in (0, None) and qr_photo_ref["mtime"] == 0.0:
                     qr_canvas_lbl.configure(image="", text="Chưa tạo được mã QR\nBấm 'Tạo mã QR mới' để thử lại", bg=C_SUBTLE, fg=C_SUB)
-                    qr_status_var.set("Không tạo được mã QR Zalo (hãy kiểm tra Gateway đang chạy rồi bấm Tạo mã QR mới).")
+                    detail = scrub_all_secrets(err_text).strip().splitlines()
+                    hint = detail[-1] if detail else "hãy kiểm tra Gateway đang chạy rồi bấm Tạo mã QR mới"
+                    qr_status_var.set("Không tạo được mã QR Zalo (" + hint + ").")
 
         while True:
             try:

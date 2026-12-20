@@ -24,6 +24,15 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             runtime.instance_environment("/other/.openclaw-member-test", "/home/user", "/tmp/node/bin/node")
 
+    def test_find_cli_entry_uses_versioned_runtime_folder(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve() / ".openclaw-member-member01"
+            entry = root / "runtime" / "2026.12.12" / "node_modules" / "openclaw" / "openclaw.mjs"
+            entry.parent.mkdir(parents=True)
+            entry.write_text("// cli\n", encoding="utf-8")
+            self.assertEqual(runtime.find_cli_entry(root), entry)
+            self.assertIsNone(runtime.find_cli_entry(root / "missing"))
+
     def test_existing_runtime_not_overwritten(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary).resolve()

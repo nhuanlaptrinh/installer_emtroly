@@ -48,11 +48,17 @@ class ServiceTests(unittest.TestCase):
                 patch.object(service, "_run", return_value="{}"), self.assertRaises(RuntimeError):
             service.install_and_verify("node", "cli", {}, 18789, wait_seconds=0)
 
-    def test_linux_linger_failure_blocks_gateway_install(self):
+    def test_linux_linger_failure_does_not_block_gateway_install(self):
+        def run(command, env, timeout, step):
+            if "health" in command:
+                return json.dumps({"ok": True, "plugins": {"loaded": ["zalouser", "telegram-zalo-owner-login"]}})
+            if "inspect" in command:
+                return json.dumps({"plugin": {"status": "loaded", "enabled": True, "toolNames": ["telegram_zalo_login_qr"]}, "commands": ["zaloqr", "zalostatus"]})
+            return "{}"
         with patch.object(service.platform, "system", return_value="Linux"), \
                 patch.object(service, "ensure_linux_linger", return_value=False), \
-                self.assertRaisesRegex(RuntimeError, "linux-linger-required"):
-            service.install_and_verify("node", "cli", {}, 18789)
+                patch.object(service, "_run", side_effect=run):
+            self.assertTrue(service.install_and_verify("node", "cli", {}, 18789)["ok"])
 
     def test_gateway_success_without_telegram_checks_zalouser_only(self):
         calls = []
@@ -66,6 +72,21 @@ class ServiceTests(unittest.TestCase):
         with patch.object(service, "ensure_linux_linger", return_value=True), \
                 patch.object(service, "_run", side_effect=run):
             self.assertTrue(service.install_and_verify("node", "cli", {}, 18789, enable_zalo=True, has_telegram=False)["ok"])
+
+    def test_ensure_gateway_healthy_restarts_unhealthy_gateway(self):
+        calls = []
+        state = {"healthy": False}
+        def run(command, env, timeout, step):
+            calls.append(command)
+            if "health" in command:
+                return json.dumps({"ok": state["healthy"]})
+            if "restart" in command or "start" in command:
+                state["healthy"] = True
+                return "{}"
+            return "{}"
+        with patch.object(service, "_run", side_effect=run):
+            self.assertTrue(service.ensure_gateway_healthy("node", "cli", {}, wait_seconds=4)["ok"])
+        self.assertTrue(any("restart" in command or "start" in command for command in calls))
 
 
 if __name__ == "__main__":
