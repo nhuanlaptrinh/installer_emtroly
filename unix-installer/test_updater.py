@@ -19,8 +19,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import updater  # noqa: E402
 
 
+class UpdaterRepoTests(unittest.TestCase):
+    def test_official_repo_points_to_fork(self):
+        self.assertEqual(updater.OFFICIAL_REPO, "nhuanlaptrinh/installer_emtroly")
+
+
 class FakeHttpResponse:
-    def __init__(self, body: bytes, *, url: str = "https://github.com/workanhlaptrinh123/installer_emtroly"):
+    def __init__(self, body: bytes, *, url: str = "https://github.com/nhuanlaptrinh/installer_emtroly"):
         self._stream = io.BytesIO(body)
         self.url = url
         self.headers = {"Content-Length": str(len(body))}
@@ -64,17 +69,17 @@ class UnixUpdaterTests(unittest.TestCase):
     def test_check_for_updates_api_and_rate_limit_fallback(self):
         release_json = {
             "tag_name": "v2026.12.01.1",
-            "html_url": "https://github.com/workanhlaptrinh123/installer_emtroly/releases/tag/v2026.12.01.1",
+            "html_url": "https://github.com/nhuanlaptrinh/installer_emtroly/releases/tag/v2026.12.01.1",
             "body": "Thêm nút cập nhật phiên bản mới tự động",
             "assets": [
                 {
                     "name": "emtroly-macos-arm64.zip",
-                    "browser_download_url": "https://github.com/workanhlaptrinh123/installer_emtroly/releases/download/v2026.12.01.1/emtroly-macos-arm64.zip",
+                    "browser_download_url": "https://github.com/nhuanlaptrinh/installer_emtroly/releases/download/v2026.12.01.1/emtroly-macos-arm64.zip",
                     "size": 123456,
                 },
                 {
                     "name": "emtroly-macos-arm64.zip.sha256",
-                    "browser_download_url": "https://github.com/workanhlaptrinh123/installer_emtroly/releases/download/v2026.12.01.1/emtroly-macos-arm64.zip.sha256",
+                    "browser_download_url": "https://github.com/nhuanlaptrinh/installer_emtroly/releases/download/v2026.12.01.1/emtroly-macos-arm64.zip.sha256",
                     "size": 90,
                 },
             ],
@@ -146,8 +151,8 @@ class UnixUpdaterTests(unittest.TestCase):
                     info_linux = {
                         "latest_version": "2026.12.10",
                         "asset_name": "emtroly-linux-x64.tar.gz",
-                        "download_url": "https://github.com/workanhlaptrinh123/installer_emtroly/releases/download/v2026.12.10/emtroly-linux-x64.tar.gz",
-                        "sha256_url": "https://github.com/workanhlaptrinh123/installer_emtroly/releases/download/v2026.12.10/emtroly-linux-x64.tar.gz.sha256",
+                        "download_url": "https://github.com/nhuanlaptrinh/installer_emtroly/releases/download/v2026.12.10/emtroly-linux-x64.tar.gz",
+                        "sha256_url": "https://github.com/nhuanlaptrinh/installer_emtroly/releases/download/v2026.12.10/emtroly-linux-x64.tar.gz.sha256",
                         "install_kind": "linux-binary",
                     }
                     good_opener = FakeOpener(

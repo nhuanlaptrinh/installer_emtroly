@@ -14,7 +14,7 @@ function Install-EmTroLyWindows {
     throw 'Bo cai Em Tro Ly tren Windows yeu cau Windows 10/11 64-bit (x64).'
   }
 
-  $repo = 'workanhlaptrinh123/installer_emtroly'
+  $repo = 'nhuanlaptrinh/installer_emtroly'
   $apiBase = if ($env:EMTROLY_BOOTSTRAP_API_BASE) {
     $env:EMTROLY_BOOTSTRAP_API_BASE.TrimEnd('/')
   } else {

@@ -22,7 +22,7 @@ import net_utils
 import python_exec
 
 
-OFFICIAL_REPO = "workanhlaptrinh123/installer_emtroly"
+OFFICIAL_REPO = "nhuanlaptrinh/installer_emtroly"
 USER_AGENT = "AnhLapTrinh-EmTroLy-UnixUpdater/1.0"
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?$")
 SHA256_RE = re.compile(r"\b([a-fA-F0-9]{64})\b")
