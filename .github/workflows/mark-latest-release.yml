@@ -35,8 +35,11 @@ jobs:
             echo "Release $tag is missing emtroly.exe or EmTroLy-Setup.exe."
             exit 0
           fi
-          if ! gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --latest; then
-            release_id="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)"
-            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" -f make_latest=true
+          release_id="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)"
+          printf '%s' '{"make_latest":"true"}' | gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" --input - >/dev/null
+          latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+          if [[ "$latest" != "$tag" ]]; then
+            echo "Latest release is $latest, expected $tag" >&2
+            exit 1
           fi
           echo "Marked $tag as the latest release."

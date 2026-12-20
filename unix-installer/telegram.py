@@ -152,7 +152,7 @@ _APP_DEFAULT_NAMES = {
 
 _APP_USAGE_GUIDES = {
     "social-auto-publisher": "👉 Lệnh tắt: dangbai (hoặc /dangbai, dbdk) — Anh/chị điền khóa kết nối (.env) trong Kho ứng dụng rồi nhắn dangbai để lên lịch đăng Fanpage, YouTube, TikTok.",
-    "beatapi-video-mcp": "👉 Lệnh tắt: musevideo (hoặc /musevideo, beatapi) — Dán BEATAPI_API_KEY và nhắn yêu cầu tạo video 720p có âm thanh ngay trong Bot Telegram riêng.",
+    "beatapi-video-mcp": "👉 Lệnh tắt: musevideo (hoặc /musevideo, beatapi) — Dùng khóa Token Codex đã kích hoạt và nhắn yêu cầu tạo video 720p có âm thanh ngay trong Bot Telegram riêng.",
     "zalo-personal": "👉 Lệnh tắt: /zaloqr (hoặc zaloqr, zalostatus) — Anh/chị gõ ngay tại đây để quét mã QR đăng nhập Zalo cá nhân.",
     "codex-cli": "👉 Lệnh tắt: codex — Công cụ lập trình & tự sửa lỗi Codex CLI đã sẵn sàng trên máy.",
     "antigravity-suite": "👉 Môi trường lập trình AI Antigravity IDE tích hợp Codex đã sẵn sàng trên máy.",

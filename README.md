@@ -63,7 +63,7 @@ it may incur image-generation charges. No Python/curl image helper is installed.
 ### Public Zalo chat default — 2026-10-16
 
 Installer releases use the calendar format `YYYY.MM.DD`; the current installer
-release is `2026.12.20.6`. The bundled OpenClaw runtime remains tracked separately
+release is `2026.12.20.7`. The bundled OpenClaw runtime remains tracked separately
 as `2026.12.12` in `MANIFEST.txt`.
 
 New Zalo onboarding sets `dmPolicy=pairing` for direct messages and opens groups
@@ -480,22 +480,17 @@ mention, dùng script trong `zalo/` với các ID đã xác minh của member đ
 ## Muse Video AI
 
 Ứng dụng video duy nhất trong Kho là `beatapi-video-mcp` (Muse Video AI).
-Module tùy chọn này kết nối OpenClaw tới cổng MCP chính thức của
-BeatAPI tại `https://beatapi.io/mcp` bằng Streamable HTTP và header
-`Authorization: Bearer ${BEATAPI_API_KEY}`. Khóa `BEATAPI_API_KEY` (mua tại
-`https://beatapi.io/dashboard/apikeys`) được lưu riêng trong tệp `.env` của thư
-mục state OpenClaw (đồng bộ cùng mục `API Key (.env)` của Kho ứng dụng), tuyệt
-đối không ghi khóa thô vào `openclaw.json`, log hay Git.
+Module tùy chọn này tạo video bằng Token Codex tại
+`https://codex.anhlaptrinh.vn/v1` với header
+`Authorization: Bearer ${TOKEN_CODEX_API_KEY}`. Khóa dùng chung với Chat/Code.
+Nếu ô cấu hình để trống, bộ cài lấy khóa đã kích hoạt từ
+`member-provider.secret`. Khóa được lưu trong tệp `.env` của thư mục state
+OpenClaw, tuyệt đối không ghi khóa thô vào `openclaw.json`, log hay Git.
 
 Module tạo agent `beatapi-video-creator` cùng Bot Telegram riêng
 `trolymusevideo`, mặc định kế thừa Owner ID của Em Trợ Lý và chỉ nhận lệnh từ
 owner (không mở group trừ khi khai báo Group ID riêng). Model mặc định là
-`muse-video-2` qua `POST https://api.beatapi.io/v1/videos/tasks` (mặc định 15 giây, 9:16, 720p, kèm âm thanh đồng bộ). Lệnh tắt: `musevideo`.
-Kiểm tra kết nối:
-
-```bash
-openclaw mcp doctor beatapi --probe
-```
+`muse-video-2` qua `POST https://codex.anhlaptrinh.vn/v1/videos/tasks` (mặc định 15 giây, 9:16, 720p, kèm âm thanh đồng bộ). Theo dõi bằng `GET /v1/videos/tasks/{task_id}` và lấy MP4 tại `data.output.url`. Lệnh tắt: `musevideo`. Ứng dụng không cài skill Muse; bot chạy `scripts/muse_video_client.py` theo `AGENTS.md`.
 # Owner QR update — 2026-10-16
 
 New Zalo installs include `telegram-zalo-owner-login` in the full V6

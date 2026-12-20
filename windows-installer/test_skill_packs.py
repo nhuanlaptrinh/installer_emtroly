@@ -251,7 +251,7 @@ class CustomerSkillPacksTests(unittest.TestCase):
     def test_prune_bundle_removes_internal_skills_while_keeping_customer_and_module_skills(self):
         with tempfile.TemporaryDirectory(prefix="emtroly-prune-") as td:
             bundle = Path(td) / "skills"
-            for sample in ("finance-nhuan-nhi-report-bot", "quan-ly-tai-khoan-cong-nghe", "openclaw-docx-reader", "beatapi-video-mcp"):
+            for sample in ("finance-nhuan-nhi-report-bot", "quan-ly-tai-khoan-cong-nghe", "openclaw-docx-reader", "video-clone-ytb"):
                 sk_dir = bundle / sample
                 sk_dir.mkdir(parents=True)
                 (sk_dir / "SKILL.md").write_text(f"# {sample}\n", encoding="utf-8")
@@ -279,7 +279,8 @@ class CustomerSkillPacksTests(unittest.TestCase):
             self.assertFalse((bundle / "finance-nhuan-nhi-report-bot").exists())
             self.assertFalse((bundle / "quan-ly-tai-khoan-cong-nghe").exists())
             self.assertTrue((bundle / "openclaw-docx-reader/SKILL.md").is_file())
-            self.assertTrue((bundle / "beatapi-video-mcp/SKILL.md").is_file())
+            self.assertTrue((bundle / "video-clone-ytb/SKILL.md").is_file())
+            self.assertFalse((bundle / "beatapi-video-mcp").exists())
 
     @unittest.skipUnless(os.name == "nt" and WIN_PS.is_file(), "Requires Windows PowerShell")
     def test_powershell_catalog_and_github_sync_helper(self):

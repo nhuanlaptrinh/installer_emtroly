@@ -105,7 +105,7 @@ VIDEO_APP_SPECS["higgsfield-video-mcp"] = {
 VIDEO_APP_SPECS["beatapi-video-mcp"] = {
     "account_id": "trolymusevideo",
     "agent_id": "beatapi-video-creator",
-    "agent_name": "Trợ Lý Muse Video 2 (BeatAPI)",
+    "agent_name": "Trợ Lý Muse Video AI",
     "token_filename": "telegram-beatapi-video.token",
     "workspace_subdir": "workspace-beatapi-video",
     "config_rel_path": "beatapi-video-mcp/telegram.json",
@@ -130,9 +130,9 @@ GROUP_FULL_ALSO_ALLOW = [
 ]
 
 DEFAULT_TELEGRAM_MENU_COMMANDS = [
-    {"command": "musevideo", "description": "Tạo video có âm thanh bằng Muse Video 2 (BeatAPI MCP)"},
-    {"command": "beatapi", "description": "Gọi nhanh BeatAPI Video MCP"},
-    {"command": "beatapikey", "description": "Kiểm tra kết nối & hướng dẫn BeatAPI API Key"},
+    {"command": "musevideo", "description": "Tạo video có âm thanh bằng Muse Video 2"},
+    {"command": "beatapi", "description": "Gọi nhanh Muse Video AI"},
+    {"command": "beatapikey", "description": "Kiểm tra khóa Token Codex cho Muse Video AI"},
     {"command": "higgsfield", "description": "Tạo video bằng Higgsfield MCP"},
     {"command": "hfvideo", "description": "Viết tắt nhanh Higgsfield Video"},
     {"command": "hflogin", "description": "Hướng dẫn kết nối Higgsfield OAuth"},

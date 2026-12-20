@@ -165,9 +165,7 @@
     "schedule-task-cron",
     "shared-watchdog-center"
   ],
-  "beatapi-video-mcp": [
-    "beatapi-video-mcp"
-  ],
+  "beatapi-video-mcp": [],
   "google-drive-sync": [
     "google-drive-rclone-setup",
     "google-drive-vps-sync"

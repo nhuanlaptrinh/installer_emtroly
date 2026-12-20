@@ -453,56 +453,56 @@
       "unix_script": "modules/beatapi-video-mcp/installer/install_beatapi_mcp.py",
       "detect_path": "%USERPROFILE%\\openclaw\\module-state\\beatapi-video-mcp.json",
       "unix_detect_path": "~/.openclaw-member-emtroly/module-state/beatapi-video-mcp.json",
-      "note": "Mua khóa tại https://beatapi.io/dashboard/apikeys rồi dán BEATAPI_API_KEY và Bot Telegram riêng. Chỉ dùng Muse Video 2 qua https://api.beatapi.io. Nếu Muse không khả dụng thì báo BLOCKED, không đổi công cụ.",
+      "note": "Dùng chung khóa Token Codex đã kích hoạt, hoặc dán TOKEN_CODEX_API_KEY và Bot Telegram riêng. Chỉ dùng Muse Video 2 qua https://codex.anhlaptrinh.vn/v1. Nếu Muse không khả dụng thì báo BLOCKED, không đổi công cụ.",
       "api_keys": [
         {
-          "env_key": "BEATAPI_API_KEY",
-          "label": "BeatAPI API Key · Lấy tại beatapi.io/dashboard/apikeys (bắt buộc để tạo video)"
+          "env_key": "TOKEN_CODEX_API_KEY",
+          "label": "Token Codex API Key · Cùng khóa Chat/Code (để trống dùng khóa đã kích hoạt)"
         },
         {
-          "env_key": "BEATAPI_RESERVED_KEY_2",
+          "env_key": "MUSE_RESERVED_KEY_2",
           "label": "Dành chỗ mở rộng 2"
         },
         {
-          "env_key": "BEATAPI_RESERVED_KEY_3",
+          "env_key": "MUSE_RESERVED_KEY_3",
           "label": "Dành chỗ mở rộng 3"
         },
         {
-          "env_key": "BEATAPI_RESERVED_KEY_4",
+          "env_key": "MUSE_RESERVED_KEY_4",
           "label": "Dành chỗ mở rộng 4"
         },
         {
-          "env_key": "BEATAPI_RESERVED_KEY_5",
+          "env_key": "MUSE_RESERVED_KEY_5",
           "label": "Dành chỗ mở rộng 5"
         },
         {
-          "env_key": "BEATAPI_RESERVED_KEY_6",
+          "env_key": "MUSE_RESERVED_KEY_6",
           "label": "Dành chỗ mở rộng 6"
         }
       ],
       "base_urls": [
         {
-          "env_key": "BEATAPI_MCP_URL",
-          "label": "MCP URL (mặc định https://beatapi.io/mcp)"
+          "env_key": "TOKEN_CODEX_VIDEO_BASE_URL",
+          "label": "Base URL (mặc định https://codex.anhlaptrinh.vn/v1)"
         },
         {
-          "env_key": "BEATAPI_RESERVED_URL_2",
+          "env_key": "MUSE_RESERVED_URL_2",
           "label": "Dành chỗ mở rộng 2"
         },
         {
-          "env_key": "BEATAPI_RESERVED_URL_3",
+          "env_key": "MUSE_RESERVED_URL_3",
           "label": "Dành chỗ mở rộng 3"
         },
         {
-          "env_key": "BEATAPI_RESERVED_URL_4",
+          "env_key": "MUSE_RESERVED_URL_4",
           "label": "Dành chỗ mở rộng 4"
         },
         {
-          "env_key": "BEATAPI_RESERVED_URL_5",
+          "env_key": "MUSE_RESERVED_URL_5",
           "label": "Dành chỗ mở rộng 5"
         },
         {
-          "env_key": "BEATAPI_RESERVED_URL_6",
+          "env_key": "MUSE_RESERVED_URL_6",
           "label": "Dành chỗ mở rộng 6"
         }
       ]

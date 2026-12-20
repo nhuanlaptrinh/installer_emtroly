@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the BeatAPI Muse Video 2 MCP definition and its private Telegram agent."""
+"""Install Muse Video 2 through the Token Codex video API and its private Telegram agent."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import time
-from urllib.parse import urlsplit
 import uuid
 
 
@@ -22,10 +21,11 @@ APP_ID = "beatapi-video-mcp"
 ACCOUNT_ID = "trolymusevideo"
 AGENT_ID = "beatapi-video-creator"
 MCP_NAME = "beatapi"
-DEFAULT_MCP_URL = "https://beatapi.io/mcp"
-API_KEY_ENV = "BEATAPI_API_KEY"
-MCP_URL_ENV = "BEATAPI_MCP_URL"
+API_BASE = "https://codex.anhlaptrinh.vn/v1"
+API_KEY_ENV = "TOKEN_CODEX_API_KEY"
 DEFAULT_CAPABILITY = "model:muse-video-2"
+LEGACY_API_KEY_ENV = "BEATAPI_API_KEY"
+LEGACY_MCP_URL_ENV = "BEATAPI_MCP_URL"
 TOKEN_FILENAME = "telegram-beatapi-video.token"
 ENV_ASSIGN_RE = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
 
@@ -89,12 +89,12 @@ def atomic_write_json(path: Path, data: dict) -> None:
     atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
-def normalize_beatapi_key(raw: str | None) -> str:
+def normalize_api_key(raw: str | None) -> str:
     val = str(raw or "").strip()
     if not val:
         return ""
     if "\r" in val or "\n" in val:
-        raise ValueError("BeatAPI API Key không được chứa ký tự xuống dòng.")
+        raise ValueError("Token Codex API Key không được chứa ký tự xuống dòng.")
     if val.lower().startswith("bearer "):
         val = val[7:].strip()
     if (len(val) >= 2) and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
@@ -102,16 +102,8 @@ def normalize_beatapi_key(raw: str | None) -> str:
     return val
 
 
-def normalize_mcp_url(raw: str | None) -> str:
-    val = str(raw or "").strip()
-    if not val:
-        return DEFAULT_MCP_URL
-    parsed = urlsplit(val)
-    if parsed.scheme not in ("https", "http") or not parsed.netloc:
-        raise ValueError(f"BeatAPI MCP URL không hợp lệ: {val}")
-    if parsed.username or parsed.password:
-        raise ValueError("BeatAPI MCP URL không được chứa thông tin xác thực trong URL.")
-    return val
+def normalize_beatapi_key(raw: str | None) -> str:
+    return normalize_api_key(raw)
 
 
 def _unquote_env_value(raw_val: str) -> str:
@@ -225,6 +217,16 @@ def extract_raw_telegram_config(telegram_config_path: str) -> dict:
         return {}
 
 
+def read_member_codex_key(state_dir: Path) -> str:
+    secret_file = state_dir / "member-provider.secret"
+    if not secret_file.is_file():
+        return ""
+    try:
+        return normalize_api_key(secret_file.read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, ValueError):
+        return ""
+
+
 def resolve_beatapi_credentials(
     state_dir: Path,
     *,
@@ -233,6 +235,7 @@ def resolve_beatapi_credentials(
     raw_cfg: dict | None = None,
     app_env_path: Path | None = None,
 ) -> tuple[str, str]:
+    del cli_mcp_url
     raw_cfg = raw_cfg if isinstance(raw_cfg, dict) else {}
     target_app_env = app_env_path if app_env_path is not None else resolve_app_env_path()
     app_env = read_env_map(target_app_env)
@@ -247,94 +250,95 @@ def resolve_beatapi_credentials(
 
     key_candidates = [
         cli_api_key,
+        str(raw_cfg.get("token_codex_api_key") or ""),
         str(raw_cfg.get("beatapi_api_key") or ""),
         cfg_env_items.get(API_KEY_ENV, ""),
         app_env.get(API_KEY_ENV, ""),
         state_env.get(API_KEY_ENV, ""),
         os.environ.get(API_KEY_ENV, ""),
+        read_member_codex_key(state_dir),
     ]
-    # Accept raw_cfg["api_key"] only when beatapi_api_key field was not explicitly marked blank
-    if "beatapi_api_key" not in raw_cfg and raw_cfg.get("api_key"):
-        member_secret = ""
-        secret_file = state_dir / "member-provider.secret"
-        if secret_file.is_file():
-            try:
-                member_secret = secret_file.read_text(encoding="utf-8", errors="ignore").strip()
-            except OSError:
-                member_secret = ""
-        cand_api = str(raw_cfg.get("api_key") or "").strip()
-        if cand_api and cand_api != member_secret:
-            key_candidates.insert(2, cand_api)
-
     resolved_key = ""
     for cand in key_candidates:
-        cleaned = normalize_beatapi_key(cand)
+        cleaned = normalize_api_key(cand)
         if cleaned:
             resolved_key = cleaned
             break
-
-    url_candidates = [
-        cli_mcp_url,
-        str(raw_cfg.get("beatapi_mcp_url") or ""),
-        cfg_env_items.get(MCP_URL_ENV, ""),
-        app_env.get(MCP_URL_ENV, ""),
-        state_env.get(MCP_URL_ENV, ""),
-        os.environ.get(MCP_URL_ENV, ""),
-    ]
-    resolved_url = DEFAULT_MCP_URL
-    for cand in url_candidates:
-        if str(cand or "").strip():
-            resolved_url = normalize_mcp_url(cand)
-            break
-
-    return resolved_key, resolved_url
+    return resolved_key, API_BASE
 
 
 def sync_beatapi_env_files(
     state_dir: Path,
     api_key: str,
-    mcp_url: str,
+    mcp_url: str = API_BASE,
     *,
     app_env_path: Path | None = None,
 ) -> None:
-    clean_key = normalize_beatapi_key(api_key)
-    clean_url = normalize_mcp_url(mcp_url)
+    del mcp_url
+    clean_key = normalize_api_key(api_key)
     state_dotenv = state_dir / ".env"
+    target_app_env = app_env_path if app_env_path is not None else resolve_app_env_path()
+    remove_legacy = {LEGACY_API_KEY_ENV, LEGACY_MCP_URL_ENV}
     if clean_key:
-        state_updates = {API_KEY_ENV: clean_key}
-        if clean_url != DEFAULT_MCP_URL:
-            state_updates[MCP_URL_ENV] = clean_url
-        upsert_env_vars(state_dotenv, state_updates)
-
-        target_app_env = app_env_path if app_env_path is not None else resolve_app_env_path()
-        app_updates = {API_KEY_ENV: clean_key}
-        if clean_url != DEFAULT_MCP_URL:
-            app_updates[MCP_URL_ENV] = clean_url
-        upsert_env_vars(target_app_env, app_updates)
-    elif state_dotenv.is_file():
-        # Ensure an empty BEATAPI_API_KEY= line never lingers in state_dir/.env
-        cur = read_env_map(state_dotenv)
+        upsert_env_vars(state_dotenv, {API_KEY_ENV: clean_key}, remove_keys=remove_legacy)
+        upsert_env_vars(target_app_env, {API_KEY_ENV: clean_key}, remove_keys=remove_legacy)
+        return
+    for env_path in (state_dotenv, target_app_env):
+        if not env_path.is_file():
+            continue
+        cur = read_env_map(env_path)
+        drop = {key for key in remove_legacy if key in cur}
         if API_KEY_ENV in cur and not cur[API_KEY_ENV].strip():
-            upsert_env_vars(state_dotenv, {}, remove_keys={API_KEY_ENV})
+            drop.add(API_KEY_ENV)
+        if drop:
+            upsert_env_vars(env_path, {}, remove_keys=drop)
+
+
+def _remove_tree(path: Path) -> None:
+    if path.exists():
+        shutil.rmtree(path)
+
+
+def install_runtime(state_dir: Path, workspace: Path | None = None) -> None:
+    source_scripts = module_root() / "scripts"
+    source_agents = module_root() / "AGENTS.md"
+    if not (source_scripts / "muse_video_client.py").is_file() or not source_agents.is_file():
+        raise RuntimeError("Thiếu bộ chạy Muse Video AI cho Token Codex.")
+
+    targets = [state_dir / "workspace-beatapi-video", state_dir / "workspace"]
+    if workspace:
+        targets.append(workspace)
+    seen: set[Path] = set()
+    for target_ws in targets:
+        resolved = target_ws.expanduser().resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        resolved.mkdir(parents=True, exist_ok=True)
+        _remove_tree(resolved / "skills" / APP_ID)
+        script_dir = resolved / "scripts"
+        script_dir.mkdir(parents=True, exist_ok=True)
+        for name in ("muse_video_client.py", "muse_video_policy.py"):
+            shutil.copy2(source_scripts / name, script_dir / name)
+        agents_path = resolved / "AGENTS.md"
+        block = source_agents.read_text(encoding="utf-8").strip() + "\n"
+        existing = agents_path.read_text(encoding="utf-8") if agents_path.is_file() else ""
+        marker_start = "<!-- emtroly-muse-video:start -->"
+        marker_end = "<!-- emtroly-muse-video:end -->"
+        wrapped = f"{marker_start}\n{block}{marker_end}\n"
+        if marker_start in existing and marker_end in existing:
+            before, rest = existing.split(marker_start, 1)
+            _, after = rest.split(marker_end, 1)
+            text = before.rstrip() + "\n\n" + wrapped + after.lstrip()
+        else:
+            text = (existing.rstrip() + "\n\n" + wrapped) if existing.strip() else wrapped
+        atomic_write_text(agents_path, text)
+
+    _remove_tree(state_dir / "workspace" / "skills" / APP_ID)
 
 
 def copy_skill(state_dir: Path, workspace: Path | None = None) -> None:
-    source = module_root() / "skills" / APP_ID
-    if not (source / "SKILL.md").is_file():
-        raise RuntimeError(f"Thiếu skill BeatAPI Muse Video 2: {source / 'SKILL.md'}")
-    targets = [state_dir / "workspace" / "skills"]
-    if workspace:
-        targets.append(workspace / "skills")
-    seen: set[Path] = set()
-    for skills_root in targets:
-        resolved_root = skills_root.expanduser().resolve()
-        if resolved_root in seen:
-            continue
-        seen.add(resolved_root)
-        target = resolved_root / APP_ID
-        if target.exists():
-            shutil.rmtree(target)
-        shutil.copytree(source, target)
+    install_runtime(state_dir, workspace)
 
 
 def token_file(state_dir: Path) -> Path:
@@ -350,7 +354,7 @@ def require_private_bot(options: dict, state_dir: Path) -> None:
     if supplied or (saved.is_file() and saved.read_text(encoding="utf-8", errors="ignore").strip()):
         return
     raise RuntimeError(
-        "Muse Video 2 (BeatAPI MCP) yêu cầu Bot Telegram riêng. "
+        "Muse Video AI yêu cầu Bot Telegram riêng. "
         "Hãy nhập Telegram Bot Token riêng trong cửa sổ cấu hình hoặc truyền --bot-token."
     )
 
@@ -363,7 +367,7 @@ def patch_private_account(config: dict, account_id: str, mode: str, result: dict
     account = accounts.get(account_id) if isinstance(accounts, dict) else None
     if not isinstance(account, dict):
         return
-    # Private to owner by default so inherited primary EmTroLy groups never spend BeatAPI balance unexpectedly.
+    # Private to owner by default so inherited primary EmTroLy groups never spend Video Credit unexpectedly.
     res = result if isinstance(result, dict) else {}
     has_explicit_custom_groups = (res.get("inherit_emtroly_ids") is False) and bool(res.get("group_ids"))
     if not has_explicit_custom_groups:
@@ -378,56 +382,26 @@ def configure_mcp(
     result: dict,
     *,
     api_key: str = "",
-    mcp_url: str = DEFAULT_MCP_URL,
+    mcp_url: str = API_BASE,
     app_env_path: Path | None = None,
 ) -> Path:
+    del mcp_url
     original = json.loads(config_path.read_text(encoding="utf-8-sig"))
     if not isinstance(original, dict):
         raise RuntimeError("openclaw.json phải là JSON object.")
-    clean_key = normalize_beatapi_key(api_key)
-    clean_url = normalize_mcp_url(mcp_url)
-    sync_beatapi_env_files(config_path.parent, clean_key, clean_url, app_env_path=app_env_path)
+    clean_key = normalize_api_key(api_key)
+    sync_beatapi_env_files(config_path.parent, clean_key, API_BASE, app_env_path=app_env_path)
 
     config = copy.deepcopy(original)
-    mcp = config.setdefault("mcp", {})
-    if not isinstance(mcp, dict):
-        raise RuntimeError("openclaw.json có mcp không hợp lệ.")
-    servers = mcp.setdefault("servers", {})
-    if not isinstance(servers, dict):
-        raise RuntimeError("openclaw.json có mcp.servers không hợp lệ.")
-
-    entry = dict(servers.get(MCP_NAME)) if isinstance(servers.get(MCP_NAME), dict) else {}
-    entry.pop("auth", None)
-    entry.pop("oauth", None)
-    if clean_key:
-        headers = dict(entry.get("headers")) if isinstance(entry.get("headers"), dict) else {}
-        headers["Authorization"] = f"Bearer ${{{API_KEY_ENV}}}"
-        entry.update(
-            {
-                "enabled": True,
-                "url": clean_url,
-                "transport": "streamable-http",
-                "headers": headers,
-                "requestTimeoutMs": 120000,
-                "connectionTimeoutMs": 15000,
-            }
-        )
-    else:
-        entry.pop("headers", None)
-        entry.update(
-            {
-                "enabled": False,
-                "url": clean_url,
-                "transport": "streamable-http",
-                "requestTimeoutMs": 120000,
-                "connectionTimeoutMs": 15000,
-            }
-        )
-    servers[MCP_NAME] = entry
+    mcp = config.get("mcp")
+    if isinstance(mcp, dict):
+        servers = mcp.get("servers")
+        if isinstance(servers, dict):
+            servers.pop(MCP_NAME, None)
     if mode:
         patch_private_account(config, str(result.get("account_id") or ACCOUNT_ID), mode, result)
 
-    backup = config_path.with_name(f"openclaw.json.bak-beatapi-mcp-{time.strftime('%Y%m%d-%H%M%S')}")
+    backup = config_path.with_name(f"openclaw.json.bak-muse-video-{time.strftime('%Y%m%d-%H%M%S')}")
     shutil.copy2(config_path, backup)
     atomic_write_json(config_path, config)
     return backup
@@ -439,7 +413,7 @@ def write_state(
     mcp_backup: Path,
     *,
     has_api_key: bool,
-    mcp_url: str = DEFAULT_MCP_URL,
+    mcp_url: str = API_BASE,
 ) -> Path:
     marker = state_dir / "module-state" / f"{APP_ID}.json"
     existing: dict = {}
@@ -463,10 +437,8 @@ def write_state(
         "installed_at": int(existing.get("installed_at") or time.time()),
         "updated_at": int(time.time()),
         "platform": sys.platform,
-        "mcp": {
-            "name": MCP_NAME,
-            "url": normalize_mcp_url(mcp_url),
-            "transport": "streamable-http",
+        "api": {
+            "base_url": API_BASE,
             "auth": "bearer-env",
             "api_key_env": API_KEY_ENV,
             "default_capability": DEFAULT_CAPABILITY,
@@ -578,7 +550,7 @@ def restart_gateway(state_dir: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Install BeatAPI Muse Video 2 MCP for an OpenClaw member")
+    parser = argparse.ArgumentParser(description="Install Muse Video AI through the Token Codex video API")
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--configure-only", action="store_true")
@@ -597,7 +569,7 @@ def main() -> int:
         if args.sync_env_only:
             return 0
         raise RuntimeError(
-            "Không tìm thấy openclaw.json. Hãy cài Em Trợ Lý/OpenClaw trước khi cài Muse Video 2 (BeatAPI MCP)."
+            "Không tìm thấy openclaw.json. Hãy cài Em Trợ Lý/OpenClaw trước khi cài Muse Video AI."
         )
     state_dir = config_path.parent
     raw_cfg = extract_raw_telegram_config(args.telegram_config)
@@ -614,6 +586,7 @@ def main() -> int:
             return 0
         mcp_backup = configure_mcp(config_path, "", {}, api_key=api_key, mcp_url=mcp_url)
         write_state(state_dir, {}, mcp_backup, has_api_key=bool(api_key), mcp_url=mcp_url)
+        install_runtime(state_dir)
         restart_gateway(state_dir)
         return 0
 
@@ -639,7 +612,6 @@ def main() -> int:
         ).strip()
     except (OSError, ValueError, AttributeError):
         raw_workspace = ""
-    copy_skill(state_dir, Path(raw_workspace) if raw_workspace else None)
     result = vta.apply_video_app_telegram_config(
         state_dir=state_dir,
         app_id=APP_ID,
@@ -650,6 +622,7 @@ def main() -> int:
         account_id_override=ACCOUNT_ID,
         agent_id_override=AGENT_ID,
     )
+    install_runtime(state_dir, Path(raw_workspace) if raw_workspace else None)
     mcp_backup = configure_mcp(
         config_path,
         str(result.get("mode") or ""),
@@ -668,18 +641,17 @@ def main() -> int:
         vta.sync_telegram_menu_for_token(result["active_bot_token"])
     restart_gateway(state_dir)
 
-    print(f"Muse Video 2 (BeatAPI MCP) đã cài tại {state_dir}")
-    print(f"MCP URL: {mcp_url}")
+    print(f"Muse Video AI đã cài tại {state_dir}")
+    print(f"API: {API_BASE}")
     print(f"Model mặc định: {DEFAULT_CAPABILITY}")
     print(f"Telegram account: {result.get('account_id') or ACCOUNT_ID}")
     print(f"State: {marker}")
     if api_key:
-        print("Trạng thái BeatAPI API Key: Đã cấu hình an toàn trong .env và kích hoạt mcp.servers.beatapi.")
-        print("Kiểm tra kết nối: 'openclaw mcp doctor beatapi --probe'.")
+        print("Trạng thái Token Codex API Key: Đã lưu an toàn trong .env.")
     else:
         print(
-            "Trạng thái BeatAPI API Key: Chưa nhập khóa (mcp.servers.beatapi tạm tắt để bảo vệ Gateway). "
-            "Sau khi mua khóa tại https://beatapi.io/dashboard/apikeys, hãy dán vào mục Cấu hình hoặc API Key (.env)."
+            "Trạng thái Token Codex API Key: Chưa có khóa. "
+            "Hãy kích hoạt Em Trợ Lý hoặc dán TOKEN_CODEX_API_KEY vào mục Cấu hình."
         )
     return 0
 
@@ -688,5 +660,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as exc:
-        print(f"Muse Video 2 (BeatAPI MCP) lỗi: {exc}", file=sys.stderr)
+        print(f"Muse Video AI lỗi: {exc}", file=sys.stderr)
         raise SystemExit(1)

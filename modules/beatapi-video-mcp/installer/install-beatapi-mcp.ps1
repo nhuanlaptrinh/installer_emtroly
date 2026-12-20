@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $scriptPath = Join-Path $PSScriptRoot 'install_beatapi_mcp.py'
 if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
-  throw "Không tìm thấy bộ cài Muse Video 2 (BeatAPI MCP): $scriptPath"
+  throw "Không tìm thấy bộ cài Muse Video AI: $scriptPath"
 }
 
 $python = $null
@@ -30,7 +30,7 @@ foreach ($candidate in @(
     break
   }
 }
-if (-not $python) { throw 'Không tìm thấy Python để cài Muse Video 2 (BeatAPI MCP).' }
+if (-not $python) { throw 'Không tìm thấy Python để cài Muse Video AI.' }
 
 $argsList = @('-X', 'utf8', $scriptPath)
 if ($TelegramMode) { $argsList += "--telegram-mode=$TelegramMode" }

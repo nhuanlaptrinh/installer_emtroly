@@ -128,7 +128,6 @@
       "tier": "optional",
       "description": "Tạo video bằng Muse Video AI, bóc tách phụ đề video Facebook/YouTube, B-Roll Pexels và lồng tiếng MP3.",
       "skills": [
-        "beatapi-video-mcp",
         "video-clone-ytb",
         "video-transcript-facebook",
         "video-to-website",
