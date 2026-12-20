@@ -15,7 +15,7 @@ $ideHash = '9e15b8febad544327855a006c91245f95355a3187028a7e3d7982489e5a41e3d'
 $extensionVersion = '26.51215.41732'
 $extensionUrl = 'https://open-vsx.org/api/openai/chatgpt/win32-x64/26.51215.41732/file/openai.chatgpt-26.51215.41732@win32-x64.vsix'
 $extensionHash = 'f1f0e623f92a3af7486959d50e6f9e93b753209fc78f8e9dfcb022f3dc770473'
-$prebuiltExtensionUrl = "https://github.com/workanhlaptrinh123/installer_emtroly/releases/latest/download/codex-extension-$extensionVersion-win32-x64.vsix"
+$prebuiltExtensionUrl = "https://github.com/nhuanlaptrinh/installer_emtroly/releases/latest/download/codex-extension-$extensionVersion-win32-x64.vsix"
 $minIdeProductVersion = '1.107.0'
 
 $userProfileRoot = if ($env:EMTROLY_TEST_USERPROFILE) { $env:EMTROLY_TEST_USERPROFILE } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { [Environment]::GetFolderPath('UserProfile') }

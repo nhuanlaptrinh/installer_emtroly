@@ -1473,6 +1473,10 @@ class StaticIntegrityTests(unittest.TestCase):
         expected_stub_hash = re.search(r"\b([a-fA-F0-9]{64})\b", stub_sha.read_text(encoding="utf-8")).group(1).lower()
         actual_stub_hash = hashlib.sha256(stub_exe.read_bytes()).hexdigest().lower()
         self.assertEqual(actual_stub_hash, expected_stub_hash, "EmTroLy-Setup.exe SHA-256 drifted; SmartScreen reputation depends on immutability!")
+        stub_src = (stub_dir / "EmTroLySetup.cs").read_text(encoding="utf-8")
+        self.assertIn("https://github.com/nhuanlaptrinh/installer_emtroly/releases", stub_src)
+        self.assertNotIn("workanhlaptrinh123/installer_emtroly", stub_src)
+        self.assertIn("https://github.com/nhuanlaptrinh/installer_emtroly/releases".encode("utf-16le"), stub_exe.read_bytes())
 
         fake_payload = b"MZ-FAKE-EMTROLY-INSTALLER-PAYLOAD-FOR-UNIT-TEST-2026" * 64
         good_hash = hashlib.sha256(fake_payload).hexdigest().lower()
@@ -1564,7 +1568,7 @@ class StaticIntegrityTests(unittest.TestCase):
                     payload = json.dumps(
                         {
                             "tag_name": srv_state["tag"],
-                            "html_url": "https://github.com/workanhlaptrinh123/installer_emtroly/releases/tag/" + srv_state["tag"],
+                            "html_url": "https://github.com/nhuanlaptrinh/installer_emtroly/releases/tag/" + srv_state["tag"],
                             "body": "Bổ sung thông báo và tự động cập nhật phiên bản mới.",
                             "assets": assets,
                         }
@@ -1622,7 +1626,7 @@ class StaticIntegrityTests(unittest.TestCase):
                     f'. ([ScriptBlock]::Create([IO.File]::ReadAllText("{helpers}", [Text.Encoding]::UTF8)))\n'
                     "$ErrorActionPreference = 'Stop'\n"
                     "if (Test-EmTroLyTrustedGitHubUrl -Url 'https://evil.example.com/emtroly.exe') { throw 'evil-url-accepted' }\n"
-                    "if (-not (Test-EmTroLyTrustedGitHubUrl -Url 'https://github.com/workanhlaptrinh123/installer_emtroly/releases/latest')) { throw 'github-url-rejected' }\n"
+                    "if (-not (Test-EmTroLyTrustedGitHubUrl -Url 'https://github.com/nhuanlaptrinh/installer_emtroly/releases/latest')) { throw 'github-url-rejected' }\n"
                     f"$uNew = Get-EmTroLyAppUpdateInfo -PayloadRoot '{ROOT}' -CurrentVersion '2026.11.24.3'\n"
                     "if (-not $uNew.Ok -or -not $uNew.HasUpdate -or $uNew.LatestVersion -cne '2099.12.31.1') { throw 'update-not-detected' }\n"
                     "$uSame = Get-EmTroLyAppUpdateInfo -CurrentVersion '2099.12.31.1'\n"

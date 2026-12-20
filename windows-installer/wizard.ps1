@@ -8595,7 +8595,7 @@ if ($appUpdateNotesBtn) {
     $url = if ($script:latestUpdateInfo -and $script:latestUpdateInfo.ReleasePageUrl) {
       [string]$script:latestUpdateInfo.ReleasePageUrl
     } else {
-      'https://github.com/workanhlaptrinh123/installer_emtroly/releases/latest'
+      'https://github.com/nhuanlaptrinh/installer_emtroly/releases/latest'
     }
     if (Test-EmTroLyTrustedGitHubUrl -Url $url -AllowLoopback $false) {
       try { Start-Process -FilePath $url | Out-Null } catch { }
