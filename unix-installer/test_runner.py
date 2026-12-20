@@ -153,6 +153,7 @@ class RunnerTests(unittest.TestCase):
                     patch.object(runner.payload, "refresh") as mock_refresh, \
                     patch.object(runner.service, "install_and_verify") as mock_srv, \
                     patch("subprocess.run") as mock_subproc:
+                mock_subproc.return_value.returncode = 0
                 res = runner.upgrade_openclaw_runtime(root, home, src)
 
             self.assertTrue(res["upgraded"])

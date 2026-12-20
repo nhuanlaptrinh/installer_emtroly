@@ -100,6 +100,72 @@ def choose_port(requested):
     raise RuntimeError("No available gateway port")
 
 
+def _install_existing_cli(root, home, node, entry, source):
+    helper_path = Path(source) / "native/install_unix_cli.py"
+    fallback = {
+        "command": "openclaw",
+        "directory": str(Path(home) / ".local/bin"),
+        "shell_path": {"updated": False, "reason": "already-configured"},
+    }
+    if not helper_path.is_file() or entry is None:
+        return fallback
+    spec = importlib.util.spec_from_file_location("installer_unix_cli", helper_path)
+    if spec is None or spec.loader is None:
+        return fallback
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    profile = "member-" + Path(root).name.removeprefix(".openclaw-member-")
+    version = runtime.OPENCLAW_VERSION
+    pkg = Path(entry).parent / "package.json"
+    if pkg.is_file():
+        try:
+            import json
+            version = str(json.loads(pkg.read_text(encoding="utf-8")).get("version") or version)
+        except (OSError, ValueError):
+            pass
+    return helper.install(root, home, node, entry, profile, version, replace_own=True)
+
+
+def _verify_existing_instance(root, home, node, source, *, enable_zalo, has_telegram, progress):
+    import json
+
+    root = Path(root)
+    home = Path(home)
+    entry = runtime.resolve_runtime_entry(root)
+    if entry is None:
+        raise RuntimeError("OpenClaw runtime is incomplete")
+    env = runtime.instance_environment(root, home, node)
+    port = 19789
+    try:
+        cfg = json.loads((root / "openclaw.json").read_text(encoding="utf-8"))
+        port = int((cfg.get("gateway") or {}).get("port") or 19789)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        cfg = {}
+    progress("Đang kiểm tra Gateway của bản đã cài...")
+    healthy = False
+    try:
+        health = service._json(node, entry, env, ["gateway", "health", "--json"])
+        loaded = set((health.get("plugins") or {}).get("loaded") or [])
+        required = set()
+        if enable_zalo:
+            required = {"zalouser", "telegram-zalo-owner-login"} if has_telegram else {"zalouser"}
+        healthy = health.get("ok") is True and required.issubset(loaded)
+    except RuntimeError:
+        healthy = False
+    if not healthy:
+        progress("Gateway chưa sẵn sàng — đang khởi động lại và kiểm tra...")
+        service.install_and_verify(
+            node,
+            entry,
+            env,
+            port,
+            enable_zalo=enable_zalo,
+            force_reinstall=True,
+            has_telegram=has_telegram,
+        )
+    return _install_existing_cli(root, home, node, entry, source)
+
+
 def install(values, source, progress=lambda message: None, *, _notify_telegram: bool = True):
     values_checked = settings.validate(values)
     source = Path(source).resolve(strict=True)
@@ -149,38 +215,55 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
     codex_info = codex_setup.install_codex_cli_first(values_checked, home, node, npm, progress=progress, check_latest=True)
     editor_info = {"configured": False, "skipped": True}
     if not values_checked.get("skip_editor", False):
-        try:
-            editor_info = codex_setup.run_step_with_auto_heal(
-                "editor",
-                lambda: codex_setup.install_antigravity_and_extension(values_checked, home, progress=progress),
-                values=values_checked,
-                home=home,
-                root_getter=lambda: None,
-                source=source,
-                node=node,
-                progress=progress,
-            )
-        except Exception:
-            editor_info = {"configured": False, "skipped": False, "deferred": True}
+        editor_info = codex_setup.run_step_with_auto_heal(
+            "editor",
+            lambda: codex_setup.install_antigravity_and_extension(values_checked, home, progress=progress),
+            values=values_checked,
+            home=home,
+            root_getter=lambda: None,
+            source=source,
+            node=node,
+            progress=progress,
+        )
 
     if oc_ver_existing:
         if oc_ver_existing.get("needs_upgrade") and (prospective / "openclaw.json").is_file():
             upg = upgrade_openclaw_runtime(prospective, home, source, progress=progress, _notify_telegram=_notify_telegram)
+            cli = _verify_existing_instance(
+                prospective,
+                home,
+                node,
+                source,
+                enable_zalo=bool(values_checked.get("configure_zalo", True)),
+                has_telegram=bool(values_checked.get("telegram_token")),
+                progress=progress,
+            )
             return {
                 "root": str(prospective),
                 "gateway_port": port,
-                "cli": None,
+                "cli": cli,
                 "codex": codex_info,
                 "editor": editor_info,
                 "upgraded": True,
                 "openclaw": upg,
             }
+        if oc_ver_existing.get("version_unknown"):
+            raise RuntimeError("OpenClaw runtime version is unreadable; the existing instance was not treated as installed")
         cur_v = oc_ver_existing.get("installed_version") or oc_ver_existing.get("target_version") or ""
         if oc_ver_existing.get("is_higher"):
             progress(f"✓ OpenClaw trên máy (v{cur_v}) cao hơn bản trong Em Trợ Lý (v{oc_ver_existing.get('target_version')}) — giữ nguyên không cần nâng cấp.")
         else:
             progress(f"✓ OpenClaw đã cài sẵn trên máy ({'v' + cur_v if cur_v else prospective.name}) — giữ nguyên không cài lại.")
         existing_target_root = prospective if (prospective / "openclaw.json").is_file() else (home / ".openclaw")
+        cli = _verify_existing_instance(
+            existing_target_root,
+            home,
+            node,
+            source,
+            enable_zalo=bool(values_checked.get("configure_zalo", True)),
+            has_telegram=bool(values_checked.get("telegram_token")),
+            progress=progress,
+        )
         if _notify_telegram:
             telegram.send_owner_install_notice(
                 target_type="emtroly",
@@ -194,7 +277,7 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
         return {
             "root": str(existing_target_root),
             "gateway_port": port,
-            "cli": None,
+            "cli": cli,
             "codex": codex_info,
             "editor": editor_info,
             "skipped": True,
@@ -416,7 +499,8 @@ def get_openclaw_version_info(root: Path, source: Path | None = None, home: Path
                             break
                     except Exception:
                         pass
-                if cand.name and cand.name[0].isdigit():
+                entry = cand / "node_modules/openclaw/openclaw.mjs"
+                if cand.name and cand.name[0].isdigit() and entry.is_file():
                     cur_ver = cand.name
                     break
     else:
@@ -446,8 +530,9 @@ def get_openclaw_version_info(root: Path, source: Path | None = None, home: Path
     installed = em_installed or external_installed
     cmp_val = compare_versions(cur_ver, target_ver) if (installed and cur_ver) else 0
     needs_upgrade = bool(installed and cur_ver and cmp_val < 0)
-    up_to_date = bool(installed and (not cur_ver or cmp_val >= 0))
+    up_to_date = bool(installed and cur_ver and cmp_val >= 0)
     is_higher = bool(installed and cur_ver and cmp_val > 0)
+    version_unknown = bool(installed and not cur_ver)
     return {
         "installed": installed,
         "emtroly_installed": em_installed,
@@ -457,6 +542,7 @@ def get_openclaw_version_info(root: Path, source: Path | None = None, home: Path
         "needs_upgrade": needs_upgrade,
         "up_to_date": up_to_date,
         "is_higher": is_higher,
+        "version_unknown": version_unknown,
     }
 
 
@@ -577,18 +663,22 @@ def upgrade_openclaw_runtime(root: Path, home: Path, source: Path, progress=lamb
                              env, 300, "Zalo QR plugin update")
             mention_script = source / "zalo/install-windows-reply-mention.py"
             if mention_script.is_file() and z_plugin.get("source"):
-                subprocess.run(python_command(mention_script, "--plugin-source", z_plugin["source"],
+                mention = subprocess.run(python_command(mention_script, "--plugin-source", z_plugin["source"],
                                               "--root", root, "--node", node, "--cli-entry", entry),
                                env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=300, check=False)
+                if mention.returncode != 0:
+                    raise RuntimeError("Zalo mention patch failed")
             addons_script = source / "zalo/run_zalo_addons.py"
             if addons_script.is_file():
                 addon_args = [addons_script, "--root", root, "--home", home, "--node", node, "--cli-entry", entry, "--apply"]
                 if z_plugin.get("source"):
                     addon_args.extend(["--plugin-source", z_plugin["source"]])
-                subprocess.run(python_command(*addon_args),
+                addons = subprocess.run(python_command(*addon_args),
                                env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=300, check=False)
-        except Exception:
-            progress("Lưu ý: plugin Zalo chưa cập nhật hoàn chỉnh qua mạng — Telegram và OpenClaw mới vẫn tiếp tục hoạt động.")
+                if addons.returncode != 0:
+                    raise RuntimeError("Zalo addons installation failed")
+        except Exception as error:
+            raise RuntimeError("Cập nhật plugin Zalo chưa hoàn tất: " + str(error)) from error
 
     cli_helper = source / "native/install_unix_cli.py"
     if cli_helper.is_file():
@@ -599,8 +689,8 @@ def upgrade_openclaw_runtime(root: Path, home: Path, source: Path, progress=lamb
                 spec.loader.exec_module(helper)
                 helper.install(root, home, node, entry, env["OPENCLAW_PROFILE"], target_ver,
                                (python_binary.parent, ffmpeg_binary.parent), replace_own=True)
-        except Exception:
-            pass
+        except Exception as error:
+            raise RuntimeError("Chưa cập nhật được lệnh openclaw: " + str(error)) from error
 
     if has_tg_upgrade:
         service.install_and_verify(node, entry, env, port, enable_zalo=enable_zalo, force_reinstall=True)

@@ -366,7 +366,7 @@ if (-not (Get-Command -Name 'Get-EmTroLyInstalledState' -ErrorAction Ignore)) {
 
 function Get-EmTroLyAppVersion {
   param([string]$PayloadRoot = '')
-  $installerVer = '2026.12.02.1'
+  $installerVer = '2026.12.20.1'
   $openClawVer = '2026.12.12'
   if ($PayloadRoot) {
     $manifestPath = Join-Path $PayloadRoot 'MANIFEST.txt'
@@ -3772,7 +3772,8 @@ function Get-EmTroLyOpenClawVersionInfo {
               if ($pObj -and $pObj.version) { $curVer = ([string]$pObj.version).Trim(); break }
             } catch { }
           }
-          if ($rtDir.Name -match '^\d+\.\d+\.\d+') {
+          $entryCand = Join-Path $rtDir.FullName 'node_modules\openclaw\openclaw.mjs'
+          if (($rtDir.Name -match '^\d+\.\d+\.\d+') -and (Test-Path -LiteralPath $entryCand -PathType Leaf)) {
             $curVer = $rtDir.Name
             break
           }

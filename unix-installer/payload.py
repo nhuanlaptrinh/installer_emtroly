@@ -85,8 +85,8 @@ def install(root, source, enable_zalo=True, replace_existing=False):
             pack_args.append("--include-zalo")
         try:
             subprocess.run(python_command(*pack_args), check=True, capture_output=True, timeout=180)
-        except (OSError, subprocess.SubprocessError):
-            pass
+        except (OSError, subprocess.SubprocessError) as error:
+            raise RuntimeError("Customer skill pack was not applied") from error
     expected_skills = ["cap-full-quyen-telegram-openclaw"]
     if enable_zalo:
         expected_skills.extend([

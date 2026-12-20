@@ -72,6 +72,15 @@ class RuntimeTests(unittest.TestCase):
                 _, env = runtime.install(root, home, node, npm, extra_bins=(extra,))
             self.assertEqual(env["PATH"].split(os.pathsep)[:2], [str(node_dir), str(extra)])
 
+    def test_resolve_runtime_entry_finds_versioned_openclaw(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve() / ".openclaw-member-member01"
+            entry = root / "runtime" / runtime.OPENCLAW_VERSION / "node_modules" / "openclaw" / "openclaw.mjs"
+            entry.parent.mkdir(parents=True)
+            entry.write_text("// cli\n", encoding="utf-8")
+            self.assertEqual(runtime.resolve_runtime_entry(root), entry)
+            self.assertIsNone(runtime.resolve_runtime_entry(root / "missing"))
+
 
 if __name__ == "__main__":
     unittest.main()

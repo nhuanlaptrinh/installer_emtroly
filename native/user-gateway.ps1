@@ -112,8 +112,13 @@ exit $LASTEXITCODE
           $tr = "`"$psExePath`" -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"& '$($resolvedNode.Replace('''',''''''))' '$($cjsWatch.Replace('''',''''''))' ensure`""
         }
         & $schtasksExe /Create /F /RL LIMITED /SC MINUTE /MO 2 /TN $taskName /TR $tr *> $null
+        if ($LASTEXITCODE -ne 0) {
+          Write-Warning "Khong tao duoc tac vu watchdog $taskName. Gateway van chay, nhung co the khong tu khoi dong lai sau khi may tat."
+        }
       }
-    } catch { }
+    } catch {
+      Write-Warning 'Khong tao duoc tac vu watchdog Gateway.'
+    }
   }
 }
 
@@ -157,7 +162,11 @@ function Invoke-InstanceCli {
     $prevGwStEap = $ErrorActionPreference
     try {
       $ErrorActionPreference = 'Continue'
-      & $nodeExe $CliEntry gateway health --json 2>$null
+      if ($Arguments -contains '--require-rpc') {
+        & $nodeExe $CliEntry @Arguments
+      } else {
+        & $nodeExe $CliEntry gateway health --json 2>$null
+      }
       $global:LASTEXITCODE = $LASTEXITCODE
     } finally {
       $ErrorActionPreference = $prevGwStEap

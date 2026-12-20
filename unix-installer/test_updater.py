@@ -216,6 +216,10 @@ class UnixUpdaterTests(unittest.TestCase):
                 self.assertTrue(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
                 # 2. Second launch without a new app update marker does NOT loop
                 self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
+                # 2b. A failed attempt may retry on the next launch
+                updater.mark_openclaw_auto_upgrade_attempted("2026.12.12", "failed", home=home)
+                self.assertTrue(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
+                self.assertFalse(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
                 # 3. A pending self-update marker re-triggers once and consumes the marker
                 self.assertTrue(updater.set_pending_openclaw_auto_upgrade("2026.11.29.17", "2026.12.01.1", home=home))
                 self.assertTrue(updater.evaluate_auto_openclaw_upgrade(True, True, "2026.12.12", home=home))
