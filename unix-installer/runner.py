@@ -115,17 +115,17 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
             progress("Phát hiện lần cài trước bị gián đoạn — đang tự động lưu trữ & dọn dẹp để cài mới...")
             uninstaller.archive_incomplete_instance(prospective, home)
         elif (prospective / "openclaw.json").is_file():
+            if not uninstaller.instance_runtime_ready(prospective):
+                raise RuntimeError("Incomplete OpenClaw instance; it was not changed")
             oc_ver_existing = get_openclaw_version_info(prospective, source, home=home)
         else:
             raise FileExistsError("Instance already exists; it was not changed")
-    else:
-        ext_probe = get_openclaw_version_info(prospective, source, home=home)
-        if ext_probe.get("installed"):
-            oc_ver_existing = ext_probe
 
     check_disk_space(home)
     if platform.system() == "Linux" and not oc_ver_existing:
         service.check_linux_user_service()
+        if not service.ensure_linux_linger():
+            raise RuntimeError("linux-linger-required")
     has_telegram = bool(values_checked.get("telegram_token"))
     progress("Đang kiểm tra Telegram và nhà cung cấp AI..." if has_telegram else "Đang kiểm tra nhà cung cấp AI (Telegram tùy chọn: bỏ qua)...")
     if not oc_ver_existing and has_telegram:
@@ -639,8 +639,10 @@ def install_components(components, values, source, progress=lambda message: None
 
     member_name = str(values.get("member", "emtroly") or "emtroly").strip() or "emtroly"
     existing_oc_root = home / (".openclaw-member-" + member_name)
-    oc_ver_info = get_openclaw_version_info(existing_oc_root, source)
-    oc_already_installed = oc_ver_info["installed"]
+    oc_ver_info = get_openclaw_version_info(existing_oc_root, source, home=home)
+    oc_already_installed = bool(oc_ver_info.get("emtroly_installed")) and uninstaller.instance_runtime_ready(existing_oc_root)
+    if existing_oc_root.exists() and uninstaller.is_recoverable_incomplete_instance(existing_oc_root):
+        oc_already_installed = False
 
     if "openclaw" in ordered and not oc_already_installed:
         values_checked = settings.validate(values)

@@ -63,15 +63,13 @@ it may incur image-generation charges. No Python/curl image helper is installed.
 ### Public Zalo chat default — 2026-10-16
 
 Installer releases use the calendar format `YYYY.MM.DD`; the current installer
-release is `2026.12.18.3`. The bundled OpenClaw runtime remains tracked separately
+release is `2026.12.20`. The bundled OpenClaw runtime remains tracked separately
 as `2026.12.12` in `MANIFEST.txt`.
 
-New Zalo onboarding sets `dmPolicy=open` and includes `*` in `allowFrom` at
-both channel and account level. After QR login and a healthy connection, anyone
-can DM without pairing; groups remain open without mention. Owner commands,
-elevated owners and Telegram QR recipients stay explicitly verified, never wildcard.
-This is broad public admission to an assistant with full tools: share only with
-trusted users/groups. Publishing this default does not modify existing members.
+New Zalo onboarding sets `dmPolicy=pairing` for direct messages and opens groups
+with mention required unless an explicit open-groups install is requested. Owner
+commands, elevated owners and Telegram QR recipients stay explicitly verified,
+never wildcard. Publishing this default does not modify existing members.
 
 ### Attachment delivery — 2026-10-16
 
@@ -211,14 +209,15 @@ Windows machine and run it in PowerShell as the same Windows user with
 overwrite the instance or print credentials. The diagnostic does not resume
 installation or verify actual Telegram/Zalo messaging.
 
-The wizard requires Zalo and a Full Exec confirmation. It installs Zalo Personal,
-the owner-only QR plugin, image generation and the basic Office document skills
-for DOCX, Excel and PowerPoint workflows. Success means the Gateway is healthy,
-both `/zaloqr` and `/zalostatus` are registered and the Telegram command menu
-confirms both commands. Advanced Zalo checks and mention handling are deferred
-to a later maintenance step so they do not slow the core installation. This is
-the final step: the wizard reports success immediately, without waiting for a
-message or QR scan.
+The wizard requires Full Exec confirmation. Telegram is optional. Zalo is checked
+by default and can be unchecked. When Zalo is selected, the installer installs
+Zalo Personal, the owner-only QR plugin, the mention/reply patch, Zalo addons,
+image generation and the basic Office document skills for DOCX, Excel and
+PowerPoint workflows. Success means the Gateway is healthy. If Telegram is
+configured, both `/zaloqr` and `/zalostatus` must also be registered and the
+Telegram command menu must confirm both commands. The wizard reports installer
+success immediately, without waiting for a message or QR scan. An incomplete
+`openclaw` folder is never treated as a successful install.
 The installer does not send a QR during installation: a configured
 Telegram owner opens the bot's private chat, sends `/start`, and then requests
 `/zaloqr`; after scanning, `/zalostatus` reports Zalo status. Native skill
@@ -231,8 +230,8 @@ this installer does not provide a Telegram command to approve Zalo IDs or grant
 them Full Exec. Actual Windows installation, Telegram receipt, Zalo QR scan and
 native mention rendering require separate live verification.
 
-Before installation the wizard requires explicit confirmation of Full Exec and
-Zalo. The configured Telegram group admits its members to Full Exec: these users
+Before installation the wizard requires explicit confirmation of Full Exec.
+The configured Telegram group admits its members to Full Exec: these users
 could request local commands or read, change or delete files. Only use a trusted
 group. The installer uses its user-startup gateway launcher; the internal
 `gateway install` shim does not run the upstream `gateway install --force`.

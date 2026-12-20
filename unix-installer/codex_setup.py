@@ -39,6 +39,7 @@ NON_HEALABLE_CODES = {
     "full-access-consent-required",
     "invalid-qr-owner",
     "linux-user-service-unavailable",
+    "linux-linger-required",
 }
 
 TELEGRAM_TOKEN_RE = re.compile(r"[0-9]{5,}:[A-Za-z0-9_-]{20,}")

@@ -17,6 +17,8 @@ INSTALLING_MARKER = ".emtroly-installing.json"
 KNOWN_PARTIAL_ENTRIES = {
     "runtime",
     "workspace",
+    "openclaw.json",
+    ".emtroly-installing.json",
     "npm-cache",
     "logs",
     "backups",
@@ -68,6 +70,21 @@ def clear_installing_marker(root: Path) -> None:
         pass
 
 
+def instance_runtime_ready(root: Path) -> bool:
+    runtime_dir = Path(root) / "runtime"
+    if not runtime_dir.is_dir() or runtime_dir.is_symlink():
+        return False
+    try:
+        candidates = list(runtime_dir.iterdir())
+    except OSError:
+        return False
+    for candidate in candidates:
+        entry = candidate / "node_modules" / "openclaw" / "openclaw.mjs"
+        if entry.is_file() and not entry.is_symlink():
+            return True
+    return False
+
+
 def is_recoverable_incomplete_instance(root: Path) -> bool:
     root = Path(root)
     if root.is_symlink() or not root.exists() or not root.is_dir():
@@ -75,7 +92,7 @@ def is_recoverable_incomplete_instance(root: Path) -> bool:
     marker = root / INSTALLING_MARKER
     if marker.exists() and not marker.is_symlink() and marker.is_file():
         return True
-    if (root / "openclaw.json").exists() or (root / "openclaw.json").is_symlink():
+    if ((root / "openclaw.json").exists() or (root / "openclaw.json").is_symlink()) and instance_runtime_ready(root):
         return False
     try:
         entries = list(root.iterdir())

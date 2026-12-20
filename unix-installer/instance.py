@@ -27,6 +27,8 @@ def initialize(settings, home, port):
         raise FileExistsError("Instance already exists; it was not changed")
     document = create_config(values, root, port)
     root.mkdir(mode=0o700)
+    from uninstaller import write_installing_marker
+    write_installing_marker(root, values["member"])
     workspace = root / "workspace"
     workspace.mkdir(mode=0o700)
     if values["telegram_token"]:

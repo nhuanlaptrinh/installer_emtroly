@@ -118,10 +118,19 @@ class UnixCustomerScenarioTests(unittest.TestCase):
             (root / "user-data.txt").write_text("keep-safe", encoding="utf-8")
             self.assertFalse(uninstaller.is_recoverable_incomplete_instance(root))
 
-            # 2. Completed OpenClaw installation (openclaw.json without marker) is NEVER treated as recoverable
+            # 2. Interrupted initialize (openclaw.json, no runtime, no marker) IS recoverable
             (root / "user-data.txt").unlink()
             (root / "openclaw.json").write_text('{"gateway":{"port":19789}}\n', encoding="utf-8")
+            self.assertTrue(uninstaller.is_recoverable_incomplete_instance(root))
+            runtime_entry = root / "runtime/2026.12.12/node_modules/openclaw/openclaw.mjs"
+            runtime_entry.parent.mkdir(parents=True)
+            runtime_entry.write_text("// runtime\n", encoding="utf-8")
             self.assertFalse(uninstaller.is_recoverable_incomplete_instance(root))
+            runtime_entry.unlink()
+            (root / "runtime/2026.12.12/node_modules/openclaw").rmdir()
+            (root / "runtime/2026.12.12/node_modules").rmdir()
+            (root / "runtime/2026.12.12").rmdir()
+            (root / "runtime").rmdir()
 
             # 3. Interrupted installation with .emtroly-installing.json IS recoverable and archived safely
             uninstaller.write_installing_marker(root, member)

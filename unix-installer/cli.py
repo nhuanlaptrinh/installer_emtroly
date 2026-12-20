@@ -183,7 +183,7 @@ def main(argv=None):
         settings.validate(values)
         source = Path(__file__).resolve().parent.parent
         result = runner.install(values, source, progress=lambda message: print(message, flush=True))
-        print("\nCài đặt hoàn tất; không cần quét QR để hoàn tất cài đặt.")
+        print("\nCài đặt hoàn tất. Đăng nhập Zalo vẫn cần quét QR bằng /zaloqr.")
         print("Thư mục: " + result["root"])
         print("Lệnh kiểm tra: " + result["cli"]["command"] + " status")
         print('Nếu cài bằng bash, chạy trong terminal hiện tại: export PATH="$PATH:$HOME/.local/bin"; hash -r')

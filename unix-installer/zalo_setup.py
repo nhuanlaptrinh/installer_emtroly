@@ -56,6 +56,8 @@ def configure(root, home, node, entry, env, member, owners, source, enable_zalo=
         raise ValueError("A private OpenClaw instance is required")
     environment = dict(env)
     environment["PATH"] = str(entry.parent.parent / ".bin") + os.pathsep + environment.get("PATH", "")
+    environment["OPENCLAW_CLI_ENTRY"] = str(entry)
+    environment["OPENCLAW_NODE_EXE"] = str(node)
     command = [node, entry]
     initial_cfg = json.loads((root / "openclaw.json").read_text(encoding="utf-8"))
     has_telegram = bool(initial_cfg.get("channels", {}).get("telegram", {}).get("enabled") is True and owners)
@@ -117,18 +119,12 @@ def configure(root, home, node, entry, env, member, owners, source, enable_zalo=
         _run(python_command(qr, "--root", root, "--home", home, "--node", node, "--cli-entry", entry,
                             "--telegram-account", member, "--zalo-account", "default", "--agent", "main", "--ensure"),
              environment, 300, "Zalo QR plugin installation")
-    try:
-        _run(python_command(source / "zalo/install-windows-reply-mention.py", "--plugin-source", plugin["source"],
-                            "--root", root, "--node", node, "--cli-entry", entry), environment, 300, "Zalo mention setup")
-    except RuntimeError:
-        pass
+    _run(python_command(source / "zalo/install-windows-reply-mention.py", "--plugin-source", plugin["source"],
+                        "--root", root, "--node", node, "--cli-entry", entry), environment, 300, "Zalo mention setup")
     addons_runner = source / "zalo/run_zalo_addons.py"
     if addons_runner.is_file():
-        try:
-            _run(python_command(addons_runner, "--root", root, "--home", home, "--plugin-source", plugin["source"],
-                                "--node", node, "--cli-entry", entry, "--apply"), environment, 300, "Zalo skill addons setup")
-        except RuntimeError:
-            pass
+        _run(python_command(addons_runner, "--root", root, "--home", home, "--plugin-source", plugin["source"],
+                            "--node", node, "--cli-entry", entry, "--apply"), environment, 300, "Zalo skill addons setup")
     if has_telegram:
         result = _cli_json(node, entry, environment, ["plugins", "inspect", "telegram-zalo-owner-login", "--runtime", "--json"])
         commands = set(result.get("commands") or [])

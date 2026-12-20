@@ -37,6 +37,7 @@ class RunnerTests(unittest.TestCase):
             with patch.object(runner.os, "geteuid", return_value=1000), \
                     patch.object(runner.platform, "system", return_value="Linux"), \
                     patch.object(runner.service, "check_linux_user_service"), \
+                    patch.object(runner.service, "ensure_linux_linger", return_value=True), \
                     patch.object(runner.Path, "home", return_value=home), \
                     patch.object(runner.telegram, "verify_bot"), \
                     patch.object(runner.provider, "verify", return_value="gpt-6.2-sol"), \
