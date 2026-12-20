@@ -49,6 +49,11 @@ if [[ -z "$py_bin" ]] && command -v python3 >/dev/null 2>&1; then
     py_bin="$cand_which"
   fi
 fi
+if [[ -z "$py_bin" && -x /usr/bin/python3 ]]; then
+  if /usr/bin/python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+    py_bin="/usr/bin/python3"
+  fi
+fi
 if [[ -z "$py_bin" ]]; then
   printf '%s\n' 'Thiếu Python 3 trên máy Mac. Hãy chạy: xcode-select --install (hoặc brew install python) rồi thử lại.' >&2
   exit 1

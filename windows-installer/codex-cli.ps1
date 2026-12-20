@@ -576,6 +576,103 @@ function Get-EmTroLyCodexExecutableVersionInfo {
   return [pscustomobject]@{ PackageVersion = ''; CliVersion = ''; Kind = 'unknown' }
 }
 
+function Find-EmTroLyCodexExtensionBinDir {
+  $userHomeRoot = if ($env:EMTROLY_TEST_USERPROFILE) { $env:EMTROLY_TEST_USERPROFILE } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { '' }
+  $emTroLyBase = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'EmTroLy' } else { '' }
+  $extSearchRoots = @()
+  if ($userHomeRoot) {
+    $extSearchRoots += (Join-Path $userHomeRoot '.antigravity-ide\extensions')
+    $extSearchRoots += (Join-Path $userHomeRoot '.antigravity\extensions')
+    $extSearchRoots += (Join-Path $userHomeRoot '.vscode\extensions')
+  }
+  if ($emTroLyBase) {
+    $extSearchRoots += (Join-Path $emTroLyBase 'Antigravity\Extensions')
+  }
+  $bestDir = ''
+  $bestVer = ''
+  foreach ($extRoot in $extSearchRoots) {
+    if (-not $extRoot -or -not (Test-Path -LiteralPath $extRoot -PathType Container)) { continue }
+    foreach ($dir in @(Get-ChildItem -LiteralPath $extRoot -Directory -Filter 'openai.chatgpt-*' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
+      $binDir = Join-Path $dir.FullName 'bin\windows-x86_64'
+      $exe = Join-Path $binDir 'codex.exe'
+      if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { continue }
+      $candVer = [string](Get-EmTroLyCodexExecutableVersionInfo -ExecutablePath $exe).PackageVersion
+      if (-not $bestDir -or ($candVer -and (-not $bestVer -or (Compare-EmTroLyCodexExtensionVersion -Current $candVer -Target $bestVer) -gt 0))) {
+        $bestDir = $binDir
+        $bestVer = $candVer
+      }
+    }
+  }
+  return $bestDir
+}
+
+function Copy-EmTroLyCodexCompanionFiles {
+  param(
+    [string]$DestinationDir = '',
+    [string]$VsixPath = '',
+    [string]$SourceBinDir = ''
+  )
+  if ([string]::IsNullOrWhiteSpace($DestinationDir) -and $env:LOCALAPPDATA) {
+    $DestinationDir = Join-Path $env:LOCALAPPDATA 'EmTroLy\Codex\bin'
+  }
+  if ([string]::IsNullOrWhiteSpace($DestinationDir)) { return $false }
+  [void][IO.Directory]::CreateDirectory($DestinationDir)
+
+  $copyRelativeFile = {
+    param([string]$RelativePath, [string]$FromFile)
+    if ([string]::IsNullOrWhiteSpace($RelativePath) -or $RelativePath -match '\.\.') { return }
+    $target = Join-Path $DestinationDir ($RelativePath -replace '/','\')
+    $parent = Split-Path -Parent $target
+    if ($parent) { [void][IO.Directory]::CreateDirectory($parent) }
+    if ($FromFile -and (Test-Path -LiteralPath $FromFile -PathType Leaf)) {
+      Copy-Item -LiteralPath $FromFile -Destination $target -Force
+    }
+  }
+
+  if ([string]::IsNullOrWhiteSpace($VsixPath) -and $env:LOCALAPPDATA) {
+    $cached = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'EmTroLy') -Filter 'codex-*.vsix' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1)
+    if ($cached.Count -gt 0) { $VsixPath = $cached[0].FullName }
+  }
+
+  if ($VsixPath -and (Test-Path -LiteralPath $VsixPath -PathType Leaf)) {
+    try {
+      Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+      $zip = [System.IO.Compression.ZipFile]::OpenRead($VsixPath)
+      try {
+        $prefix = 'extension/bin/windows-x86_64/'
+        foreach ($entry in $zip.Entries) {
+          $name = ($entry.FullName -replace '\\','/')
+          if (-not $name.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+          if ([string]::IsNullOrEmpty($entry.Name)) { continue }
+          $rel = $name.Substring($prefix.Length)
+          if ([string]::IsNullOrWhiteSpace($rel) -or $rel -match '\.\.') { continue }
+          $target = Join-Path $DestinationDir ($rel -replace '/','\')
+          $parent = Split-Path -Parent $target
+          if ($parent) { [void][IO.Directory]::CreateDirectory($parent) }
+          [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
+        }
+      } finally {
+        $zip.Dispose()
+      }
+    } catch { }
+  }
+
+  if ([string]::IsNullOrWhiteSpace($SourceBinDir)) {
+    $SourceBinDir = Find-EmTroLyCodexExtensionBinDir
+  }
+  if ($SourceBinDir -and (Test-Path -LiteralPath $SourceBinDir -PathType Container)) {
+    $sourceFull = [IO.Path]::GetFullPath($SourceBinDir).TrimEnd('\')
+    foreach ($file in @(Get-ChildItem -LiteralPath $sourceFull -Recurse -File -ErrorAction SilentlyContinue)) {
+      $rel = $file.FullName.Substring($sourceFull.Length).TrimStart('\')
+      & $copyRelativeFile $rel $file.FullName
+    }
+  }
+
+  $hostExe = Join-Path $DestinationDir 'codex-code-mode-host.exe'
+  $cliExe = Join-Path $DestinationDir 'codex.exe'
+  return ((Test-Path -LiteralPath $cliExe -PathType Leaf) -and (Test-Path -LiteralPath $hostExe -PathType Leaf))
+}
+
 function Find-EmTroLyCodexCli {
   $userHomeRoot = if ($env:EMTROLY_TEST_USERPROFILE) { $env:EMTROLY_TEST_USERPROFILE } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { '' }
   $emTroLyBase = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'EmTroLy' } else { '' }
@@ -1061,6 +1158,7 @@ requires_openai_auth = true
     $curPkgVer = if ($verDetail.PackageVersion) { [string]$verDetail.PackageVersion } elseif ($existingInfo.PSObject.Properties['Version']) { [string]$existingInfo.Version } else { '' }
     if ($curPkgVer -and (Compare-EmTroLyCodexExtensionVersion -Current $curPkgVer -Target $extensionVersion) -ge 0) {
       Repair-EmTroLyCodexExtensionCompatibility
+      try { [void](Copy-EmTroLyCodexCompanionFiles -VsixPath (Join-Path $emBase ('codex-' + $extensionVersion + '.vsix'))) } catch { }
       try { [void](Register-EmTroLyCodexCli -PayloadRoot $PayloadRoot) } catch { }
       $openclawBin = Join-Path $env:LOCALAPPDATA 'OpenClaw\bin'
       if ((Test-Path -LiteralPath $openclawBin -PathType Container) -and ($env:Path -notlike "*$openclawBin*")) {
@@ -1228,6 +1326,7 @@ requires_openai_auth = true
         } finally {
           $zip.Dispose()
         }
+        try { [void](Copy-EmTroLyCodexCompanionFiles -DestinationDir $codexBinDir -VsixPath $cachedVsix) } catch { }
         if (Test-Path -LiteralPath $standaloneExe -PathType Leaf) {
           $cliVerStr = ''
           try {

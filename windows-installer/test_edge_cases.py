@@ -2129,6 +2129,8 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
             "WebClient.add_DownloadProgressChanged fires on ThreadPool without Runspace and crashes PS 5.1 silently",
         )
         self.assertIn("RunspaceFactory", deps_src)
+        self.assertNotIn('calcsize("P")', deps_src)
+        self.assertIn("sys.maxsize > 2**32", deps_src)
         self.assertIn("Sanitize-WizardFailureSummary", wizard_src)
         self.assertIn("New-UnexpectedExitDiagnosticPayload", wizard_src)
         self.assertIn("OpenTelegramWebBtn", wizard_src)
