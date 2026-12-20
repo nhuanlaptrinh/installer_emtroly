@@ -40,7 +40,7 @@ nhận lần đầu. Không tắt Gatekeeper trên toàn hệ thống.
 ## 2. Cài đặt qua Terminal (cho VPS Ubuntu không màn hình hoặc macOS Terminal)
 
 ### Trên Ubuntu / Linux:
-Đăng nhập trực tiếp bằng tài khoản người dùng thường (không dùng `root` / `sudo`, cần `systemd --user`):
+Đăng nhập trực tiếp bằng tài khoản người dùng thường (không dùng `root` / `sudo`). Nếu máy có `systemd --user` thì Gateway chạy bằng dịch vụ user; nếu không có thì Gateway chạy bằng process người dùng giống Windows:
 ```bash
 ./install-ubuntu.sh --check
 source install-ubuntu.sh

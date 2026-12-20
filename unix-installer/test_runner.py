@@ -36,7 +36,7 @@ class RunnerTests(unittest.TestCase):
                 return root
             with patch.object(runner.os, "geteuid", return_value=1000), \
                     patch.object(runner.platform, "system", return_value="Linux"), \
-                    patch.object(runner.service, "check_linux_user_service"), \
+                    patch.object(runner.service, "linux_user_service_available", return_value=True), \
                     patch.object(runner.service, "ensure_linux_linger", return_value=True), \
                     patch.object(runner.Path, "home", return_value=home), \
                     patch.object(runner.telegram, "verify_bot"), \
@@ -65,16 +65,16 @@ class RunnerTests(unittest.TestCase):
             self.assertFalse(info["up_to_date"])
             self.assertEqual(info["installed_version"], "")
 
-    def test_missing_systemd_stops_before_network_and_instance_creation(self):
+    def test_missing_systemd_continues_with_user_process_gateway(self):
         with patch.object(runner.os, "geteuid", return_value=1000), \
                 patch.object(runner.platform, "system", return_value="Linux"), \
-                patch.object(runner.service, "check_linux_user_service", side_effect=RuntimeError("linux-user-service-unavailable")), \
+                patch.object(runner.service, "linux_user_service_available", return_value=False), \
+                patch.object(runner, "check_disk_space"), \
                 patch.object(runner.telegram, "verify_bot") as remote, \
-                patch.object(runner.instance, "initialize") as create:
-            with self.assertRaisesRegex(RuntimeError, "linux-user-service-unavailable"):
+                patch.object(runner.provider, "verify", side_effect=RuntimeError("stop-after-preflight")):
+            with self.assertRaisesRegex(RuntimeError, "stop-after-preflight"):
                 runner.install(sample(), ".")
-            remote.assert_not_called()
-            create.assert_not_called()
+            remote.assert_called_once()
 
     def test_upgrade_openclaw_runtime_updates_skills_zalo_and_service(self):
         import json

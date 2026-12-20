@@ -49,7 +49,7 @@ SECRET_TOKEN_PATTERNS = (
 )
 
 INSTALL_STEPS = (
-    (1, "Bước 1 · Kiểm tra kết nối API & Bot Telegram"),
+    (1, "Bước 1 · Kiểm tra máy, API & Bot Telegram"),
     (2, "Bước 2 · Ưu tiên cài Codex CLI → Antigravity IDE → Codex Extension"),
     (3, "Bước 3 · Chuẩn bị môi trường (Node.js, Python, FFmpeg)"),
     (4, "Bước 4 · Cài OpenClaw, tạo ảnh, kỹ năng văn phòng & Gateway"),
@@ -82,7 +82,9 @@ def infer_install_stage(progress_text: str, current_step: int = 1) -> tuple[int,
     step = max(1, min(5, int(current_step or 1)))
     pct = {1: 12, 2: 30, 3: 52, 4: 74, 5: 92}.get(step, 15)
 
-    if any(k in low for k in ("zalo", "/zaloqr", "zalouser")):
+    if any(k in low for k in ("systemd --user", "linux-user-service", "systemd user")):
+        step, pct = 1, 12
+    elif any(k in low for k in ("zalo", "/zaloqr", "zalouser")):
         step, pct = 5, 90
     elif any(k in low for k in ("hoàn tất", "sẵn sàng")):
         step, pct = 5, 100
@@ -99,7 +101,7 @@ def infer_install_stage(progress_text: str, current_step: int = 1) -> tuple[int,
     elif "node.js" in low:
         step = max(step, 2)
         pct = 20
-    elif any(k in low for k in ("telegram", "nhà cung cấp ai", "kiểm tra")):
+    elif any(k in low for k in ("systemd", "telegram", "nhà cung cấp ai", "kiểm tra")):
         step, pct = 1, 12
 
     stage_label = dict(INSTALL_STEPS).get(step, INSTALL_STEPS[0][1])
@@ -237,7 +239,7 @@ def read_installer_version(source: Path) -> str:
         for line in manifest.read_text(encoding="utf-8", errors="ignore").splitlines():
             if line.startswith("installer_version="):
                 return line.split("=", 1)[1].strip()
-    return "2026.12.20.2"
+    return "2026.12.20.5"
 
 
 def _open_path_in_os(target: Path) -> None:
@@ -857,14 +859,14 @@ def main():
         top_r.grid(row=0, column=0, sticky="ew")
         dot = tk.Label(top_r, text="●" if key == "full" else "○", font=font_bold, bg=C_SUBTLE, fg=C_PRIMARY if key == "full" else C_MUTED)
         dot.pack(side="left", padx=(0, 5))
-        t_lbl = tk.Label(top_r, text=title, font=font_bold, bg=C_SUBTLE, fg=C_TEXT, anchor="w")
+        t_lbl = tk.Label(top_r, text=title, font=font_bold, bg=C_SUBTLE, fg=C_TEXT, anchor="w", justify="left", wraplength=230)
         t_lbl.pack(side="left", fill="x", expand=True)
-        b_lbl = None
-        if badge_txt:
-            b_lbl = tk.Label(top_r, text=badge_txt, font=font_micro, bg=badge_bg, fg=badge_fg, padx=5, pady=1)
-            b_lbl.pack(side="right", padx=(4, 0))
         sub_lbl = tk.Label(cf, text=subtitle, font=font_small, bg=C_SUBTLE, fg=C_SUB, anchor="w", justify="left", wraplength=215)
         sub_lbl.grid(row=1, column=0, sticky="ew", pady=(5, 0))
+        b_lbl = None
+        if badge_txt:
+            b_lbl = tk.Label(cf, text=badge_txt, font=font_micro, bg=badge_bg, fg=badge_fg, padx=5, pady=1)
+            b_lbl.grid(row=2, column=0, sticky="w", pady=(6, 0))
 
         def _pick(_e=None):
             if key == "installed":
@@ -1335,10 +1337,12 @@ def main():
     )
     err_stage_pill.pack(side="left", padx=(8, 0))
 
-    err_open_codex_btn = ttk.Button(err_hdr, text="Mở Công cụ Codex CLI →", style="SoftAccent.TButton")
-    err_open_codex_btn.pack(side="right", padx=(6, 0))
-    err_copy_btn = ttk.Button(err_hdr, text="⧉ Sao chép lỗi cho Codex CLI", style="Secondary.TButton")
-    err_copy_btn.pack(side="right")
+    err_actions = tk.Frame(err_card_outer, bg=C_CARD)
+    err_actions.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+    err_copy_btn = ttk.Button(err_actions, text="⧉ Sao chép lỗi", style="Secondary.TButton")
+    err_copy_btn.pack(side="left")
+    err_open_codex_btn = ttk.Button(err_actions, text="Mở Công cụ Codex CLI →", style="SoftAccent.TButton")
+    err_open_codex_btn.pack(side="left", padx=(6, 0))
 
     err_summary_var = tk.StringVar(value="")
     tk.Label(
@@ -1350,10 +1354,10 @@ def main():
         anchor="w",
         justify="left",
         wraplength=760,
-    ).grid(row=1, column=0, sticky="ew", pady=(0, 8))
+    ).grid(row=2, column=0, sticky="ew", pady=(0, 8))
 
     err_text_wrap = tk.Frame(err_card_outer, bg=C_DANGER_BG2, highlightbackground=C_DANGER_LT, highlightthickness=1)
-    err_text_wrap.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+    err_text_wrap.grid(row=3, column=0, sticky="ew", pady=(0, 12))
     err_text_wrap.columnconfigure(0, weight=1)
     err_detail_text = tk.Text(
         err_text_wrap,
@@ -1372,7 +1376,7 @@ def main():
     err_detail_sb.grid(row=0, column=1, sticky="ns")
 
     err_btn_row = tk.Frame(err_card_outer, bg=C_CARD)
-    err_btn_row.grid(row=3, column=0, sticky="ew")
+    err_btn_row.grid(row=4, column=0, sticky="ew")
     for c in range(3):
         err_btn_row.columnconfigure(c, weight=1, uniform="err3")
     err_autoheal_btn = ttk.Button(err_btn_row, text="★ Tự sửa lỗi bằng Codex", style="Primary.TButton")
@@ -2114,7 +2118,11 @@ def main():
                 footer_hint_var.set("Telegram tùy chọn — có thể bỏ trống. Luôn ưu tiên cài Codex CLI trước để tự sửa lỗi.")
         elif v == "dashboard":
             primary_action_btn.configure(text="Cấu hình nhanh", command=lambda: navigate("progress"))
-            footer_hint_var.set("Em Trợ Lý đã sẵn sàng — chọn nhanh chức năng hoặc bấm 'Cấu hình nhanh'.")
+            inst_root = find_installed_instance_root((variables["member"].get() or "emtroly").strip() or "emtroly")
+            if inst_root:
+                footer_hint_var.set("Em Trợ Lý đã sẵn sàng — chọn nhanh chức năng hoặc bấm 'Cấu hình nhanh'.")
+            else:
+                footer_hint_var.set("Chưa cài OpenClaw — bấm '← Cài đặt mới' để cài trợ lý, hoặc dùng Kho ứng dụng & Codex CLI.")
         elif v == "modular":
             primary_action_btn.configure(text="Cài / Cập nhật các phần đã chọn", command=start_selected_modular)
             footer_hint_var.set("Tích chọn các thành phần lõi muốn cài hoặc nâng cấp riêng lẻ.")
@@ -2146,6 +2154,9 @@ def main():
         target_view = nav_key
         highlight_nav = nav_key
         state["manage_edit"] = False
+
+        if nav_key in {"store", "skills"} and state.get("active_view") != nav_key:
+            store_search_var.set("")
 
         if nav_key == "home":
             if state["installed_mode"]:
@@ -2216,9 +2227,15 @@ def main():
         if state["installed_mode"]:
             nav_items["home"]["var"].set("Tổng quan")
             nav_items["progress"]["var"].set("Cấu hình nhanh")
-            sb_inst_dot.configure(fg=C_SUCCESS_DOT)
-            sb_inst_var.set("Đã cài đặt · Sẵn sàng")
-            sb_inst_lbl.configure(fg=C_SUCCESS_TXT)
+            inst_root = find_installed_instance_root((variables["member"].get() or "emtroly").strip() or "emtroly")
+            if inst_root:
+                sb_inst_dot.configure(fg=C_SUCCESS_DOT)
+                sb_inst_var.set("Đã cài đặt · Sẵn sàng")
+                sb_inst_lbl.configure(fg=C_SUCCESS_TXT)
+            else:
+                sb_inst_dot.configure(fg=C_WARN_DOT)
+                sb_inst_var.set("Chưa cài OpenClaw")
+                sb_inst_lbl.configure(fg=C_WARN_TXT)
             already_installed_hdr_btn.pack_forget()
             sb_zalo_pill.grid()
         else:
@@ -2372,7 +2389,7 @@ def main():
             err_detail_text.delete("1.0", "end")
             err_detail_text.insert("1.0", full_report)
             err_detail_text.configure(state="disabled")
-            err_copy_btn.configure(text="⧉ Sao chép lỗi cho Codex CLI")
+            err_copy_btn.configure(text="⧉ Sao chép lỗi")
             err_card_outer.grid(row=3, column=0, sticky="ew", pady=(0, 12))
 
     def _copy_error_btn_click(btn_widget):
@@ -2380,7 +2397,8 @@ def main():
             return
         copy_to_clipboard(state["last_error_report"])
         btn_widget.configure(text="✓ Đã sao chép cho Codex CLI")
-        window.after(2600, lambda: btn_widget.configure(text="⧉ Sao chép lỗi cho Codex CLI"))
+        restore_txt = "⧉ Sao chép lỗi" if btn_widget is err_copy_btn else "⧉ Sao chép lỗi cho Codex CLI"
+        window.after(2600, lambda: btn_widget.configure(text=restore_txt))
 
     err_copy_btn.configure(command=lambda: _copy_error_btn_click(err_copy_btn))
     err_open_codex_btn.configure(command=lambda: navigate("codex"))
@@ -2669,7 +2687,11 @@ def main():
 
             _set_bento_badge("gw", "Đang chạy" if gw_up else "Chưa chạy", "ok" if gw_up else "warn")
             dash_card_vars["gw"]["desc"].set(
-                f"Gateway lắng nghe tại cổng {port_v} (systemd --user)." if gw_up else f"Không kết nối được cổng {port_v}. Bấm Khởi động lại hoặc Tự sửa bằng Codex."
+                (
+                    f"Gateway lắng nghe tại cổng {port_v} ("
+                    + ("process người dùng" if (inst_root and (Path(inst_root) / "user-gateway.cjs").is_file()) else "systemd --user")
+                    + ")."
+                ) if gw_up else f"Không kết nối được cổng {port_v}. Bấm Khởi động lại hoặc Tự sửa bằng Codex."
             )
             _set_bento_badge("tg", "Đã bật" if tg_ok else "Tùy chọn", "ok" if tg_ok else "idle")
             dash_card_vars["tg"]["desc"].set(
@@ -2692,6 +2714,13 @@ def main():
             f"Codex CLI sẵn sàng tại {codex_bin}" if codex_bin else "Chưa tìm thấy Codex CLI — vào Cài từng phần (Lõi) để cài mục 01."
         )
 
+    def open_assistant_folder_action():
+        inst_root = find_installed_instance_root((variables["member"].get() or "emtroly").strip() or "emtroly")
+        if not inst_root:
+            messagebox.showinfo("Thư mục trợ lý", "Chưa tìm thấy Em Trợ Lý đã cài trên máy.")
+            return
+        _open_path_in_os(Path(inst_root))
+
     def restart_gateway_action():
         inst_root = find_installed_instance_root(variables["member"].get().strip() or "emtroly")
         if not inst_root:
@@ -2706,11 +2735,17 @@ def main():
         env_g["OPENCLAW_STATE_DIR"] = str(inst_root)
         env_g["OPENCLAW_CONFIG_PATH"] = str(inst_root / "openclaw.json")
         try:
-            restarted = subprocess.run([str(node_bin), str(entry_js), "gateway", "restart"], env=env_g, capture_output=True, text=True, timeout=45)
-            if restarted.returncode != 0:
-                started = subprocess.run([str(node_bin), str(entry_js), "gateway", "start"], env=env_g, capture_output=True, text=True, timeout=45)
-                if started.returncode != 0:
-                    raise RuntimeError((started.stderr or restarted.stderr or "Gateway restart failed").strip())
+            helper = Path(inst_root) / "user_gateway_unix.py"
+            if helper.is_file() and (Path(inst_root) / "user-gateway.cjs").is_file():
+                restarted = subprocess.run([sys.executable, str(helper), "restart"], env=env_g, capture_output=True, text=True, timeout=90)
+                if restarted.returncode != 0:
+                    raise RuntimeError((restarted.stderr or "Gateway restart failed").strip())
+            else:
+                restarted = subprocess.run([str(node_bin), str(entry_js), "gateway", "restart"], env=env_g, capture_output=True, text=True, timeout=45)
+                if restarted.returncode != 0:
+                    started = subprocess.run([str(node_bin), str(entry_js), "gateway", "start"], env=env_g, capture_output=True, text=True, timeout=45)
+                    if started.returncode != 0:
+                        raise RuntimeError((started.stderr or restarted.stderr or "Gateway restart failed").strip())
             health = subprocess.run([str(node_bin), str(entry_js), "gateway", "health", "--json"], env=env_g, capture_output=True, text=True, timeout=30)
             refresh_unix_dashboard()
             if health.returncode == 0:
@@ -3688,7 +3723,7 @@ def main():
                     service.check_linux_user_service()
                     lines.append("✓ systemd --user: Sẵn sàng")
                 except Exception:
-                    lines.append("✕ systemd --user: Chưa hoạt động (không chạy bằng sudo)")
+                    lines.append("⚠ systemd --user: Không có; Gateway sẽ chạy bằng process người dùng giống Windows")
             for host_name in ("codex.anhlaptrinh.vn", "api.telegram.org", "github.com"):
                 try:
                     with socket.create_connection((host_name, 443), timeout=3):
@@ -4004,7 +4039,16 @@ def main():
                 status.set("Cài đặt chưa hoàn tất: " + err_m)
                 append_install_log(f"LỖI ({err_c}): {err_m}")
                 tech = list(state["install_logs"][-30:]) + ([""] + list(tb_l) if tb_l else [])
-                show_rich_failure_diagnostics(err_m, error_code=err_c, technical_lines=tech, is_modular=False)
+                stage_override = ""
+                if "systemd" in err_m.lower() or "linux-user-service" in err_m.lower():
+                    stage_override = "Bước 1 · Kiểm tra điều kiện máy (systemd --user)"
+                show_rich_failure_diagnostics(
+                    err_m,
+                    error_code=err_c,
+                    technical_lines=tech,
+                    is_modular=False,
+                    stage_override=stage_override,
+                )
 
         while True:
             try:
@@ -4245,7 +4289,7 @@ def main():
         ("Cài / Đồng bộ 7 tính năng Zalo", "Secondary.TButton", sync_zalo_addons_action),
         ("Cài / Sửa Antigravity", "Secondary.TButton", lambda: (navigate("modular"), start_modular_components(["codex-cli", "antigravity-ide", "codex-extension"]))),
         ("Xuất báo cáo (.txt)", "Secondary.TButton", export_support_report),
-        ("Mở thư mục trợ lý", "Secondary.TButton", lambda: _open_path_in_os(Path(default_workspace_dir()))),
+        ("Mở thư mục trợ lý", "Secondary.TButton", open_assistant_folder_action),
         ("Mở Công cụ Codex CLI", "SoftAccent.TButton", lambda: navigate("codex")),
         ("Thoát bản quyền", "SoftDanger.TButton", lock_and_sign_out_unix_license),
     ]

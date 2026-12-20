@@ -32,6 +32,7 @@ def main():
         runner.provider.verify = lambda url, key, model: model
         runner.choose_port = lambda requested: 19789
         runner.service.check_linux_user_service = lambda: None
+        runner.service.linux_user_service_available = lambda: True
         runner.dependencies.install_node = lambda directory: (node, npm)
         runner.python_runtime.install = lambda directory: Path(sys.executable).resolve()
         runner.ffmpeg.install = lambda directory: Path(sys.executable).resolve()

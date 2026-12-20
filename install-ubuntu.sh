@@ -43,8 +43,7 @@ if [[ -z "${XDG_RUNTIME_DIR:-}" && -d "/run/user/$(id -u)" ]]; then
   fi
 fi
 if ! command -v systemctl >/dev/null 2>&1 || ! systemctl --user show-environment >/dev/null 2>&1; then
-  printf '%s\n' 'Cần systemd user service. Hãy đăng nhập SSH trực tiếp bằng user thường và kiểm tra systemctl --user status.' >&2
-  exit 1
+  printf '%s\n' 'Không có systemd --user; Gateway sẽ chạy bằng process người dùng giống Windows.' >&2
 fi
 if [[ "${1:-}" != "--check" ]] && command -v loginctl >/dev/null 2>&1 && [[ ! -f "/var/lib/systemd/linger/$(id -un)" ]]; then
   loginctl enable-linger "$(id -un)" >/dev/null 2>&1 || true

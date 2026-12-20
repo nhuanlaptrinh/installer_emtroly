@@ -1,15 +1,33 @@
 """Install and verify the private gateway without replacing existing services."""
 
 import getpass
+import importlib.util
 import json
 import os
 from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 import time
 
 from runtime import _run
+
+
+def _native_dir() -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS) / "native"
+    return Path(__file__).resolve().parent.parent / "native"
+
+
+def _user_gateway():
+    helper = _native_dir() / "user_gateway_unix.py"
+    spec = importlib.util.spec_from_file_location("emtroly_user_gateway_unix", helper)
+    if spec is None or spec.loader is None or not helper.is_file():
+        raise RuntimeError("User gateway helper is missing")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _populate_linux_user_bus_env(target_env: dict | None = None) -> dict:
@@ -64,6 +82,27 @@ def check_linux_user_service():
         raise RuntimeError("linux-user-service-unavailable")
 
 
+def linux_user_service_available() -> bool:
+    try:
+        check_linux_user_service()
+        return True
+    except RuntimeError:
+        return False
+
+
+def _linux_user_gateway_root(env) -> Path | None:
+    if platform.system() != "Linux" or not isinstance(env, dict):
+        return None
+    root = env.get("OPENCLAW_STATE_DIR")
+    if not root:
+        return None
+    helper = _user_gateway()
+    path = Path(root)
+    if helper.uses_user_gateway(path):
+        return path
+    return None
+
+
 def _json(node, entry, env, arguments):
     text = _run([node, entry, *arguments], env, 45, "Gateway verification")
     try:
@@ -73,15 +112,33 @@ def _json(node, entry, env, arguments):
 
 
 def install_and_verify(node, entry, env, port, wait_seconds=90, enable_zalo=True, force_reinstall=False, has_telegram=True):
+    use_user_gateway = False
     if platform.system() == "Linux" and isinstance(env, dict):
         _populate_linux_user_bus_env(env)
-        ensure_linux_linger()
-    install_cmd = [node, entry, "gateway", "install"]
-    if force_reinstall:
-        install_cmd.append("--force")
-    install_cmd.extend(["--port", str(port)])
-    _run(install_cmd, env, 120, "Gateway service installation")
-    _run([node, entry, "gateway", "restart" if force_reinstall else "start"], env, 120, "Gateway start")
+        if linux_user_service_available():
+            ensure_linux_linger()
+        else:
+            use_user_gateway = True
+    if use_user_gateway:
+        root = Path(env.get("OPENCLAW_STATE_DIR") or "")
+        home = Path(env.get("HOME") or Path.home())
+        profile = env.get("OPENCLAW_PROFILE") or root.name.replace(".openclaw-", "", 1)
+        if not root.is_dir():
+            raise RuntimeError("User gateway instance directory is missing")
+        helper = _user_gateway()
+        if force_reinstall and helper.uses_user_gateway(root):
+            helper.stop(root, manual=False)
+        helper.install_and_start(
+            root, home, node, entry, profile, port, env.get("PATH") or os.environ.get("PATH", ""),
+            _native_dir(), wait_seconds=min(60, max(15, wait_seconds)),
+        )
+    else:
+        install_cmd = [node, entry, "gateway", "install"]
+        if force_reinstall:
+            install_cmd.append("--force")
+        install_cmd.extend(["--port", str(port)])
+        _run(install_cmd, env, 120, "Gateway service installation")
+        _run([node, entry, "gateway", "restart" if force_reinstall else "start"], env, 120, "Gateway start")
     deadline = time.monotonic() + wait_seconds
     while True:
         try:
@@ -130,10 +187,14 @@ def ensure_gateway_healthy(node, entry, env, wait_seconds=30, enable_zalo=True, 
             return health
     except RuntimeError:
         pass
-    try:
-        _run([node, entry, "gateway", "restart"], env, 120, "Gateway restart")
-    except RuntimeError:
-        _run([node, entry, "gateway", "start"], env, 120, "Gateway start")
+    user_root = _linux_user_gateway_root(env)
+    if user_root is not None:
+        _user_gateway().restart(user_root, wait_seconds=wait_seconds)
+    else:
+        try:
+            _run([node, entry, "gateway", "restart"], env, 120, "Gateway restart")
+        except RuntimeError:
+            _run([node, entry, "gateway", "start"], env, 120, "Gateway start")
     deadline = time.monotonic() + wait_seconds
     while True:
         try:

@@ -38,6 +38,18 @@ class UnixCliTests(unittest.TestCase):
         self.assertEqual(result["command"], "openclaw")
         self.assertFalse(result["path_present"])
 
+    def test_user_gateway_shim_intercepts_gateway_start(self):
+        helper = self.root / "user_gateway_unix.py"
+        helper.write_text("import sys\nprint('user-gateway-' + sys.argv[1])\n", encoding="utf-8")
+        (self.root / "user-gateway.cjs").write_text("// stub\n", encoding="utf-8")
+        result = self.install()
+        command = Path(result["directory"]) / result["command"]
+        env = dict(os.environ, PATH=str(self.home) + os.pathsep + "/usr/bin:/bin")
+        output = subprocess.check_output([str(command), "gateway", "start"], text=True, env=env).strip()
+        self.assertEqual(output, "user-gateway-start")
+        health = subprocess.check_output([str(command), "gateway", "status"], text=True, env=env).splitlines()
+        self.assertEqual(health[2:], ["gateway", "health"])
+
     def test_existing_openclaw_is_not_overwritten(self):
         existing_bin = self.home / "existing"
         existing_bin.mkdir()

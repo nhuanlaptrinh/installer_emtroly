@@ -109,7 +109,16 @@ def install(root, home, node, cli_entry, profile, expected_version, extra_bins=(
              "unset OPENCLAW_WRAPPER OPENCLAW_SERVICE_KIND OPENCLAW_SERVICE_MARKER"]
     lines.extend("export " + key + "=" + shlex.quote(value) for key, value in environment.items())
     lines.append("export PATH=" + shlex.quote(":".join(str(path) for path in bin_paths)) + ':"$PATH"')
-    lines.append("exec " + shlex.quote(str(node)) + " " + shlex.quote(str(cli_entry)) + ' "$@"')
+    lines.extend([
+        'if [ "$1" = gateway ] && [ -f "$OPENCLAW_STATE_DIR/user-gateway.cjs" ] && [ -f "$OPENCLAW_STATE_DIR/user_gateway_unix.py" ]; then',
+        '  case "$2" in',
+        "    install) exit 0 ;;",
+        '    start|stop|restart) exec "$(command -v python3 || echo /usr/bin/python3)" "$OPENCLAW_STATE_DIR/user_gateway_unix.py" "$2" ;;',
+        '    status) exec ' + shlex.quote(str(node)) + " " + shlex.quote(str(cli_entry)) + " gateway health --json ;;",
+        "  esac",
+        "fi",
+        "exec " + shlex.quote(str(node)) + " " + shlex.quote(str(cli_entry)) + ' "$@"',
+    ])
     payload = ("\n".join(lines) + "\n").encode()
 
     state_marker = ("export OPENCLAW_STATE_DIR=" + shlex.quote(str(root)) + "\n").encode()

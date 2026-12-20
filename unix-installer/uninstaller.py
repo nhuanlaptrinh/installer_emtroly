@@ -10,6 +10,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 
 
@@ -47,6 +48,14 @@ KNOWN_PARTIAL_ENTRIES = {
     "openclaw.json.bak",
     "openclaw.json.tmp",
     ".codex",
+    "installer-instance.json",
+    "user-gateway.cjs",
+    "user_gateway_unix.py",
+    "user-gateway.pid.json",
+    "user-gateway.stop",
+    "user-gateway.manual-stop",
+    "user-gateway.log",
+    "user-gateway.prev.log",
 }
 
 
@@ -204,9 +213,37 @@ def _remove_tree_cleanly(target: Path) -> None:
         time.sleep(0.25)
 
 
+def _stop_user_gateway(root: Path | None, home: Path, member: str) -> None:
+    if root is None:
+        return
+    helper_path = Path(root) / "user_gateway_unix.py"
+    if helper_path.is_file() and not helper_path.is_symlink():
+        try:
+            subprocess.run(
+                [sys.executable, str(helper_path), "stop"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=20,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+        try:
+            spec_name = "emtroly_user_gateway_uninstall"
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(spec_name, helper_path)
+            if spec and spec.loader:
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                module.remove_autostart(home, f"member-{member}")
+        except Exception:
+            pass
+
+
 def _stop_and_remove_unix_service(member: str, home: Path, root: Path | None = None) -> None:
     profile = f"member-{member}"
     sys_name = platform.system()
+    _stop_user_gateway(root, home, member)
     if sys_name == "Linux":
         systemctl = shutil.which("systemctl")
         ctl_env = _linux_user_systemd_env()
