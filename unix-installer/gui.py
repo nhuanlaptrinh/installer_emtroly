@@ -239,7 +239,7 @@ def read_installer_version(source: Path) -> str:
         for line in manifest.read_text(encoding="utf-8", errors="ignore").splitlines():
             if line.startswith("installer_version="):
                 return line.split("=", 1)[1].strip()
-    return "2026.12.20.6"
+    return "2026.12.20.7"
 
 
 def _open_path_in_os(target: Path) -> None:
