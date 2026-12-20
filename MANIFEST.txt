@@ -7,6 +7,6 @@ openclaw=2026.12.12
 core_profile=basic-assistant-full
 windows_profile=installer-basic
 windows_modules=basic-assistant,telegram-basic-lite,image-generation-basic,document-office-basic,zalo-qr-basic
-modules=image-generation,web-research-basic,audio-media-basic,telegram-basic,member-health-recovery,wordpress-chatbot,scheduler-watchdog,document-office-ocr,google-drive-sync,zalo-personal,video-factory-member,mc-video,openmontage-video,higgsfield-video-mcp,beatapi-video-mcp,blender-video,workspace-memory,basic-assistant,facebook-fanpage-auto-reply,social-auto-publisher
+modules=image-generation,web-research-basic,audio-media-basic,telegram-basic,member-health-recovery,wordpress-chatbot,scheduler-watchdog,document-office-ocr,google-drive-sync,zalo-personal,beatapi-video-mcp,workspace-memory,basic-assistant,facebook-fanpage-auto-reply,social-auto-publisher
 secrets=customer-injected-at-install-time
 customer_state=excluded

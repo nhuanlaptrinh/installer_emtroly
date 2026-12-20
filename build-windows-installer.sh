@@ -48,6 +48,11 @@ cp "$BASE/alt.png" "$payload/"
 cp "$BASE/MANIFEST.txt" "$payload/"
 cp -a "$BASE/native" "$payload/"
 cp -a "$BASE/modules" "$payload/"
+rm -rf "$payload/modules/video-factory-member" \
+  "$payload/modules/mc-video" \
+  "$payload/modules/openmontage-video" \
+  "$payload/modules/blender-video" \
+  "$payload/modules/higgsfield-video-mcp"
 cp -a "$BASE/profiles" "$payload/"
 cp -a "$BASE/zalo" "$payload/"
 cp "$BASE/windows-installer/run-native-install.ps1" "$payload/windows-installer/"

@@ -328,15 +328,6 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
         node=node,
         progress=progress,
     )
-    standalone_vf_marker = Path(home) / ".local/share/installer_emtroly/apps/video-factory-ai/video-factory/make_reel.py"
-    adopt_py = Path(source) / "modules/video-factory-member/installer/adopt_standalone.py"
-    if standalone_vf_marker.is_file() and adopt_py.is_file():
-        try:
-            import subprocess as _adopt_sp
-            adopt_env = dict(env, HOME=str(home), PYTHONPATH=str(adopt_py.parent), PYTHONUTF8="1")
-            _adopt_sp.run([str(python_binary), str(adopt_py), "--openclaw-root", str(root)], env=adopt_env, capture_output=True, timeout=60, check=False)
-        except Exception:
-            pass
     try:
         def _start_and_verify_gateway():
             progress("Đang khởi động và kiểm tra Gateway...")

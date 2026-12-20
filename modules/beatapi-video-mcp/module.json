@@ -1,8 +1,8 @@
 {
   "id": "beatapi-video-mcp",
   "version": "1.0.0",
-  "name": "Muse Video 2 (BeatAPI MCP)",
-  "description": "Kết nối BeatAPI MCP (Muse Video 2 có âm thanh đồng bộ & kho model video AI) vào OpenClaw qua Bot Telegram riêng",
+  "name": "Muse Video AI",
+  "description": "Kết nối BeatAPI MCP (Muse Video AI có âm thanh đồng bộ) vào OpenClaw qua Bot Telegram riêng",
   "tier": "optional",
   "requires": ["basic-assistant", "member-health-recovery"],
   "conflicts": [],

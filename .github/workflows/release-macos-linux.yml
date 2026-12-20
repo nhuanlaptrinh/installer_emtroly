@@ -132,12 +132,8 @@ jobs:
           python3 -m unittest discover -s unix-installer -p 'test_*.py'
           python3 -m unittest discover -s native -p test_install_unix_cli.py
           python3 -m unittest discover -s zalo -p 'test_*.py'
-          python3 modules/mc-video/installer/test_install_mc_video_ditto.py
-          python3 -m unittest discover -s modules/video-factory-member/tests -p 'test_*.py'
           python3 -m unittest discover -s modules/facebook-fanpage-auto-reply/tests -p 'test_*.py'
-          python3 -m unittest discover -s modules/higgsfield-video-mcp/tests -p 'test_*.py'
           python3 -m unittest discover -s modules/beatapi-video-mcp/tests -p 'test_*.py'
-          python3 modules/blender-video/installer/test_install_blender_video.py
 
       - name: Build official installer package
         shell: bash

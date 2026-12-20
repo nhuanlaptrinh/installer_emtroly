@@ -22,7 +22,10 @@ def load_installer():
 class BeatApiMcpTests(unittest.TestCase):
     def test_catalog_and_module_payload_are_registered(self):
         catalog = json.loads((ROOT / "profiles/apps-catalog.json").read_text(encoding="utf-8"))
+        media_ids = [item["id"] for item in catalog["apps"] if item.get("category") == "media"]
+        self.assertEqual(media_ids, ["beatapi-video-mcp"])
         app = next(item for item in catalog["apps"] if item["id"] == "beatapi-video-mcp")
+        self.assertEqual(app["name"], "Muse Video AI")
         self.assertEqual(app["action_type"], "script")
         self.assertEqual(app["unix_script"], "modules/beatapi-video-mcp/installer/install_beatapi_mcp.py")
         self.assertTrue((ROOT / app["unix_script"]).is_file())
@@ -41,8 +44,12 @@ class BeatApiMcpTests(unittest.TestCase):
         mod_skill = (ROOT / "modules/beatapi-video-mcp/skills/beatapi-video-mcp/SKILL.md").read_text(encoding="utf-8")
         nat_skill = (ROOT / "native/skills/beatapi-video-mcp/SKILL.md").read_text(encoding="utf-8")
         self.assertEqual(mod_skill, nat_skill)
-        self.assertIn("model:muse-video-2", mod_skill)
-        self.assertIn("capabilities_run", mod_skill)
+        self.assertIn("muse-video-2", mod_skill)
+        self.assertIn("https://api.beatapi.io", mod_skill)
+        self.assertIn("POST /v1/videos/tasks", mod_skill)
+        self.assertNotIn("capabilities_run", mod_skill)
+        self.assertTrue((ROOT / "modules/beatapi-video-mcp/skills/beatapi-video-mcp/scripts/muse_video_client.py").is_file())
+        self.assertTrue((ROOT / "native/skills/beatapi-video-mcp/scripts/muse_video_policy.py").is_file())
 
     def test_configure_mcp_with_api_key_uses_env_template_and_preserves_other_servers(self):
         installer = load_installer()
@@ -172,6 +179,21 @@ class BeatApiMcpTests(unittest.TestCase):
             )
             self.assertEqual(key, "")
             self.assertEqual(url, "https://beatapi.io/mcp")
+
+    def test_copy_skill_includes_muse_helpers(self):
+        installer = load_installer()
+        with tempfile.TemporaryDirectory() as td:
+            state_dir = Path(td) / "state"
+            workspace = Path(td) / "workspace"
+            installer.copy_skill(state_dir, workspace)
+            for root in (state_dir / "workspace" / "skills", workspace / "skills"):
+                skill = root / "beatapi-video-mcp"
+                self.assertTrue((skill / "SKILL.md").is_file())
+                self.assertTrue((skill / "scripts" / "muse_video_client.py").is_file())
+                self.assertTrue((skill / "scripts" / "muse_video_policy.py").is_file())
+                text = (skill / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn("POST /v1/videos/tasks", text)
+                self.assertNotIn("capabilities_run", text)
 
     def test_load_video_telegram_access_resolves_shared_helper(self):
         installer = load_installer()

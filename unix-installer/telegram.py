@@ -143,11 +143,7 @@ def ensure_menu(token):
 
 _APP_DEFAULT_NAMES = {
     "social-auto-publisher": "Đăng Bài Đa Kênh",
-    "beatapi-video-mcp": "Muse Video 2 (BeatAPI MCP)",
-    "higgsfield-video-mcp": "Higgsfield Video MCP",
-    "mc-video": "Video Người Dẫn AI",
-    "openmontage-video": "Video Đồ Họa Studio",
-    "video-factory-ai": "Video Ngắn AI",
+    "beatapi-video-mcp": "Muse Video AI",
     "zalo-personal": "Kết Nối Zalo Cá Nhân",
     "codex-cli": "Codex CLI",
     "antigravity-suite": "Antigravity IDE",
@@ -157,10 +153,6 @@ _APP_DEFAULT_NAMES = {
 _APP_USAGE_GUIDES = {
     "social-auto-publisher": "👉 Lệnh tắt: dangbai (hoặc /dangbai, dbdk) — Anh/chị điền khóa kết nối (.env) trong Kho ứng dụng rồi nhắn dangbai để lên lịch đăng Fanpage, YouTube, TikTok.",
     "beatapi-video-mcp": "👉 Lệnh tắt: musevideo (hoặc /musevideo, beatapi) — Dán BEATAPI_API_KEY và nhắn yêu cầu tạo video 720p có âm thanh ngay trong Bot Telegram riêng.",
-    "higgsfield-video-mcp": "👉 Lệnh tắt: higgsfield (hoặc /higgsfield, hfvideo) — Kết nối OAuth Higgsfield rồi nhắn yêu cầu tạo video trong Bot Telegram riêng.",
-    "mc-video": '👉 Lệnh tắt: mcvideo (hoặc /mcvideo, vdmc) — Anh/chị gửi video tự quay hoặc nhắn "mcvideo 20s [chủ đề]" để dựng MC AI & hậu kỳ Karaoke ngay tại đây.',
-    "openmontage-video": '👉 Lệnh tắt: videodohoa (hoặc /videodohoa, vdh) — Anh/chị nhắn "vdh 24s [chủ đề]" để dựng video đồ họa đa cảnh hoặc ghép clip ngay tại đây.',
-    "video-factory-ai": '👉 Lệnh tắt: videongan (hoặc /videongan, vdn) — Anh/chị nhắn "vdn 20s [chủ đề]" ngay tại đây để sản xuất video ngắn Reels/TikTok.',
     "zalo-personal": "👉 Lệnh tắt: /zaloqr (hoặc zaloqr, zalostatus) — Anh/chị gõ ngay tại đây để quét mã QR đăng nhập Zalo cá nhân.",
     "codex-cli": "👉 Lệnh tắt: codex — Công cụ lập trình & tự sửa lỗi Codex CLI đã sẵn sàng trên máy.",
     "antigravity-suite": "👉 Môi trường lập trình AI Antigravity IDE tích hợp Codex đã sẵn sàng trên máy.",

@@ -477,28 +477,10 @@ Không copy profile Zalo từ member khác. Không tự động quét QR hoặc 
 Zalo thật trong bước healthcheck. Khi cần cấp full owner và mở group không cần
 mention, dùng script trong `zalo/` với các ID đã xác minh của member đó.
 
-## Higgsfield Video MCP
+## Muse Video AI
 
-Module tùy chọn `higgsfield-video-mcp` kết nối OpenClaw tới MCP chính thức của
-Higgsfield tại `https://mcp.higgsfield.ai/mcp` bằng Streamable HTTP và OAuth.
-Module tạo agent cùng Bot Telegram riêng `trolyhiggsfield`, mặc định chỉ nhận
-tin nhắn từ Owner ID đã khai báo và không mở group.
-
-Higgsfield MCP cần tài khoản Higgsfield có gói đang hoạt động và sử dụng credit
-của tài khoản đó. Sau khi cài module, hoàn tất kết nối trên đúng máy Gateway:
-
-```bash
-openclaw mcp login higgsfield
-openclaw mcp doctor higgsfield --probe
-```
-
-Không đưa OAuth token vào module, workspace, log hoặc release. Trình cài chỉ
-lưu định nghĩa MCP và trạng thái `pending_owner_login` cho tới khi OAuth được
-ủy quyền thành công.
-
-## Muse Video 2 (BeatAPI MCP)
-
-Module tùy chọn `beatapi-video-mcp` kết nối OpenClaw tới cổng MCP chính thức của
+Ứng dụng video duy nhất trong Kho là `beatapi-video-mcp` (Muse Video AI).
+Module tùy chọn này kết nối OpenClaw tới cổng MCP chính thức của
 BeatAPI tại `https://beatapi.io/mcp` bằng Streamable HTTP và header
 `Authorization: Bearer ${BEATAPI_API_KEY}`. Khóa `BEATAPI_API_KEY` (mua tại
 `https://beatapi.io/dashboard/apikeys`) được lưu riêng trong tệp `.env` của thư
@@ -508,7 +490,8 @@ mục state OpenClaw (đồng bộ cùng mục `API Key (.env)` của Kho ứng 
 Module tạo agent `beatapi-video-creator` cùng Bot Telegram riêng
 `trolymusevideo`, mặc định kế thừa Owner ID của Em Trợ Lý và chỉ nhận lệnh từ
 owner (không mở group trừ khi khai báo Group ID riêng). Model mặc định là
-`model:muse-video-2` (720p kèm âm thanh đồng bộ tự nhiên). Kiểm tra kết nối:
+`muse-video-2` qua `POST https://api.beatapi.io/v1/videos/tasks` (mặc định 15 giây, 9:16, 720p, kèm âm thanh đồng bộ). Lệnh tắt: `musevideo`.
+Kiểm tra kết nối:
 
 ```bash
 openclaw mcp doctor beatapi --probe

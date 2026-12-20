@@ -45,7 +45,7 @@
       "category": "skills",
       "name": "Kho Skill 1 Chạm: Trọn Bộ 93 Kỹ Năng Khách Hàng",
       "badge": "1 CHẠM",
-      "description": "Áp dụng tức thì toàn bộ 93 kỹ năng sạch (Văn phòng, Viết bài, Video AI, Thiết kế Web, Tự động hóa & Zalo) vào cả Em Trợ Lý, Codex CLI và Antigravity IDE",
+      "description": "Áp dụng tức thì toàn bộ 98 kỹ năng sạch (Văn phòng, Viết bài, Muse Video AI, Thiết kế Web, Tự động hóa & Zalo) vào cả Em Trợ Lý, Codex CLI và Antigravity IDE",
       "button_label": "⚡ Áp dụng trọn bộ Skill",
       "action_type": "skill-pack",
       "skill_pack_id": "skill-pack-all-customer",
@@ -439,321 +439,11 @@
       ]
     },
     {
-      "id": "video-factory-ai",
-      "name": "Video Ngắn AI",
-      "category": "media",
-      "badge": "MỚI",
-      "description": "Tạo video dọc Reels/TikTok/Shorts ưu tiên video tự quay hoặc đa cảnh AI, lồng tiếng & tự đăng kênh",
-      "version": "v2.2",
-      "icon_bg": "#FFF1F2",
-      "icon_fg": "#E11D48",
-      "icon_path": "M 5,5 L 19,12 L 5,19 Z",
-      "action_type": "video-factory",
-      "detect_path": "%USERPROFILE%\\openclaw\\video-factory\\make_reel.py",
-      "unix_detect_path": "~/.openclaw-member-emtroly/video-factory/make_reel.py",
-      "note": "Ưu tiên #1 video tự quay gửi vào Telegram (tự chia cảnh nối tiếp, chỉnh màu sắc nét Studio Pro, giữ giọng thật lọc ồn -16 LUFS hoặc lồng tiếng Piper Quang Huy), hoặc tự sinh đa cảnh nhân vật AI đồng nhất.",
-      "api_keys": [
-        {
-          "env_key": "PEXELS_API_KEY",
-          "label": "API Key 1 (Pexels Video/Ảnh)"
-        },
-        {
-          "env_key": "PIXABAY_API_KEY",
-          "label": "API Key 2 (Pixabay Media)"
-        },
-        {
-          "env_key": "ELEVENLABS_API_KEY",
-          "label": "API Key 3 (ElevenLabs / TTS ngoài)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_4",
-          "label": "API Key 4 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_5",
-          "label": "API Key 5 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_6",
-          "label": "API Key 6 (Dịch vụ mở rộng)"
-        }
-      ],
-      "base_urls": [
-        {
-          "env_key": "OPENAI_BASE_URL",
-          "label": "Base URL 1 (AI / Image / LLM Endpoint)"
-        },
-        {
-          "env_key": "ELEVENLABS_BASE_URL",
-          "label": "Base URL 2 (TTS / Voice API URL)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_3",
-          "label": "Base URL 3 (Dịch vụ media ngoài)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_4",
-          "label": "Base URL 4 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_5",
-          "label": "Base URL 5 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_6",
-          "label": "Base URL 6 (Dịch vụ mở rộng)"
-        }
-      ]
-    },
-    {
-      "id": "mc-video",
-      "name": "Video Người Dẫn AI",
-      "category": "media",
-      "badge": "MỚI",
-      "description": "Ưu tiên hậu kỳ video tự quay Studio Pro hoặc tạo MC AI khẩu hình Ditto tự động xen kẽ thẻ đồ họa kính mờ",
-      "version": "0.3.0",
-      "icon_bg": "#ECFEFF",
-      "icon_fg": "#0891B2",
-      "icon_path": "M 4,6 L 14,6 L 20,12 L 14,18 L 4,18 Z M 8,10 L 12,10 M 8,14 L 14,14",
-      "action_type": "script",
-      "install_script": "modules/mc-video/installer/install-mc-video.ps1",
-      "unix_script": "modules/mc-video/installer/install_mc_video.py",
-      "detect_path": "%LOCALAPPDATA%\\EmTroLy\\Apps\\mc-video\\ditto-ready.json",
-      "unix_detect_path": "~/.local/share/installer_emtroly/apps/mc-video/ditto-ready.json",
-      "note": "Tự động cài trọn gói cả bộ máy khẩu hình Ditto (ditto-env, inference.py & checkpoints). Ưu tiên #1 video tự quay gửi qua Telegram (lọc ồn Studio -16 LUFS, cắt khoảng lặng, thẻ đồ họa kính mờ, nhạc nền Auto-Ducking & phụ đề Karaoke), hoặc dựng MC ảo nhép môi đồng bộ lời nói với giọng Piper Quang Huy.",
-      "api_keys": [
-        {
-          "env_key": "PBAI_CODEX_API_KEY",
-          "label": "API Key 1 (Codex / tạo lời thoại và ảnh)"
-        },
-        {
-          "env_key": "HEYGEN_API_KEY",
-          "label": "API Key 2 (HeyGen Avatar tùy chọn)"
-        },
-        {
-          "env_key": "PEXELS_API_KEY",
-          "label": "API Key 3 (Pexels Video tùy chọn)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_4",
-          "label": "API Key 4 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_5",
-          "label": "API Key 5 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_6",
-          "label": "API Key 6 (Dịch vụ mở rộng)"
-        }
-      ],
-      "base_urls": [
-        {
-          "env_key": "PBAI_CODEX_BASE_URL",
-          "label": "Base URL 1 (Codex endpoint tùy chọn)"
-        },
-        {
-          "env_key": "HEYGEN_BASE_URL",
-          "label": "Base URL 2 (HeyGen endpoint tùy chọn)"
-        },
-        {
-          "env_key": "MC_VIDEO_BASE_URL_3",
-          "label": "Base URL 3 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_4",
-          "label": "Base URL 4 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_5",
-          "label": "Base URL 5 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_6",
-          "label": "Base URL 6 (Dịch vụ mở rộng)"
-        }
-      ],
-      "update_source_repo": "https://github.com/workanhlaptrinh123/videoai",
-      "update_release_prefix": "v"
-    },
-    {
-      "id": "blender-video",
-      "name": "Blender Video",
-      "category": "media",
-      "badge": "MỚI",
-      "description": "Dựng video người thật học lập trình khoảng 10 giây bằng Blender",
-      "version": "1.0.0",
-      "icon_bg": "#ECFDF5",
-      "icon_fg": "#059669",
-      "icon_path": "M 4,5 L 20,5 L 20,19 L 4,19 Z M 8,9 L 16,12 L 8,15 Z",
-      "action_type": "script",
-      "install_script": "modules/blender-video/installer/install-blender-video.ps1",
-      "unix_script": "modules/blender-video/installer/install_blender_video.py",
-      "detect_path": "%LOCALAPPDATA%\\EmTroLy\\Apps\\blender-video\\blender-video.runtime.json",
-      "unix_detect_path": "~/.local/share/installer_emtroly/apps/blender-video/blender-video.runtime.json",
-      "note": "Cần cài Blender LTS. Gửi video người thật kèm /blendervideo hoặc vdblender để dựng MP4 10 giây.",
-      "api_keys": [
-        {
-          "env_key": "EXTERNAL_API_KEY_1",
-          "label": "API Key 1 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_2",
-          "label": "API Key 2 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_3",
-          "label": "API Key 3 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_4",
-          "label": "API Key 4 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_5",
-          "label": "API Key 5 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_API_KEY_6",
-          "label": "API Key 6 (Dịch vụ mở rộng)"
-        }
-      ],
-      "base_urls": [
-        {
-          "env_key": "EXTERNAL_BASE_URL_1",
-          "label": "Base URL 1 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_2",
-          "label": "Base URL 2 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_3",
-          "label": "Base URL 3 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_4",
-          "label": "Base URL 4 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_5",
-          "label": "Base URL 5 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "EXTERNAL_BASE_URL_6",
-          "label": "Base URL 6 (Dịch vụ mở rộng)"
-        }
-      ]
-    },
-    {
-      "id": "openmontage-video",
-      "name": "Video Đồ Họa Studio",
-      "category": "media",
-      "badge": "PRO",
-      "description": "Đạo diễn video đồ họa chuyển động đa cảnh, B-Roll HD & biên tập ghép nối nhiều video quay sẵn",
-      "version": "2.0.0",
-      "icon_bg": "#FEF2F2",
-      "icon_fg": "#D14A28",
-      "icon_path": "M 4,7 L 20,7 L 20,19 L 4,19 Z M 4,11 L 20,11 M 8,7 L 10,11 M 14,7 L 16,11",
-      "action_type": "script",
-      "install_script": "modules/openmontage-video/installer/install-openmontage-video.ps1",
-      "unix_script": "modules/openmontage-video/installer/install_openmontage_video.py",
-      "detect_path": "%LOCALAPPDATA%\\EmTroLy\\Apps\\openmontage-video\\render_demo.py",
-      "unix_detect_path": "~/.local/share/installer_emtroly/apps/openmontage-video/render_demo.py",
-      "note": "Studio Motion Graphics & Hậu kỳ AI chuyên nghiệp: 5 phong cách kịch bản động Remotion, B-Roll Pexels HD, ghép nối & tự cắt khoảng lặng/câu vấp cho nhiều video quay sẵn, Brand Kit thương hiệu, SFX & Auto-Ducking tại http://127.0.0.1:4750.",
-      "api_keys": [
-        {
-          "env_key": "OPENAI_API_KEY",
-          "label": "API Key 1 (OpenAI / Codex / GPT Image)"
-        },
-        {
-          "env_key": "FAL_KEY",
-          "label": "API Key 2 (fal.ai — Veo / Kling / FLUX)"
-        },
-        {
-          "env_key": "PEXELS_API_KEY",
-          "label": "API Key 3 (Pexels Stock Video miễn phí)"
-        },
-        {
-          "env_key": "PIXABAY_API_KEY",
-          "label": "API Key 4 (Pixabay Media miễn phí)"
-        },
-        {
-          "env_key": "ELEVENLABS_API_KEY",
-          "label": "API Key 5 (ElevenLabs Voice / SFX tùy chọn)"
-        },
-        {
-          "env_key": "GOOGLE_API_KEY",
-          "label": "API Key 6 (Google Gemini / Imagen / Chirp TTS)"
-        }
-      ],
-      "base_urls": [
-        {
-          "env_key": "OPENAI_BASE_URL",
-          "label": "Base URL 1 (OpenAI / Codex Endpoint tùy chọn)"
-        },
-        {
-          "env_key": "KLING_API_BASE_URL",
-          "label": "Base URL 2 (Kling Direct API Endpoint)"
-        },
-        {
-          "env_key": "COMFYUI_SERVER_URL",
-          "label": "Base URL 3 (ComfyUI Server cục bộ / từ xa)"
-        },
-        {
-          "env_key": "MODAL_LTX2_ENDPOINT_URL",
-          "label": "Base URL 4 (Modal LTX-2 Video Endpoint)"
-        },
-        {
-          "env_key": "OPENMONTAGE_BASE_URL_5",
-          "label": "Base URL 5 (Dịch vụ mở rộng)"
-        },
-        {
-          "env_key": "OPENMONTAGE_BASE_URL_6",
-          "label": "Base URL 6 (Dịch vụ mở rộng)"
-        }
-      ],
-      "update_source_repo": "https://github.com/OpenMontageInc/OpenMontage"
-    },
-    {
-      "id": "higgsfield-video-mcp",
-      "name": "Higgsfield Video MCP",
-      "category": "media",
-      "badge": "MỚI",
-      "description": "Tạo và xử lý video bằng Higgsfield MCP chính thức qua OpenClaw và Bot Telegram riêng tư",
-      "version": "1.0.0",
-      "icon_bg": "#F5F3FF",
-      "icon_fg": "#7C3AED",
-      "icon_path": "M 4,6 L 20,6 L 20,18 L 4,18 Z M 8,10 L 16,10 M 8,14 L 13,14",
-      "action_type": "script",
-      "install_script": "modules/higgsfield-video-mcp/installer/install-higgsfield-mcp.ps1",
-      "unix_script": "modules/higgsfield-video-mcp/installer/install_higgsfield_mcp.py",
-      "detect_path": "%USERPROFILE%\\openclaw\\module-state\\higgsfield-video-mcp.json",
-      "unix_detect_path": "~/.openclaw-member-emtroly/module-state/higgsfield-video-mcp.json",
-      "note": "Cần tài khoản Higgsfield có gói đang hoạt động. Sau khi cài, chạy openclaw mcp login higgsfield để hoàn tất OAuth. MCP dùng credit Higgsfield và Bot Telegram riêng chỉ cho owner.",
-      "api_keys": [
-        { "env_key": "HIGGSFIELD_RESERVED_KEY_1", "label": "OAuth do OpenClaw quản lý (không cần nhập)" },
-        { "env_key": "HIGGSFIELD_RESERVED_KEY_2", "label": "Dành chỗ mở rộng 2" },
-        { "env_key": "HIGGSFIELD_RESERVED_KEY_3", "label": "Dành chỗ mở rộng 3" },
-        { "env_key": "HIGGSFIELD_RESERVED_KEY_4", "label": "Dành chỗ mở rộng 4" },
-        { "env_key": "HIGGSFIELD_RESERVED_KEY_5", "label": "Dành chỗ mở rộng 5" },
-        { "env_key": "HIGGSFIELD_RESERVED_KEY_6", "label": "Dành chỗ mở rộng 6" }
-      ],
-      "base_urls": [
-        { "env_key": "HIGGSFIELD_MCP_URL", "label": "MCP URL (mặc định https://mcp.higgsfield.ai/mcp)" },
-        { "env_key": "HIGGSFIELD_RESERVED_URL_2", "label": "Dành chỗ mở rộng 2" },
-        { "env_key": "HIGGSFIELD_RESERVED_URL_3", "label": "Dành chỗ mở rộng 3" },
-        { "env_key": "HIGGSFIELD_RESERVED_URL_4", "label": "Dành chỗ mở rộng 4" },
-        { "env_key": "HIGGSFIELD_RESERVED_URL_5", "label": "Dành chỗ mở rộng 5" },
-        { "env_key": "HIGGSFIELD_RESERVED_URL_6", "label": "Dành chỗ mở rộng 6" }
-      ]
-    },
-    {
       "id": "beatapi-video-mcp",
-      "name": "Muse Video 2 (BeatAPI MCP)",
+      "name": "Muse Video AI",
       "category": "media",
       "badge": "MỚI",
-      "description": "Tạo video 720p có âm thanh gốc đồng bộ bằng Muse Video 2 (BeatAPI MCP) qua OpenClaw và Bot Telegram riêng",
+      "description": "Tạo video Muse Video 2 dọc 9:16, 720p, mặc định 15 giây, có âm thanh đồng bộ qua Bot Telegram riêng",
       "version": "1.0.0",
       "icon_bg": "#ECFDF5",
       "icon_fg": "#059669",
@@ -763,22 +453,58 @@
       "unix_script": "modules/beatapi-video-mcp/installer/install_beatapi_mcp.py",
       "detect_path": "%USERPROFILE%\\openclaw\\module-state\\beatapi-video-mcp.json",
       "unix_detect_path": "~/.openclaw-member-emtroly/module-state/beatapi-video-mcp.json",
-      "note": "Mua khóa tại https://beatapi.io/dashboard/apikeys rồi dán BEATAPI_API_KEY và Bot Telegram riêng trong cửa sổ cấu hình. Mặc định dùng Owner ID của Em Trợ Lý và gọi model:muse-video-2 qua BeatAPI MCP.",
+      "note": "Mua khóa tại https://beatapi.io/dashboard/apikeys rồi dán BEATAPI_API_KEY và Bot Telegram riêng. Chỉ dùng Muse Video 2 qua https://api.beatapi.io. Nếu Muse không khả dụng thì báo BLOCKED, không đổi công cụ.",
       "api_keys": [
-        { "env_key": "BEATAPI_API_KEY", "label": "BeatAPI API Key · Lấy tại beatapi.io/dashboard/apikeys (bắt buộc để tạo video)" },
-        { "env_key": "BEATAPI_RESERVED_KEY_2", "label": "Dành chỗ mở rộng 2" },
-        { "env_key": "BEATAPI_RESERVED_KEY_3", "label": "Dành chỗ mở rộng 3" },
-        { "env_key": "BEATAPI_RESERVED_KEY_4", "label": "Dành chỗ mở rộng 4" },
-        { "env_key": "BEATAPI_RESERVED_KEY_5", "label": "Dành chỗ mở rộng 5" },
-        { "env_key": "BEATAPI_RESERVED_KEY_6", "label": "Dành chỗ mở rộng 6" }
+        {
+          "env_key": "BEATAPI_API_KEY",
+          "label": "BeatAPI API Key · Lấy tại beatapi.io/dashboard/apikeys (bắt buộc để tạo video)"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_KEY_2",
+          "label": "Dành chỗ mở rộng 2"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_KEY_3",
+          "label": "Dành chỗ mở rộng 3"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_KEY_4",
+          "label": "Dành chỗ mở rộng 4"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_KEY_5",
+          "label": "Dành chỗ mở rộng 5"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_KEY_6",
+          "label": "Dành chỗ mở rộng 6"
+        }
       ],
       "base_urls": [
-        { "env_key": "BEATAPI_MCP_URL", "label": "MCP URL (mặc định https://beatapi.io/mcp)" },
-        { "env_key": "BEATAPI_RESERVED_URL_2", "label": "Dành chỗ mở rộng 2" },
-        { "env_key": "BEATAPI_RESERVED_URL_3", "label": "Dành chỗ mở rộng 3" },
-        { "env_key": "BEATAPI_RESERVED_URL_4", "label": "Dành chỗ mở rộng 4" },
-        { "env_key": "BEATAPI_RESERVED_URL_5", "label": "Dành chỗ mở rộng 5" },
-        { "env_key": "BEATAPI_RESERVED_URL_6", "label": "Dành chỗ mở rộng 6" }
+        {
+          "env_key": "BEATAPI_MCP_URL",
+          "label": "MCP URL (mặc định https://beatapi.io/mcp)"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_URL_2",
+          "label": "Dành chỗ mở rộng 2"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_URL_3",
+          "label": "Dành chỗ mở rộng 3"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_URL_4",
+          "label": "Dành chỗ mở rộng 4"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_URL_5",
+          "label": "Dành chỗ mở rộng 5"
+        },
+        {
+          "env_key": "BEATAPI_RESERVED_URL_6",
+          "label": "Dành chỗ mở rộng 6"
+        }
       ]
     },
     {
@@ -885,14 +611,14 @@
       "name": "Trọn Bộ Kho Skill Khách Hàng (1 chạm)",
       "category": "skills",
       "badge": "1 CHẠM",
-      "description": "Áp dụng toàn bộ 93 kỹ năng sạch cho Em Trợ Lý (Telegram/Zalo), Codex CLI và Antigravity IDE chỉ bằng 1 lần bấm (< 2 giây)",
-      "version": "93 Skills",
+      "description": "Áp dụng toàn bộ 98 kỹ năng sạch cho Em Trợ Lý (Telegram/Zalo), Codex CLI và Antigravity IDE chỉ bằng 1 lần bấm (< 2 giây)",
+      "version": "98 Skills",
       "icon_bg": "#EFF6FF",
       "icon_fg": "#2563EB",
       "icon_path": "M 13,2 L 4,14 L 11,14 L 10,22 L 20,10 L 13,10 Z",
       "action_type": "skill-pack",
       "skill_pack_id": "skill-pack-all-customer",
-      "note": "Bao gồm đầy đủ Bộ Chuẩn Khách Hàng + Văn phòng/Drive + Viết bài/MXH + Video AI + Thiết kế Web + Zalo nâng cao. Không cần mạng khi áp dụng.",
+      "note": "Bao gồm đầy đủ Bộ Chuẩn Khách Hàng + Văn phòng/Drive + Viết bài/MXH + Muse Video AI + Thiết kế Web + Zalo nâng cao. Không cần mạng khi áp dụng.",
       "api_keys": [
         {
           "env_key": "SKILL_ALL_API_KEY_1",
@@ -1080,17 +806,17 @@
     },
     {
       "id": "skill-pack-video-media",
-      "name": "Kho Skill: Kịch Bản, Dựng Video AI & Âm Thanh",
+      "name": "Kho Skill: Muse Video AI & Âm Thanh",
       "category": "skills",
       "badge": "KỸ NĂNG",
-      "description": "Viết kịch bản Reels/TikTok/Shorts 30–60s, điều phối Xưởng Video AI, MC Video, bóc phụ đề Facebook/YouTube & lồng tiếng MP3",
-      "version": "13 Skills",
+      "description": "Tạo video bằng Muse Video AI, bóc phụ đề Facebook/YouTube, lấy B-Roll Pexels và lồng tiếng MP3",
+      "version": "9 Skills",
       "icon_bg": "#FFF1F2",
       "icon_fg": "#E11D48",
       "icon_path": "M 4,6 L 15,6 L 15,18 L 4,18 Z M 15,10 L 20,7 L 20,17 L 15,14",
       "action_type": "skill-pack",
       "skill_pack_id": "skill-pack-video-media",
-      "note": "Kết hợp hoàn hảo với Xưởng Video AI, MC Video và Video Đồ Họa Studio để sản xuất video ngắn từ kịch bản đến thành phẩm.",
+      "note": "Dùng cùng ứng dụng Muse Video AI trong Kho. Gồm skill musevideo, bóc phụ đề, Pexels và giọng đọc.",
       "api_keys": [
         {
           "env_key": "SKILL_VIDEO_API_KEY_1",
