@@ -108,6 +108,9 @@ function Test-EmTroLyCodexBinaryRunnable {
 
 function Ensure-AutoHealCodexBinary {
   param([string]$PayloadRoot = '')
+  if (Get-Command -Name 'Copy-EmTroLyCodexCompanionFiles' -ErrorAction SilentlyContinue) {
+    try { [void](Copy-EmTroLyCodexCompanionFiles) } catch { }
+  }
   if (Get-Command Find-EmTroLyCodexCli -ErrorAction SilentlyContinue) {
     $found = Find-EmTroLyCodexCli
     if ($found.Available -and $found.Executable -and (Test-EmTroLyCodexBinaryRunnable -Executable $found.Executable)) {
@@ -140,6 +143,9 @@ function Ensure-AutoHealCodexBinary {
           }
         } finally {
           $zip.Dispose()
+        }
+        if (Get-Command -Name 'Copy-EmTroLyCodexCompanionFiles' -ErrorAction SilentlyContinue) {
+          try { [void](Copy-EmTroLyCodexCompanionFiles -DestinationDir (Split-Path -Parent $standaloneCodex) -VsixPath $cachedVsix[0].FullName) } catch { }
         }
         if (Test-Path -LiteralPath $standaloneCodex -PathType Leaf) {
           return $standaloneCodex

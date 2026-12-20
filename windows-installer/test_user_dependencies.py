@@ -175,6 +175,31 @@ class DependencyPolicyTests(unittest.TestCase):
         self.assertIn('ffmpeg-9.0.2-essentials_build.zip', text)
         self.assertIn('60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba', text)
         self.assertIn('FFmpeg dependency verification failed.', text)
+        self.assertNotIn('calcsize("P")', text)
+        self.assertIn('sys.maxsize > 2**32', text)
+
+
+@unittest.skipUnless(os.name == 'nt', 'Windows PowerShell 5.1 native quoting is required')
+class WindowsPythonCandidateTests(unittest.TestCase):
+    def test_windows_powershell_accepts_real_python(self):
+        python = shutil.which('python') or shutil.which('python3')
+        self.assertTrue(python, 'python is required for the Windows candidate probe')
+        powershell = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+        with tempfile.TemporaryDirectory(prefix='member-python-win-') as temporary:
+            driver = Path(temporary) / 'driver.ps1'
+            driver.write_text(
+                'param($DependencyFile, $Executable)\n'
+                '$ErrorActionPreference = "Stop"\n'
+                '. $DependencyFile\n'
+                'if (Test-PythonCandidate $Executable) { "True" } else { "False" }\n',
+                encoding='utf-8',
+            )
+            process = subprocess.run(
+                [str(powershell), '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(driver), str(DEPENDENCIES), python],
+                text=True, capture_output=True, timeout=30,
+            )
+            self.assertEqual(process.returncode, 0, process.stderr)
+            self.assertEqual(process.stdout.strip(), 'True')
 
 
 if __name__ == '__main__':
