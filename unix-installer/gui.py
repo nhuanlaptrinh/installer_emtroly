@@ -237,7 +237,7 @@ def read_installer_version(source: Path) -> str:
         for line in manifest.read_text(encoding="utf-8", errors="ignore").splitlines():
             if line.startswith("installer_version="):
                 return line.split("=", 1)[1].strip()
-    return "2026.12.20.1"
+    return "2026.12.20.2"
 
 
 def _open_path_in_os(target: Path) -> None:
@@ -4094,6 +4094,18 @@ def main():
                 update_banner_var.set(uval)
             elif ukind == "apply_done":
                 update_state["downloading"] = False
+                if not uval.get("ok"):
+                    update_now_btn.state(["!disabled"])
+                    update_dismiss_btn.state(["!disabled"])
+                    update_hdr_btn.state(["!disabled"])
+                    manual_cmd = uval.get("manual_command", "")
+                    detail = uval.get("message") or "Cập nhật chưa được cài vào máy."
+                    update_banner_var.set(detail)
+                    messagebox.showwarning(
+                        "Cập nhật chưa hoàn tất",
+                        detail + (f"\n\nChạy lệnh:\n{manual_cmd}" if manual_cmd else ""),
+                    )
+                    return
                 if uval.get("relaunched"):
                     persist_unix_draft()
                     stop_qr_session()

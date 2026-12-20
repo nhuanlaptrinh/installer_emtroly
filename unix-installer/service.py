@@ -112,11 +112,21 @@ def install_and_verify(node, entry, env, port, wait_seconds=90, enable_zalo=True
     return health
 
 
-def ensure_gateway_healthy(node, entry, env, wait_seconds=30):
+def _gateway_ready(health, enable_zalo=True, has_telegram=True):
+    if not isinstance(health, dict) or health.get("ok") is not True:
+        return False
+    if not enable_zalo:
+        return True
+    loaded = set((health.get("plugins") or {}).get("loaded") or [])
+    required = {"zalouser", "telegram-zalo-owner-login"} if has_telegram else {"zalouser"}
+    return required.issubset(loaded)
+
+
+def ensure_gateway_healthy(node, entry, env, wait_seconds=30, enable_zalo=True, has_telegram=True):
     """Restart the existing gateway if needed and require a healthy JSON probe."""
     try:
         health = _json(node, entry, env, ["gateway", "health", "--json"])
-        if health.get("ok") is True:
+        if _gateway_ready(health, enable_zalo=enable_zalo, has_telegram=has_telegram):
             return health
     except RuntimeError:
         pass
@@ -128,7 +138,7 @@ def ensure_gateway_healthy(node, entry, env, wait_seconds=30):
     while True:
         try:
             health = _json(node, entry, env, ["gateway", "health", "--json"])
-            if health.get("ok") is True:
+            if _gateway_ready(health, enable_zalo=enable_zalo, has_telegram=has_telegram):
                 return health
         except RuntimeError:
             pass

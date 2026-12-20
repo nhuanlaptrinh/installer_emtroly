@@ -585,6 +585,15 @@ if ($FullBundle) {
     } catch {
       Write-NativeInstallStatus 'Kho Skill GitHub chua dong bo duoc; dang dung bo skill kem theo bo cai.'
     } finally { $ErrorActionPreference = $prevPackEap }
+    $requiredPackSkills = @('cap-full-quyen-telegram-openclaw')
+    if ($zaloSelected) {
+      $requiredPackSkills += @('telegram-zalo-owner-login', 'openclaw-telegram-zalo-qr-delivery', 'openclaw-zalo-reply-mention')
+    }
+    foreach ($requiredPackSkill in $requiredPackSkills) {
+      if (-not (Test-Path -LiteralPath (Join-Path $workspace ("skills\$requiredPackSkill\SKILL.md")) -PathType Leaf)) {
+        throw "Required skill was not installed: $requiredPackSkill"
+      }
+    }
   }
 }
 if ($FullBundle) {

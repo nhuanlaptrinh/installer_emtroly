@@ -207,6 +207,21 @@ class UnixUpdaterTests(unittest.TestCase):
             else:
                 os.environ["EMTROLY_TEST_SKIP_UPDATE_RELAUNCH"] = prev_skip
 
+    def test_failed_deb_pkexec_is_not_reported_as_success(self):
+        with tempfile.TemporaryDirectory(prefix="emtroly-deb-fail-") as td:
+            pkg = Path(td) / "emtroly.deb"
+            pkg.write_bytes(b"deb")
+            failed = type("Proc", (), {"returncode": 1})()
+            with patch.object(updater.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+                    patch.object(updater.subprocess, "run", return_value=failed):
+                result = updater.apply_and_relaunch_update(
+                    pkg,
+                    {"install_kind": "linux-deb", "latest_version": "2026.12.20.2", "current_version": "2026.12.20.1"},
+                    is_frozen=True,
+                )
+            self.assertFalse(result["ok"])
+            self.assertIn("manual_command", result)
+
     def test_auto_openclaw_upgrade_marker_and_non_loop_guard(self):
         with tempfile.TemporaryDirectory(prefix="emtroly-auto-oc-test-") as td:
             home = Path(td)

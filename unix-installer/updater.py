@@ -623,10 +623,11 @@ def apply_and_relaunch_update(
                 "installed_path": "/usr/bin/emtroly",
             }
         return {
-            "ok": True,
+            "ok": False,
             "relaunched": False,
             "installed_path": str(pkg_path),
             "manual_command": f"sudo apt install -y {pkg_path}",
+            "message": "Cài gói .deb chưa thành công. Hãy chạy lệnh thủ công rồi mở lại Em Trợ Lý.",
         }
 
     downloads_dir = Path.home() / "Downloads"
