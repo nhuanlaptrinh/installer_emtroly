@@ -105,6 +105,16 @@ class TerminalInstallerTests(unittest.TestCase):
         self.assertIn('export PATH="$PATH:$HOME/.local/bin"', output.getvalue())
         self.assertIn("/zaloqr", output.getvalue())
 
+    def test_skipped_install_without_cli_does_not_crash(self):
+        result = {"root": "/home/test/.openclaw-member-member01", "skipped": True, "cli": None}
+        with patch.object(cli, "preflight"), patch.object(cli, "bootstrap_python"), \
+                patch.object(cli, "collect", return_value=sample()), \
+                patch.object(cli.runner, "install", return_value=result), \
+                redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(cli.main([]), 0)
+        self.assertIn("Không cài lại", output.getvalue())
+        self.assertIn("openclaw status", output.getvalue())
+
     def test_shell_path_failure_is_reported(self):
         result = {"root": "/home/test/.openclaw-member-member01",
                   "cli": {"command": "openclaw", "directory": "/home/test/.local/bin",

@@ -79,7 +79,10 @@ class ServiceTests(unittest.TestCase):
         def run(command, env, timeout, step):
             calls.append(command)
             if "health" in command:
-                return json.dumps({"ok": state["healthy"]})
+                return json.dumps({
+                    "ok": state["healthy"],
+                    "plugins": {"loaded": ["zalouser", "telegram-zalo-owner-login"] if state["healthy"] else []},
+                })
             if "restart" in command or "start" in command:
                 state["healthy"] = True
                 return "{}"

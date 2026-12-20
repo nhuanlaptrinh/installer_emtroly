@@ -100,6 +100,32 @@ def choose_port(requested):
     raise RuntimeError("No available gateway port")
 
 
+def _install_existing_cli(root, home, node, entry, source):
+    helper_path = Path(source) / "native/install_unix_cli.py"
+    fallback = {
+        "command": "openclaw",
+        "directory": str(Path(home) / ".local/bin"),
+        "shell_path": {"updated": False, "reason": "already-configured"},
+    }
+    if not helper_path.is_file() or entry is None:
+        return fallback
+    spec = importlib.util.spec_from_file_location("installer_unix_cli", helper_path)
+    if spec is None or spec.loader is None:
+        return fallback
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    profile = "member-" + Path(root).name.removeprefix(".openclaw-member-")
+    version = runtime.OPENCLAW_VERSION
+    pkg = Path(entry).parent / "package.json"
+    if pkg.is_file():
+        try:
+            import json
+            version = str(json.loads(pkg.read_text(encoding="utf-8")).get("version") or version)
+        except (OSError, ValueError):
+            pass
+    return helper.install(root, home, node, entry, profile, version, replace_own=True)
+
+
 def install(values, source, progress=lambda message: None, *, _notify_telegram: bool = True):
     values_checked = settings.validate(values)
     source = Path(source).resolve(strict=True)
@@ -165,13 +191,15 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
         except Exception:
             editor_info = {"configured": False, "skipped": False, "deferred": True}
 
+    enable_zalo = values_checked.get("configure_zalo", True)
     if oc_ver_existing:
         if oc_ver_existing.get("needs_upgrade") and (prospective / "openclaw.json").is_file():
             upg = upgrade_openclaw_runtime(prospective, home, source, progress=progress, _notify_telegram=_notify_telegram)
+            entry = runtime.find_cli_entry(prospective)
             return {
                 "root": str(prospective),
                 "gateway_port": port,
-                "cli": None,
+                "cli": _install_existing_cli(prospective, home, node, entry, source),
                 "codex": codex_info,
                 "editor": editor_info,
                 "upgraded": True,
@@ -188,7 +216,7 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
             raise RuntimeError("Incomplete OpenClaw instance; it was not changed")
         progress("Đang kiểm tra Gateway của bản đã cài...")
         env = runtime.instance_environment(existing_target_root, home, node)
-        service.ensure_gateway_healthy(node, entry, env)
+        service.ensure_gateway_healthy(node, entry, env, enable_zalo=enable_zalo, has_telegram=has_telegram)
         if _notify_telegram:
             telegram.send_owner_install_notice(
                 target_type="emtroly",
@@ -202,7 +230,7 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
         return {
             "root": str(existing_target_root),
             "gateway_port": port,
-            "cli": None,
+            "cli": _install_existing_cli(existing_target_root, home, node, entry, source),
             "codex": codex_info,
             "editor": editor_info,
             "skipped": True,
@@ -238,7 +266,6 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
     uninstaller.write_installing_marker(root, values_checked["member"])
     root_holder["root"] = root
 
-    enable_zalo = values_checked.get("configure_zalo", True)
     progress("Đang cài OpenClaw, bước này có thể mất vài phút...")
 
     def _cleanup_partial_runtime():
