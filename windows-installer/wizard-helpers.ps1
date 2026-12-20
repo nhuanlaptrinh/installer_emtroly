@@ -4689,7 +4689,7 @@ function Format-EmTroLyInstallNoticeMessage {
   $guide = switch ($AppId.Trim().ToLowerInvariant()) {
     'social-auto-publisher' { '👉 Lệnh tắt: dangbai (hoặc /dangbai, dbdk) — Anh/chị điền khóa kết nối (.env) trong Kho ứng dụng rồi nhắn dangbai để lên lịch đăng Fanpage, YouTube, TikTok.' }
     'fanpage-auto-reply'    { '👉 Lệnh tắt: fanpage (hoặc /fanpage) — Anh/chị dán META_ACCESS_TOKEN trong Kho ứng dụng (.env) rồi nhắn ngay tại đây (hoặc gõ /fanpage) để bật trả lời bình luận, inbox, nạp tri thức & nhận báo cáo.' }
-    'beatapi-video-mcp'     { '👉 Lệnh tắt: musevideo (hoặc /musevideo, beatapi) — Dán BEATAPI_API_KEY và nhắn yêu cầu tạo video 720p có âm thanh ngay trong Bot Telegram riêng.' }
+    'beatapi-video-mcp'     { '👉 Lệnh tắt: musevideo (hoặc /musevideo, beatapi) — Dùng khóa Token Codex đã kích hoạt và nhắn yêu cầu tạo video 720p có âm thanh ngay trong Bot Telegram riêng.' }
     'zalo-personal'         { '👉 Lệnh tắt: /zaloqr (hoặc zaloqr, zalostatus) — Anh/chị gõ ngay tại đây để quét mã QR đăng nhập Zalo cá nhân.' }
     'codex-cli'             { '👉 Lệnh tắt: codex — Công cụ lập trình & tự sửa lỗi Codex CLI đã sẵn sàng trên máy.' }
     'antigravity-suite'     { '👉 Môi trường lập trình AI Antigravity IDE tích hợp Codex đã sẵn sàng trên máy.' }

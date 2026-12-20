@@ -3899,7 +3899,7 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
   }
   if ($storeVideoApiKeyLabel) {
     $storeVideoApiKeyLabel.Text = switch ($appId) {
-      'beatapi-video-mcp'    { 'BeatAPI API Key (lấy tại beatapi.io/dashboard/apikeys — để trống giữ khóa đã lưu)' }
+      'beatapi-video-mcp'    { 'Token Codex API Key (cùng khóa Chat/Code — để trống dùng khóa đã kích hoạt)' }
       'higgsfield-video-mcp' { 'Xác thực OAuth do OpenClaw quản lý (không cần nhập API Key tại đây)' }
       default                { 'Provider API Key (để trống dùng khóa đã xác minh hoặc khóa hiện có)' }
     }
@@ -3910,8 +3910,8 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
       if ($appId -eq 'beatapi-video-mcp') {
         try {
           $beatEnv = Get-EmTroLyAppEnvState -AppOrId 'beatapi-video-mcp'
-          if ($beatEnv -and $beatEnv.AllValues -and $beatEnv.AllValues['BEATAPI_API_KEY']) {
-            $storeVideoApiKeyBox.Password = ([string]$beatEnv.AllValues['BEATAPI_API_KEY']).Trim()
+          if ($beatEnv -and $beatEnv.AllValues -and $beatEnv.AllValues['TOKEN_CODEX_API_KEY']) {
+            $storeVideoApiKeyBox.Password = ([string]$beatEnv.AllValues['TOKEN_CODEX_API_KEY']).Trim()
           }
         } catch { }
       } elseif ($appId -ne 'higgsfield-video-mcp') {
@@ -4025,6 +4025,7 @@ function Get-StoreVideoInstallConfig {
     owner_ids = ($ownerValues -join ',')
     group_ids = ($groupValues -join ',')
     api_key = if ($appId -eq 'beatapi-video-mcp') { $enteredBeatKey } else { Resolve-StoreVideoApiKey }
+    token_codex_api_key = $enteredBeatKey
     beatapi_api_key = $enteredBeatKey
     api_keys = $vfEnvItems
     enable_codex_heal = $true

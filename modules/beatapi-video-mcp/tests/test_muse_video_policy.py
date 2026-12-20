@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPTS = ROOT / "modules/beatapi-video-mcp/skills/beatapi-video-mcp/scripts"
+SCRIPTS = ROOT / "modules/beatapi-video-mcp/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import muse_video_client as client  # noqa: E402
@@ -25,7 +25,12 @@ class MuseVideoPolicyTests(unittest.TestCase):
         self.assertEqual(payload["aspect_ratio"], "9:16")
         self.assertEqual(payload["resolution"], "720p")
         self.assertEqual(payload["duration"], 15)
-        self.assertTrue(payload["generate_audio"])
+        self.assertEqual(set(payload), {"model", "prompt", "resolution", "aspect_ratio", "duration"})
+
+    def test_five_second_duration_is_accepted(self):
+        built = policy.build_create_payload("canh nha mau", duration=5)
+        self.assertTrue(built["ok"])
+        self.assertEqual(built["payload"]["duration"], 5)
 
     def test_user_duration_is_kept_and_out_of_range_is_blocked(self):
         self.assertEqual(policy.resolve_duration(8)["duration"], 8)
@@ -108,50 +113,49 @@ class MuseVideoPolicyTests(unittest.TestCase):
 
     def test_client_reads_key_only_from_env_and_redacts(self):
         with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("BEATAPI_API_KEY", None)
-            with self.assertRaises(client.MuseVideoError):
-                client.read_api_key()
-        redacted = policy.redact_secrets("Authorization Bearer secret-token-xyz BEATAPI_API_KEY=abc123")
+            os.environ.pop("TOKEN_CODEX_API_KEY", None)
+            os.environ.pop("OPENCLAW_STATE_DIR", None)
+            with patch.object(client, "_key_from_env_file", return_value=""):
+                with self.assertRaises(client.MuseVideoError):
+                    client.read_api_key()
+        redacted = policy.redact_secrets("Authorization Bearer secret-token-xyz TOKEN_CODEX_API_KEY=abc123")
         self.assertNotIn("secret-token-xyz", redacted)
         self.assertNotIn("abc123", redacted)
 
-    def test_skill_copies_stay_identical_and_contain_operating_rules(self):
-        module_skill = (ROOT / "modules/beatapi-video-mcp/skills/beatapi-video-mcp/SKILL.md").read_text(encoding="utf-8")
-        native_skill = (ROOT / "native/skills/beatapi-video-mcp/SKILL.md").read_text(encoding="utf-8")
-        self.assertEqual(module_skill, native_skill)
+    def test_operating_note_replaces_skill_and_uses_codex_video_api(self):
+        agents = (ROOT / "modules/beatapi-video-mcp/AGENTS.md").read_text(encoding="utf-8")
         for needle in (
-            "https://api.beatapi.io",
-            "POST /v1/videos/tasks",
+            "https://codex.anhlaptrinh.vn/v1",
+            "POST /videos/tasks",
+            "GET /videos/tasks/{task_id}",
             "muse-video-2",
             "9:16",
             "720p",
             "15",
-            "BEATAPI_API_KEY",
+            "TOKEN_CODEX_API_KEY",
             "BLOCKED",
             "Phòng Ban AI - Duyệt Video",
             "aid_video",
-            "đăng luôn video",
-            "Restart Gateway",
         ):
-            self.assertIn(needle, module_skill)
-        self.assertNotIn("grok-imagine-video", module_skill)
-        self.assertNotIn("capabilities_run", module_skill)
-        for rel in ("scripts/muse_video_policy.py", "scripts/muse_video_client.py"):
-            module_file = (ROOT / "modules/beatapi-video-mcp/skills/beatapi-video-mcp" / rel).read_text(encoding="utf-8")
-            native_file = (ROOT / "native/skills/beatapi-video-mcp" / rel).read_text(encoding="utf-8")
-            self.assertEqual(module_file, native_file)
+            self.assertIn(needle, agents)
+        self.assertNotIn("api.beatapi.io", agents)
+        self.assertNotIn("BEATAPI_API_KEY", agents)
+        self.assertFalse((ROOT / "modules/beatapi-video-mcp/skills/beatapi-video-mcp/SKILL.md").is_file())
+        self.assertEqual(policy.API_BASE, "https://codex.anhlaptrinh.vn/v1")
+        self.assertEqual(policy.CREATE_PATH, "/videos/tasks")
+        self.assertEqual(policy.STATUS_PATH, "/videos/tasks/{task_id}")
+        self.assertEqual(policy.QUOTE_PATH, "/videos/quote")
 
     def test_network_errors_are_not_retryable_creates(self):
         self.assertFalse(client._parse_error_retryable('{"error":{"code":"internal_error","retryable":false}}'))
         self.assertTrue(client._parse_error_retryable('{"error":{"code":"processing_failed","retryable":true}}'))
-        media = client.media_url_from_task(
-            {"output": {"media": [{"type": "video", "url": "https://media.beatapi.io/outputs/task/0.mp4"}]}}
-        )
-        self.assertEqual(media, "https://media.beatapi.io/outputs/task/0.mp4")
+        media = client.media_url_from_task({"output": {"url": "https://cdn.example.test/muse.mp4"}})
+        self.assertEqual(media, "https://cdn.example.test/muse.mp4")
 
     def test_helper_cli_blocks_without_api_key(self):
         env = os.environ.copy()
-        env.pop("BEATAPI_API_KEY", None)
+        env.pop("TOKEN_CODEX_API_KEY", None)
+        env.pop("OPENCLAW_STATE_DIR", None)
         import subprocess
 
         proc = subprocess.run(
@@ -160,6 +164,7 @@ class MuseVideoPolicyTests(unittest.TestCase):
             text=True,
             encoding="utf-8",
             env=env,
+            cwd=str(SCRIPTS),
             check=False,
         )
         self.assertEqual(proc.returncode, 2)

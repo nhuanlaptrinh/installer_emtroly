@@ -3380,7 +3380,7 @@ def main():
         if app_id_val == "beatapi-video-mcp":
             tk.Label(
                 frm,
-                text="BeatAPI API Key (lấy tại beatapi.io/dashboard/apikeys — bỏ trống giữ khóa đã lưu):",
+                text="Token Codex API Key (cùng khóa Chat/Code — bỏ trống dùng khóa đã kích hoạt):",
                 font=font_small_b,
                 bg=C_CARD,
                 fg=C_TEXT2,
@@ -3416,6 +3416,7 @@ def main():
                 "group_ids": ",".join(raw_groups),
             }
             if app_id_val == "beatapi-video-mcp" and beatapi_key_var.get().strip():
+                cfg_payload["token_codex_api_key"] = beatapi_key_var.get().strip()
                 cfg_payload["beatapi_api_key"] = beatapi_key_var.get().strip()
             fd, tmp_cfg = tempfile.mkstemp(prefix="emtroly-vid-tg-", suffix=".json")
             os.close(fd)

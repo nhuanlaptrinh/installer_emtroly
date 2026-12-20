@@ -10,15 +10,18 @@ from pathlib import Path
 from typing import Any
 
 
-API_BASE = "https://api.beatapi.io"
-CREATE_PATH = "/v1/videos/tasks"
-STATUS_PATH = "/v1/tasks/{task_id}"
+API_BASE = "https://codex.anhlaptrinh.vn/v1"
+CREATE_PATH = "/videos/tasks"
+QUOTE_PATH = "/videos/quote"
+MODELS_PATH = "/videos/models"
+STATUS_PATH = "/videos/tasks/{task_id}"
 MODEL = "muse-video-2"
 ASPECT_RATIO = "9:16"
 RESOLUTION = "720p"
 DEFAULT_DURATION = 15
 MIN_DURATION = 4
 MAX_DURATION = 30
+SUPPORTED_ASPECTS = ("16:9", "9:16", "1:1", "21:9", "4:3", "3:4")
 TRACK_FIRST_CHECK_SECONDS = 600
 TRACK_INTERVAL_SECONDS = 600
 MAX_RENDER_ATTEMPTS = 4
@@ -26,6 +29,7 @@ SCHEDULE_NO_TASK_CLOSE_SECONDS = 1200
 SHEET_TITLE = "Phòng Ban AI - Duyệt Video"
 SHEET_TAB = "aid_video"
 DEFAULT_CHANNEL_STATUS = "PA"
+API_KEY_ENV = "TOKEN_CODEX_API_KEY"
 
 PUBLISH_BOTH_PHRASES = (
     "dang luon video",
@@ -37,7 +41,7 @@ PUBLISH_BOTH_PHRASES = (
 )
 
 SECRET_RE = re.compile(
-    r"(?i)(bearer\s+)[A-Za-z0-9._\-]+|(BEATAPI_API_KEY\s*[=:]\s*)\S+"
+    r"(?i)(bearer\s+)[A-Za-z0-9._\-]+|((?:TOKEN_CODEX_API_KEY|BEATAPI_API_KEY)\s*[=:]\s*)\S+"
 )
 
 
@@ -71,28 +75,52 @@ def resolve_duration(requested: int | None, *, match_voice_length: bool = False,
     return {"ok": True, "duration": duration, "match_voice_length": bool(match_voice_length)}
 
 
+def resolve_aspect_ratio(requested: str | None) -> dict[str, Any]:
+    aspect = (requested or ASPECT_RATIO).strip()
+    if aspect not in SUPPORTED_ASPECTS:
+        return {
+            "ok": False,
+            "status": "BLOCKED",
+            "error": "Muse Video 2 chỉ nhận tỷ lệ " + ", ".join(SUPPORTED_ASPECTS) + ".",
+            "requested": aspect,
+        }
+    return {"ok": True, "aspect_ratio": aspect}
+
+
 def build_create_payload(
     prompt: str,
     *,
     duration: int | None = None,
     match_voice_length: bool = False,
     voice_seconds: int | None = None,
+    aspect_ratio: str | None = None,
     audio_prompt: str | None = None,
 ) -> dict[str, Any]:
     resolved = resolve_duration(duration, match_voice_length=match_voice_length, voice_seconds=voice_seconds)
     if not resolved.get("ok"):
         return resolved
+    aspect = resolve_aspect_ratio(aspect_ratio)
+    if not aspect.get("ok"):
+        return aspect
     payload = {
         "model": MODEL,
         "prompt": prompt,
-        "aspect_ratio": ASPECT_RATIO,
         "resolution": RESOLUTION,
+        "aspect_ratio": aspect["aspect_ratio"],
         "duration": resolved["duration"],
-        "generate_audio": True,
     }
     if audio_prompt:
-        payload["audio_prompt"] = audio_prompt
+        payload["prompt"] = prompt.rstrip() + " Âm thanh: " + audio_prompt.strip()
     return {"ok": True, "payload": payload}
+
+
+def build_quote_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "model": payload.get("model") or MODEL,
+        "resolution": payload.get("resolution") or RESOLUTION,
+        "aspect_ratio": payload.get("aspect_ratio") or ASPECT_RATIO,
+        "duration": payload.get("duration") or DEFAULT_DURATION,
+    }
 
 
 def default_visual_prompt(user_request: str, approved_dialogue: str = "") -> str:

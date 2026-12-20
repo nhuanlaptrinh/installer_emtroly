@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BeatAPI REST client for Muse Video 2. Reads BEATAPI_API_KEY from the environment only."""
+"""Token Codex REST client for Muse Video 2. Reads TOKEN_CODEX_API_KEY from the environment only."""
 
 from __future__ import annotations
 
@@ -15,10 +15,13 @@ import uuid
 
 from muse_video_policy import (
     API_BASE,
+    API_KEY_ENV,
     CREATE_PATH,
     MODEL,
+    QUOTE_PATH,
     STATUS_PATH,
     build_create_payload,
+    build_quote_payload,
     default_visual_prompt,
     redact_secrets,
     sha256_file,
@@ -32,10 +35,43 @@ class MuseVideoError(RuntimeError):
         self.retryable = retryable
 
 
+def _key_from_env_file(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    try:
+        lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        return ""
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        if name.strip() != API_KEY_ENV:
+            continue
+        key = value.strip().strip('"').strip("'")
+        if key.lower().startswith("bearer "):
+            key = key[7:].strip()
+        return key
+    return ""
+
+
 def read_api_key() -> str:
-    key = (os.environ.get("BEATAPI_API_KEY") or "").strip()
+    key = (os.environ.get(API_KEY_ENV) or "").strip()
+    if key.lower().startswith("bearer "):
+        key = key[7:].strip()
     if not key:
-        raise MuseVideoError("Thiếu BEATAPI_API_KEY trong biến bảo mật.", status="BLOCKED")
+        state_dir = (os.environ.get("OPENCLAW_STATE_DIR") or "").strip()
+        candidates = []
+        if state_dir:
+            candidates.append(Path(state_dir) / ".env")
+        candidates.append(Path.cwd() / ".env")
+        for candidate in candidates:
+            key = _key_from_env_file(candidate)
+            if key:
+                break
+    if not key:
+        raise MuseVideoError("Thiếu TOKEN_CODEX_API_KEY trong biến bảo mật.", status="BLOCKED")
     return key
 
 
@@ -54,11 +90,17 @@ def _parse_error_retryable(raw: str) -> bool:
     return False
 
 
-def _request(method: str, path: str, *, body: dict[str, Any] | None = None, idempotency_key: str | None = None) -> dict[str, Any]:
-    headers = {
-        "Authorization": f"Bearer {read_api_key()}",
-        "Accept": "application/json",
-    }
+def _request(
+    method: str,
+    path: str,
+    *,
+    body: dict[str, Any] | None = None,
+    idempotency_key: str | None = None,
+    require_key: bool = True,
+) -> dict[str, Any]:
+    headers = {"Accept": "application/json"}
+    if require_key:
+        headers["Authorization"] = f"Bearer {read_api_key()}"
     data = None
     if body is not None:
         headers["Content-Type"] = "application/json"
@@ -72,23 +114,26 @@ def _request(method: str, path: str, *, body: dict[str, Any] | None = None, idem
     except HTTPError as exc:
         detail = redact_secrets(exc.read().decode("utf-8", errors="replace")[:500])
         raise MuseVideoError(
-            f"BeatAPI HTTP {exc.code}: {detail}",
+            f"Token Codex HTTP {exc.code}: {detail}",
             status="BLOCKED",
             retryable=_parse_error_retryable(detail),
         ) from None
     except URLError as exc:
-        raise MuseVideoError(f"Không kết nối được BeatAPI: {exc.reason}", status="BLOCKED", retryable=False) from None
+        raise MuseVideoError(f"Không kết nối được Token Codex: {exc.reason}", status="BLOCKED", retryable=False) from None
     try:
         parsed = json.loads(raw) if raw else {}
     except json.JSONDecodeError:
-        raise MuseVideoError("BeatAPI trả về dữ liệu không phải JSON.", status="BLOCKED") from None
+        raise MuseVideoError("Token Codex trả về dữ liệu không phải JSON.", status="BLOCKED") from None
     if not isinstance(parsed, dict):
-        raise MuseVideoError("BeatAPI trả về JSON không hợp lệ.", status="BLOCKED")
+        raise MuseVideoError("Token Codex trả về JSON không hợp lệ.", status="BLOCKED")
     return parsed
 
 
 def media_url_from_task(task: dict[str, Any]) -> str:
     output = task.get("output") if isinstance(task.get("output"), dict) else {}
+    url = str(output.get("url") or "")
+    if url.startswith(("http://", "https://")):
+        return url
     media = output.get("media")
     if isinstance(media, list):
         for item in media:
@@ -96,8 +141,21 @@ def media_url_from_task(task: dict[str, Any]) -> str:
                 return str(item["url"])
             if isinstance(item, str) and item.startswith(("http://", "https://")):
                 return item
-    url = str(output.get("url") or "")
-    return url if url.startswith(("http://", "https://")) else ""
+    return ""
+
+
+def quote_task(payload: dict[str, Any]) -> dict[str, Any]:
+    response = _request("POST", QUOTE_PATH, body=build_quote_payload(payload))
+    return {
+        "ok": True,
+        "model": response.get("model") or MODEL,
+        "duration": response.get("duration"),
+        "resolution": response.get("resolution"),
+        "aspect_ratio": response.get("aspect_ratio"),
+        "video_credits": response.get("video_credits"),
+        "estimated_vnd": response.get("estimated_vnd"),
+        "auto_refund_on_failure": bool(response.get("auto_refund_on_failure")),
+    }
 
 
 def create_task(
@@ -106,6 +164,7 @@ def create_task(
     duration: int | None = None,
     match_voice_length: bool = False,
     voice_seconds: int | None = None,
+    aspect_ratio: str | None = None,
     audio_prompt: str | None = None,
     idempotency_key: str | None = None,
 ) -> dict[str, Any]:
@@ -114,6 +173,7 @@ def create_task(
         duration=duration,
         match_voice_length=match_voice_length,
         voice_seconds=voice_seconds,
+        aspect_ratio=aspect_ratio,
         audio_prompt=audio_prompt,
     )
     if not built.get("ok"):
@@ -121,15 +181,17 @@ def create_task(
     payload = built["payload"]
     if payload.get("model") != MODEL:
         raise MuseVideoError("Chỉ được gọi model muse-video-2.", status="BLOCKED")
+    quote = quote_task(payload)
     response = _request("POST", CREATE_PATH, body=payload, idempotency_key=idempotency_key or str(uuid.uuid4()))
     data = response.get("data") if isinstance(response.get("data"), dict) else response
     task_id = str(data.get("id") or data.get("task_id") or "").strip()
     if not task_id:
-        raise MuseVideoError("BeatAPI không trả mã task.", status="BLOCKED")
+        raise MuseVideoError("Token Codex không trả mã task.", status="BLOCKED")
     return {
         "ok": True,
         "task_id": task_id,
         "payload": payload,
+        "quote": quote,
         "raw": {"id": task_id, "status": data.get("status"), "poll_after_seconds": data.get("poll_after_seconds")},
     }
 
@@ -183,7 +245,7 @@ def _print(payload: dict[str, Any]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Muse Video 2 REST helper. Reads BEATAPI_API_KEY from the environment.")
+    parser = argparse.ArgumentParser(description="Muse Video 2 REST helper. Reads TOKEN_CODEX_API_KEY from the environment.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     create = sub.add_parser("create")
@@ -191,10 +253,15 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--user-request", default="")
     create.add_argument("--approved-dialogue", default="")
     create.add_argument("--duration", type=int)
+    create.add_argument("--aspect-ratio", default="")
     create.add_argument("--match-voice-length", action="store_true")
     create.add_argument("--voice-seconds", type=int)
     create.add_argument("--audio-prompt")
     create.add_argument("--idempotency-key")
+
+    quote = sub.add_parser("quote")
+    quote.add_argument("--duration", type=int)
+    quote.add_argument("--aspect-ratio", default="")
 
     status = sub.add_parser("status")
     status.add_argument("--task-id", required=True)
@@ -214,10 +281,17 @@ def main(argv: list[str] | None = None) -> int:
                 duration=args.duration,
                 match_voice_length=args.match_voice_length,
                 voice_seconds=args.voice_seconds,
+                aspect_ratio=args.aspect_ratio or None,
                 audio_prompt=args.audio_prompt,
                 idempotency_key=args.idempotency_key,
             )
             _print(result)
+            return 0
+        if args.command == "quote":
+            built = build_create_payload("quote", duration=args.duration, aspect_ratio=args.aspect_ratio or None)
+            if not built.get("ok"):
+                raise MuseVideoError(str(built.get("error") or "Không tạo được báo giá."), status="BLOCKED")
+            _print(quote_task(built["payload"]))
             return 0
         if args.command == "status":
             _print(get_task(args.task_id))
