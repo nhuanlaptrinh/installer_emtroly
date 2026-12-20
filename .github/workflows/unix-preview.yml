@@ -47,7 +47,7 @@ jobs:
       - name: Run isolated tests
         run: |
           python3 -m unittest discover -s unix-installer -p 'test_*.py'
-          python3 -m unittest discover -s native -p test_install_unix_cli.py
+          python3 -m unittest discover -s native -p 'test_*.py'
 
       - name: Run OpenClaw and Zalo integration with fake credentials
         if: inputs.live_test

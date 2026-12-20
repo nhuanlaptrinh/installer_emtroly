@@ -12,6 +12,8 @@ class StagingTests(unittest.TestCase):
             destination = Path(temporary).resolve() / "payload"
             self.assertGreater(stage_payload.stage(source, destination), 100)
             self.assertTrue((destination / "native/install_unix_cli.py").is_file())
+            self.assertTrue((destination / "native/user-gateway.cjs").is_file())
+            self.assertTrue((destination / "native/user_gateway_unix.py").is_file())
             self.assertTrue((destination / "native/skills/telegram-zalo-owner-login/SKILL.md").is_file())
             self.assertTrue((destination / "native/skills/fanpage-auto-reply-windows/SKILL.md").is_file())
             self.assertFalse((destination / "native/skills/finance-nhuan-nhi-report-bot").exists())

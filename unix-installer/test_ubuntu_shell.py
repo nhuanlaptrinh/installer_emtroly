@@ -40,12 +40,12 @@ class UbuntuShellTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("--check", result.stdout)
 
-    def test_missing_systemd_fails_before_python_or_apt(self):
+    def test_missing_systemd_warns_and_continues_to_python(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             marker = root / "python-called"
             programs = {"id": "echo 1000", "uname": "echo Linux", "systemctl": "exit 1",
-                        "python3": 'touch "$MARKER"'}
+                        "python3": 'touch "$MARKER"; exit 1'}
             for name, body in programs.items():
                 path = root / name
                 path.write_text("#!/bin/sh\n" + body + "\n")
@@ -54,8 +54,8 @@ class UbuntuShellTests(unittest.TestCase):
             result = subprocess.run(["/bin/bash", str(SCRIPT), "--check"], env=environment,
                                     capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("systemd user service", result.stderr)
-            self.assertFalse(marker.exists())
+            self.assertIn("process người dùng", result.stderr)
+            self.assertTrue(marker.exists())
 
     def test_missing_python_does_not_run_apt_noninteractively(self):
         with tempfile.TemporaryDirectory() as temporary:

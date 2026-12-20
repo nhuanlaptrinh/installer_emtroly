@@ -20,6 +20,8 @@ def stage(source, destination):
     names = [item.decode("utf-8") for item in output.split(b"\0") if item]
     for extra in (
         "native/install_unix_cli.py",
+        "native/user-gateway.cjs",
+        "native/user_gateway_unix.py",
         "native/apply_skill_pack.py",
         "profiles/customer-skill-packs.json",
         "profiles/zalo-addons.json",

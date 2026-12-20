@@ -44,12 +44,8 @@ def preflight(interactive, *, require_user_service=True):
         raise RuntimeError("Không chạy bằng root hoặc sudo; hãy đăng nhập bằng tài khoản người dùng thường.")
     if interactive and (not sys.stdin.isatty() or not sys.stdout.isatty()):
         raise RuntimeError("Cần terminal tương tác để nhập thông tin an toàn.")
-    if sys_name == "Linux" and require_user_service:
-        try:
-            service.check_linux_user_service()
-        except RuntimeError:
-            raise RuntimeError("Không có systemd user service. Đăng nhập SSH trực tiếp bằng user thường; "
-                               "kiểm tra 'systemctl --user status'.") from None
+    if sys_name == "Linux" and require_user_service and not service.linux_user_service_available():
+        print("Không có systemd --user; Gateway sẽ chạy bằng process người dùng giống Windows.", flush=True)
 
 
 def bootstrap_python():
@@ -161,9 +157,12 @@ def main(argv=None):
             require_user_service=require_user_service,
         )
         if args.check:
-            print("Điều kiện user/systemd đạt. Chưa tải môi trường hoặc kiểm tra Telegram/provider.")
-            if platform.system() == "Linux" and not service.ensure_linux_linger():
-                print("Cảnh báo: chưa bật systemd linger. Cài đặt vẫn chạy được, nhưng bot có thể tắt khi thoát SSH. Hãy dùng: sudo loginctl enable-linger $USER")
+            if platform.system() == "Linux" and not service.linux_user_service_available():
+                print("Điều kiện user đạt. systemd --user không có; Gateway sẽ chạy bằng process người dùng. Chưa tải môi trường hoặc kiểm tra Telegram/provider.")
+            else:
+                print("Điều kiện user/systemd đạt. Chưa tải môi trường hoặc kiểm tra Telegram/provider.")
+                if platform.system() == "Linux" and not service.ensure_linux_linger():
+                    print("Cảnh báo: chưa bật systemd linger. Cài đặt vẫn chạy được, nhưng bot có thể tắt khi thoát SSH. Hãy dùng: sudo loginctl enable-linger $USER")
             return 0
         if args.uninstall:
             res = uninstaller.uninstall_instance(args.uninstall)

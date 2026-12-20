@@ -239,7 +239,7 @@ def read_installer_version(source: Path) -> str:
         for line in manifest.read_text(encoding="utf-8", errors="ignore").splitlines():
             if line.startswith("installer_version="):
                 return line.split("=", 1)[1].strip()
-    return "2026.12.20.4"
+    return "2026.12.20.5"
 
 
 def _open_path_in_os(target: Path) -> None:
@@ -2687,7 +2687,11 @@ def main():
 
             _set_bento_badge("gw", "Đang chạy" if gw_up else "Chưa chạy", "ok" if gw_up else "warn")
             dash_card_vars["gw"]["desc"].set(
-                f"Gateway lắng nghe tại cổng {port_v} (systemd --user)." if gw_up else f"Không kết nối được cổng {port_v}. Bấm Khởi động lại hoặc Tự sửa bằng Codex."
+                (
+                    f"Gateway lắng nghe tại cổng {port_v} ("
+                    + ("process người dùng" if (inst_root and (Path(inst_root) / "user-gateway.cjs").is_file()) else "systemd --user")
+                    + ")."
+                ) if gw_up else f"Không kết nối được cổng {port_v}. Bấm Khởi động lại hoặc Tự sửa bằng Codex."
             )
             _set_bento_badge("tg", "Đã bật" if tg_ok else "Tùy chọn", "ok" if tg_ok else "idle")
             dash_card_vars["tg"]["desc"].set(
@@ -2731,11 +2735,17 @@ def main():
         env_g["OPENCLAW_STATE_DIR"] = str(inst_root)
         env_g["OPENCLAW_CONFIG_PATH"] = str(inst_root / "openclaw.json")
         try:
-            restarted = subprocess.run([str(node_bin), str(entry_js), "gateway", "restart"], env=env_g, capture_output=True, text=True, timeout=45)
-            if restarted.returncode != 0:
-                started = subprocess.run([str(node_bin), str(entry_js), "gateway", "start"], env=env_g, capture_output=True, text=True, timeout=45)
-                if started.returncode != 0:
-                    raise RuntimeError((started.stderr or restarted.stderr or "Gateway restart failed").strip())
+            helper = Path(inst_root) / "user_gateway_unix.py"
+            if helper.is_file() and (Path(inst_root) / "user-gateway.cjs").is_file():
+                restarted = subprocess.run([sys.executable, str(helper), "restart"], env=env_g, capture_output=True, text=True, timeout=90)
+                if restarted.returncode != 0:
+                    raise RuntimeError((restarted.stderr or "Gateway restart failed").strip())
+            else:
+                restarted = subprocess.run([str(node_bin), str(entry_js), "gateway", "restart"], env=env_g, capture_output=True, text=True, timeout=45)
+                if restarted.returncode != 0:
+                    started = subprocess.run([str(node_bin), str(entry_js), "gateway", "start"], env=env_g, capture_output=True, text=True, timeout=45)
+                    if started.returncode != 0:
+                        raise RuntimeError((started.stderr or restarted.stderr or "Gateway restart failed").strip())
             health = subprocess.run([str(node_bin), str(entry_js), "gateway", "health", "--json"], env=env_g, capture_output=True, text=True, timeout=30)
             refresh_unix_dashboard()
             if health.returncode == 0:
@@ -3713,7 +3723,7 @@ def main():
                     service.check_linux_user_service()
                     lines.append("✓ systemd --user: Sẵn sàng")
                 except Exception:
-                    lines.append("✕ systemd --user: Chưa hoạt động (không chạy bằng sudo)")
+                    lines.append("⚠ systemd --user: Không có; Gateway sẽ chạy bằng process người dùng giống Windows")
             for host_name in ("codex.anhlaptrinh.vn", "api.telegram.org", "github.com"):
                 try:
                     with socket.create_connection((host_name, 443), timeout=3):

@@ -151,9 +151,11 @@ def install(values, source, progress=lambda message: None, *, _notify_telegram: 
 
     check_disk_space(home)
     if platform.system() == "Linux" and not oc_ver_existing:
-        service.check_linux_user_service()
-        if not service.ensure_linux_linger():
-            progress("Cảnh báo: chưa bật được systemd linger. Bot vẫn được cài cho phiên hiện tại; để chạy 24/7 hãy dùng: sudo loginctl enable-linger $USER")
+        if service.linux_user_service_available():
+            if not service.ensure_linux_linger():
+                progress("Cảnh báo: chưa bật được systemd linger. Bot vẫn được cài cho phiên hiện tại; để chạy 24/7 hãy dùng: sudo loginctl enable-linger $USER")
+        else:
+            progress("Không có systemd --user; Gateway sẽ chạy bằng process người dùng giống Windows.")
     has_telegram = bool(values_checked.get("telegram_token"))
     progress("Đang kiểm tra Telegram và nhà cung cấp AI..." if has_telegram else "Đang kiểm tra nhà cung cấp AI (Telegram tùy chọn: bỏ qua)...")
     if not oc_ver_existing and has_telegram:

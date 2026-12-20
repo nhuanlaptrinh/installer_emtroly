@@ -135,7 +135,8 @@ class UnixCodexSetupTests(unittest.TestCase):
                 raise AssertionError("inspect must not be called when enable_zalo=False")
             return "{}"
 
-        with patch.object(service, "ensure_linux_linger", return_value=True), \
+        with patch.object(service, "linux_user_service_available", return_value=True), \
+                patch.object(service, "ensure_linux_linger", return_value=True), \
                 patch.object(service, "_run", side_effect=run):
             health = service.install_and_verify("node", "cli", {}, 19789, enable_zalo=False)
         self.assertTrue(health["ok"])
