@@ -3303,13 +3303,7 @@ def main():
         if act_type == "zalo-plugin":
             ir = find_installed_instance_root(_current_store_member())
             return bool(ir and (ir / "workspace/skills/telegram-zalo-owner-login/SKILL.md").is_file())
-        if act_type == "video-factory":
-            ir = find_installed_instance_root(_current_store_member())
-            if ir and (ir / "video-factory/make_reel.py").is_file():
-                return True
-            if (Path.home() / ".local/share/installer_emtroly/apps/video-factory-ai/video-factory/make_reel.py").is_file():
-                return True
-        if app_item.get("id") in ("higgsfield-video-mcp", "beatapi-video-mcp"):
+        if app_item.get("id") == "beatapi-video-mcp":
             ir = find_installed_instance_root(_current_store_member())
             if ir and (ir / f"module-state/{app_item.get('id')}.json").is_file():
                 return True
@@ -3332,12 +3326,7 @@ def main():
             return
 
         inst_root = find_installed_instance_root(_current_store_member())
-        tg_rel = {
-            "mc-video": "phongbanai-video/telegram.json",
-            "openmontage-video": "openmontage-video/telegram.json",
-            "higgsfield-video-mcp": "higgsfield-video-mcp/telegram.json",
-            "beatapi-video-mcp": "beatapi-video-mcp/telegram.json",
-        }.get(app_id_val, "openmontage-video/telegram.json")
+        tg_rel = "beatapi-video-mcp/telegram.json"
         saved_tg = {}
         if inst_root and (inst_root / tg_rel).is_file():
             try:
@@ -3352,7 +3341,7 @@ def main():
         dlg.grab_set()
         dlg.geometry("620x485" if app_id_val == "beatapi-video-mcp" else "620x420")
 
-        default_mode = "separate_bot" if app_id_val in ("higgsfield-video-mcp", "beatapi-video-mcp") else "existing_bot"
+        default_mode = "separate_bot"
         mode_var = tk.StringVar(value=str(saved_tg.get("mode") or default_mode))
         tok_var = tk.StringVar(value="")
         beatapi_key_var = tk.StringVar(value="")
@@ -3504,20 +3493,8 @@ def main():
 
     def invoke_store_app(app_item, installed, force_reinstall=False, configure_telegram=False):
         act_type = (app_item.get("action_type") or "coming_soon").strip().lower()
-        if app_item.get("id") in ("mc-video", "openmontage-video", "higgsfield-video-mcp", "beatapi-video-mcp") and (
-            app_item.get("id") in ("higgsfield-video-mcp", "beatapi-video-mcp") or configure_telegram or not installed or force_reinstall
-        ):
+        if app_item.get("id") == "beatapi-video-mcp":
             open_video_app_telegram_dialog(app_item, installed, force_reinstall=force_reinstall)
-            return
-        if act_type == "video-factory":
-            vf_gui = source / "modules/video-factory-member/installer/app_gui.py"
-            if vf_gui.is_file():
-                py_p = _resolve_unix_store_python()
-                env_vf = _build_unix_store_env(str(vf_gui.parent))
-                cmd_vf = python_exec.command(vf_gui) if (py_p == [sys.executable] and getattr(sys, "frozen", False)) else [*py_p, str(vf_gui)]
-                subprocess.Popen(cmd_vf, cwd=str(vf_gui.parent), env=env_vf)
-            else:
-                open_store_env_editor(app_item)
             return
         if act_type == "skill-pack":
             pid = (app_item.get("skill_pack_id") or app_item.get("id") or "").strip()
@@ -3560,9 +3537,6 @@ def main():
             is_open_only = False
             if installed and force_reinstall:
                 extra = ["--update"]
-            elif installed and not force_reinstall and app_id in ("openmontage-video", "mc-video"):
-                extra = ["--open-only"]
-                is_open_only = True
             else:
                 extra = []
             py_p = _resolve_unix_store_python()

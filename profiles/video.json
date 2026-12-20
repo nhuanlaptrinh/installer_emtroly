@@ -1,7 +1,9 @@
 {
   "id": "video",
   "version": "1.0.0",
-  "description": "Basic assistant plus member video workflow skills",
+  "description": "Basic assistant plus Muse Video AI",
   "extends": "basic-assistant-full",
-  "modules": ["video-factory-member"]
+  "modules": [
+    "beatapi-video-mcp"
+  ]
 }

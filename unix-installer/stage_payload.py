@@ -18,6 +18,14 @@ def stage(source, destination):
                                       "zalo/configure-zalo.py", "zalo/install-windows-reply-mention.py",
                                       "zalo/run_zalo_addons.py", "zalo/emtroly_zalo_suite"])
     names = [item.decode("utf-8") for item in output.split(b"\0") if item]
+    retired_module_prefixes = (
+        "modules/video-factory-member/",
+        "modules/mc-video/",
+        "modules/openmontage-video/",
+        "modules/blender-video/",
+        "modules/higgsfield-video-mcp/",
+    )
+    names = [name for name in names if not name.startswith(retired_module_prefixes)]
     for extra in (
         "native/install_unix_cli.py",
         "native/user-gateway.cjs",

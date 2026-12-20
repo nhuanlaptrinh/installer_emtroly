@@ -65,8 +65,8 @@ class TelegramTests(unittest.TestCase):
                 r_core = telegram.send_owner_install_notice(target_type="emtroly", home=home)
                 r_app = telegram.send_owner_install_notice(
                     target_type="app",
-                    app_id="openmontage-video",
-                    app_name="Video Đồ Họa Studio",
+                    app_id="beatapi-video-mcp",
+                    app_name="Muse Video AI",
                     home=home,
                 )
 
@@ -75,7 +75,7 @@ class TelegramTests(unittest.TestCase):
             self.assertTrue(r_app["sent"])
             self.assertEqual([c[2]["chat_id"] for c in sent], ["123456789", "987654321", "123456789", "987654321"])
             self.assertIn("Em Trợ Lý (Bot Của Sếp) đã cài xong, xin mời sử dụng!", sent[0][2]["text"])
-            self.assertIn('Ứng dụng "Video Đồ Họa Studio" trong Kho ứng dụng đã cài xong, xin mời sử dụng!', sent[2][2]["text"])
+            self.assertIn('Ứng dụng "Muse Video AI" trong Kho ứng dụng đã cài xong, xin mời sử dụng!', sent[2][2]["text"])
 
             with patch.object(telegram, "api", side_effect=RuntimeError(f"boom {tok}")):
                 r_err = telegram.send_owner_install_notice(target_type="emtroly", home=home)

@@ -168,7 +168,7 @@ class PureUnitTests(unittest.TestCase):
                 "$fpEnv0 = Get-EmTroLyAppEnvState -AppOrId $fanpageApp\n"
                 "if ($fpEnv0.EnvPath -notmatch 'Apps\\\\fanpage-auto-reply\\\\\\.env$') { throw ('bad-fanpage-env-path:' + $fpEnv0.EnvPath) }\n"
                 "if ([string]$fpEnv0.Slots[0].KeyName -cne 'META_ACCESS_TOKEN' -or [string]$fpEnv0.Slots[1].KeyName -cne 'AI_REPLY_API_KEY') { throw 'bad-fanpage-slots' }\n"
-                "# Pre-install Video Factory stores keys + Base URLs in AppData fallback without creating openclaw dir\n"
+                "# Generic AppData env slots still persist without creating openclaw dir\n"
                 "$vf0 = Get-EmTroLyAppEnvState -AppOrId 'video-factory-ai'\n"
                 "if ($vf0.EnvPath -notmatch 'Apps\\\\video-factory-ai\\\\\\.env$') { throw ('bad-vf-preinstall-path:' + $vf0.EnvPath) }\n"
                 "$savedVf = Save-EmTroLyAppEnvSlots -AppOrId 'video-factory-ai' -Slots @(\n"
@@ -692,7 +692,7 @@ class PureUnitTests(unittest.TestCase):
                 "}\n"
                 "$r1 = Send-EmTroLyTelegramOwnerNotice -TargetType 'emtroly'\n"
                 "if (-not $r1.Sent -or $r1.SentCount -ne 2 -or $r1.OwnerCount -ne 2) { throw ('r1-failed:' + ($r1 | ConvertTo-Json -Compress)) }\n"
-                "$r2 = Send-EmTroLyTelegramOwnerNotice -TargetType 'app' -AppId 'mc-video' -AppName 'Video Người Dẫn AI'\n"
+                "$r2 = Send-EmTroLyTelegramOwnerNotice -TargetType 'app' -AppId 'beatapi-video-mcp' -AppName 'Muse Video AI'\n"
                 "if (-not $r2.Sent -or $r2.SentCount -ne 2) { throw 'r2-failed' }\n"
                 "$r3 = Send-EmTroLyTelegramOwnerNotice -TargetType 'app' -AppId 'social-auto-publisher' -IsUpdate\n"
                 "if (-not $r3.Sent -or $r3.SentCount -ne 2) { throw 'r3-failed' }\n"
@@ -706,7 +706,7 @@ class PureUnitTests(unittest.TestCase):
                 "if ($global:sentCalls.Count -ne 6) { throw ('unexpected-call-count:' + $global:sentCalls.Count) }\n"
                 "if ($global:sentCalls[0].ChatId -ne '111222333' -or $global:sentCalls[1].ChatId -ne '444555666') { throw 'wrong-owner-filter' }\n"
                 "if ($global:sentCalls[0].Text -notmatch 'Em Trợ Lý \\(Trợ Lý VIP\\) đã cài xong, xin mời sử dụng!') { throw ('bad-r1-text:' + $global:sentCalls[0].Text) }\n"
-                "if ($global:sentCalls[2].Text -notmatch 'Video Người Dẫn AI.*đã cài xong, xin mời sử dụng!') { throw ('bad-r2-text:' + $global:sentCalls[2].Text) }\n"
+                "if ($global:sentCalls[2].Text -notmatch 'Muse Video AI.*đã cài xong, xin mời sử dụng!') { throw ('bad-r2-text:' + $global:sentCalls[2].Text) }\n"
                 "if ($global:sentCalls[4].Text -notmatch 'Đăng Bài Đa Kênh.*đã cập nhật xong, xin mời sử dụng!') { throw ('bad-r3-text:' + $global:sentCalls[4].Text) }\n"
                 "Write-Output 'TG_OWNER_NOTICE_OK'\n",
                 env=env,
@@ -3149,9 +3149,11 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
     def test_video_factory_store_allows_install_before_emtroly(self):
         wizard_txt = (ROOT / "windows-installer/wizard.ps1").read_text(encoding="utf-8")
         self.assertNotIn("Hãy cài Em Trợ Lý trước khi cài Xưởng Video AI.", wizard_txt)
+        self.assertIn("modules\\beatapi-video-mcp\\installer\\install-beatapi-mcp.ps1", wizard_txt)
+        self.assertNotIn("modules\\video-factory-member\\installer", wizard_txt)
 
         helpers = ROOT / "windows-installer/wizard-helpers.ps1"
-        with tempfile.TemporaryDirectory(prefix="emtroly-vf-store-") as td:
+        with tempfile.TemporaryDirectory(prefix="emtroly-muse-store-") as td:
             home = Path(td) / "home"
             local = Path(td) / "local"
             home.mkdir()
@@ -3160,29 +3162,22 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
                 **os.environ,
                 "USERPROFILE": str(home),
                 "LOCALAPPDATA": str(local),
-                "EMTROLY_VIDEO_STANDALONE_DIR": "",
             }
             res = run_ps(
                 f'. ([ScriptBlock]::Create([IO.File]::ReadAllText("{helpers}", [Text.Encoding]::UTF8)))\n'
                 "$ErrorActionPreference = 'Stop'\n"
-                "$loc0 = Get-EmTroLyVideoFactoryLocations\n"
-                "if ($loc0.OpenClawInstalled -or $loc0.Installed) { throw 'expected-clean-preinstall' }\n"
-                "if ($loc0.TargetStateDir -notmatch 'Apps\\\\video-factory-ai$') { throw ('unexpected-target:' + $loc0.TargetStateDir) }\n"
-                "$saVf = Join-Path $loc0.StandaloneRoot 'video-factory'\n"
-                "New-Item -ItemType Directory -Force -Path $saVf | Out-Null\n"
-                "[IO.File]::WriteAllText((Join-Path $saVf 'make_reel.py'), '# ok')\n"
-                "$loc1 = Get-EmTroLyVideoFactoryLocations\n"
-                "if (-not $loc1.Installed -or $loc1.InstalledStateDir -cne $loc0.StandaloneRoot) { throw 'standalone-vf-not-detected' }\n"
                 f"$cat1 = Get-EmTroLyAppCatalog -PayloadRoot '{ROOT}'\n"
-                "$vfApp = @($cat1.Apps | Where-Object { $_.Id -eq 'video-factory-ai' })[0]\n"
-                "if (-not $vfApp -or -not $vfApp.Installed) { throw 'catalog-did-not-mark-standalone-vf-installed' }\n"
-                "$envState = Get-EmTroLyAppEnvState -AppOrId 'video-factory-ai'\n"
-                "if ($envState.EnvPath -notmatch 'Apps\\\\video-factory-ai\\\\video-factory\\\\\\.env$') { throw ('bad-sa-env-path:' + $envState.EnvPath) }\n"
-                "Write-Output 'VIDEO_FACTORY_STANDALONE_STORE_OK'\n",
+                "$media = @($cat1.Apps | Where-Object { $_.Category -eq 'media' })\n"
+                "if ($media.Count -ne 1 -or [string]$media[0].Id -cne 'beatapi-video-mcp') { throw ('unexpected-media-apps:' + (($media | ForEach-Object { $_.Id }) -join ',')) }\n"
+                "$old = @($cat1.Apps | Where-Object { $_.Id -in @('video-factory-ai','mc-video','openmontage-video','blender-video','higgsfield-video-mcp') })\n"
+                "if ($old.Count -ne 0) { throw 'retired-video-apps-still-in-catalog' }\n"
+                "$muse = @($cat1.Apps | Where-Object { $_.Id -eq 'beatapi-video-mcp' })[0]\n"
+                "if (-not $muse -or [string]$muse.Name -cne 'Muse Video AI') { throw 'missing-muse-video-app' }\n"
+                "Write-Output 'MUSE_VIDEO_STORE_OK'\n",
                 env=env,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            self.assertIn("VIDEO_FACTORY_STANDALONE_STORE_OK", res.stdout)
+            self.assertIn("MUSE_VIDEO_STORE_OK", res.stdout)
 
     @unittest.skipUnless(SHELL and os.name == "nt", "Requires Windows PowerShell")
     def test_video_factory_store_view_log_shortcut_and_redacted_auto_open_on_error(self):
@@ -3196,7 +3191,7 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
             secret_tok = "1234567890:AAHSecretBotTokenInVideoLog998877"
             secret_key = "sk-secretVideoKeyInLog1234567890"
             probe = f"""
-$vfApp = [pscustomobject]@{{ Id = 'video-factory-ai'; Name = 'Xưởng Video AI'; Installed = $false }}
+$vfApp = [pscustomobject]@{{ Id = 'beatapi-video-mcp'; Name = 'Muse Video AI'; Installed = $false }}
 Show-StoreVideoConfig $vfApp
 if (-not $storeVideoViewLogBtn -or -not $storeVideoViewLogTopBtn -or -not $storeVideoLogPanel -or -not $storeVideoLogBox) {{
   throw 'missing-video-log-controls'

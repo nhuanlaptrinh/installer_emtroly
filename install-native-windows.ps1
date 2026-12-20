@@ -648,9 +648,9 @@ $agentInstructions = Join-Path $workspace 'AGENTS.md'
 $videoApprovalBlock = @'
 <!-- emtroly-video-script-approval:start -->
 ## Quy tắc bắt buộc khi tạo video & vận hành ứng dụng bằng AI Ngữ Cảnh (Duyệt đúng 1 lần — Không bắt từ khóa cứng)
-- **Hiểu ngữ cảnh tự nhiên bằng AI cho TẤT CẢ ứng dụng trong Em Trợ Lý** (Video Ngắn AI, Video Người Dẫn AI, Video Đồ Họa Studio, Đăng Bài Đa Kênh, Kết Nối Zalo Cá Nhân, Tạo Ảnh AI, Giọng Đọc TTS, Tài Liệu DOCX/PDF, Fanpage):
+- **Hiểu ngữ cảnh tự nhiên bằng AI cho TẤT CẢ ứng dụng trong Em Trợ Lý** (Muse Video AI, Đăng Bài Đa Kênh, Kết Nối Zalo Cá Nhân, Tạo Ảnh AI, Giọng Đọc TTS, Tài Liệu DOCX/PDF, Fanpage):
   1. **Không bắt bẻ từ khóa cứng**: Tự hiểu mọi cách diễn đạt tự nhiên tiếng Việt, từ viết tắt (`a` = anh, `e` = em, `ko` = không, `dc` = được, `triển`, `chốt`, `quất luôn`, `ổn áp`...), tin nhắn gửi rời nhiều câu liên tiếp (ảnh/tệp gửi trước + yêu cầu gửi sau), và tin nhắn Reply trích dẫn.
-  2. **Lượt 1 (Xem nháp 1 lần)**: Với yêu cầu tạo video mới hoặc lên bài đăng, chỉ lên kịch bản/bản nháp (`--draft-only` / `--draft` / `--plan-only`) và gửi người dùng duyệt **đúng 1 lần** trước (chưa sinh ảnh/render/đăng thật).
+  2. **Lượt 1 (Xem nháp 1 lần)**: Với yêu cầu tạo video Muse Video AI hoặc lên bài đăng, chỉ lên kịch bản/bản nháp và gửi người dùng duyệt **đúng 1 lần** trước (chưa tạo video/đăng thật). Giữ nguyên lời thoại, dữ kiện và caption đã duyệt. Đọc `skills/beatapi-video-mcp/SKILL.md` khi tạo video.
   3. **Lượt 2 & Gộp ý thông minh (`Sửa + Duyệt làm luôn` trong 1 lượt)**: Khi người dùng đồng ý tự nhiên (VD: *“A duyệt nhé”*, *“Ổn đó làm thôi em”*) thì truyền `--approved` và chạy trọn gói đến khi giao xong MP4/kết quả mà **không hỏi lần 2**. Đặc biệt, nếu người dùng **vừa góp ý chỉnh nhẹ vừa bảo làm/xuất luôn trong cùng 1 câu** (VD: *“Rút gọn câu 2 chút rồi xuất video luôn cho anh”*), tự áp dụng chỉnh sửa đó và chạy thẳng ra kết quả cuối cùng luôn, không bắt duyệt lại!
   4. **Hồ sơ Ngữ cảnh Chung (`unified-app-context.json`) & Chuyển đổi ứng dụng**: Trước khi xử lý câu ngắn (*“A duyệt nhé”*, *“Xong chưa?”*, *“Gửi lại giúp anh”*, *“Chuyển sang app khác làm đi”*), đọc `unified-app-context.json` trong thư mục state OpenClaw để kế thừa trọn vẹn chủ đề, kịch bản và ảnh/video vừa gửi giữa các ứng dụng.
   5. **Không bao giờ im lặng (`Zero Silent Drop`)**: Chỉ trả về `NO_REPLY` duy nhất sau khi đã gửi thành công tệp/tin nhắn qua công cụ `message` (đã nhận `messageId`). Tuyệt đối cấm trả về `NO_REPLY` trống không khi người dùng đang hỏi hoặc giao việc mà chưa nhận được phản hồi!
@@ -658,12 +658,7 @@ $videoApprovalBlock = @'
   7. **Mặc định dùng `cau-hinh-alt-codex` khi cài đặt/cấu hình Codex Extension & chống tràn context**: Mọi thao tác cài đặt, đổi model, tạo isolated `CODEX_HOME` hoặc xử lý lỗi tràn ngữ cảnh Codex (`[400] input_too_large` / `context_length_exceeded`) bắt buộc đọc `skills/cau-hinh-alt-codex/SKILL.md` và chạy `scripts/apply_codex_context_guard.py --preset universal` (khóa `model_context_window = 272000`, `model_auto_compact_token_limit = 180000`, `tool_output_token_limit = 10000`, `project_doc_max_bytes = 65536` ở đầu `config.toml`).
   8. **Tạo ảnh AI bằng Codex**: Luôn dùng công cụ `image_generate` với model `openai/cx/gpt-image-2` qua `https://codex.anhlaptrinh.vn/v1` và credential `customer`. Không yêu cầu OpenAI OAuth/đăng nhập Settings → Models → OpenAI; khi lỗi xác thực, kiểm tra mapping endpoint/credential Codex và báo lỗi cụ thể.
   9. **Bảng Tên Viết Tắt Ứng Dụng Qua Telegram (Gõ thẳng đầu câu hoặc thêm dấu `/` đều hiểu ngay)**:
-     - `musevideo` / `beatapi` → **Muse Video 2 (BeatAPI MCP)** (`skills/beatapi-video-mcp/SKILL.md`)
-     - `higgsfield` / `hfvideo` → **Higgsfield Video MCP** (`skills/higgsfield-video-mcp/SKILL.md`)
-     - `mcvideo` / `vdmc` / `mc` / `nguoidan` → **Video Người Dẫn AI** (`skills/mc-video/SKILL.md`)
-     - `videodohoa` / `vdh` / `dohoa` / `omvideo` → **Video Đồ Họa Studio** (`skills/openmontage-video/SKILL.md`)
-     - `videongan` / `vdn` / `vnai` / `xuongvideo` → **Video Ngắn AI** (`skills/tao-video-reel/SKILL.md` — kích hoạt ngay Lượt 1 `--draft-only` với nội dung phía sau từ viết tắt!)
-     - `blendervideo` / `vdblender` / `blender` → **Blender Video** (`skills/blender-video/SKILL.md`)
+     - `musevideo` / `beatapi` / `videongan` / `vdn` → **Muse Video AI** (`skills/beatapi-video-mcp/SKILL.md`). Mọi yêu cầu tạo video mặc định dùng Muse Video AI.
      - `dangbai` / `dbdk` → **Đăng Bài Đa Kênh** (`skills/core-social-publishing/SKILL.md`)
      - `zaloqr` / `zalostatus` / `zalopair` → **Kết Nối Zalo Cá Nhân** (`telegram_zalo_login_qr` / kiểm tra Zalo)
      - `fanpage` / `cskh` → **Chăm Sóc Fanpage AI & CSKH** (`skills/core-social-messaging/SKILL.md`)
@@ -685,32 +680,6 @@ if ($existingAgents -match '(?s)<!-- emtroly-video-script-approval:start -->.*?<
 [IO.File]::WriteAllText($agentInstructions, $updatedAgents, [Text.UTF8Encoding]::new($false))
 $reference = 'Read CUSTOMER_PROFILE.md and follow the assistant name, audience, addressing and response style.'
 if (-not (Test-Path $agentInstructions) -or -not (Select-String -Path $agentInstructions -SimpleMatch $reference -Quiet)) { Add-Content -Path $agentInstructions -Value "`n$reference" -Encoding UTF8 }
-$adoptScript = Join-Path $PSScriptRoot 'modules\video-factory-member\installer\adopt_standalone.py'
-if ((Test-Path -LiteralPath $adoptScript -PathType Leaf) -and $verifiedPythonExe) {
-  $prevAdoptEap = $ErrorActionPreference
-  try {
-    $ErrorActionPreference = 'Continue'
-    $adoptOut = (& $verifiedPythonExe -X utf8 $adoptScript --openclaw-root $root 2>$null | Out-String)
-    if ($LASTEXITCODE -eq 0 -and $adoptOut -match 'ADOPTED_STANDALONE_VIDEO_FACTORY') {
-      Write-NativeInstallStatus 'Đã tự động kết nối Xưởng Video AI cài trước đó vào Em Trợ Lý…'
-      $adoptedMeta = Join-Path $root 'video-factory\config\telegram.json'
-      if (Test-Path -LiteralPath $adoptedMeta -PathType Leaf) {
-        $mObj = Get-Content -LiteralPath $adoptedMeta -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($mObj -and [string]$mObj.mode -eq 'separate_bot') {
-          $approvalsSep = @{
-            version = 1
-            defaults = @{ security='allowlist'; ask='on-miss'; askFallback='deny'; autoAllowSkills=$false }
-            agents = @{
-              main = @{ security='full'; ask='off'; askFallback='full'; autoAllowSkills=$true; allowlist=@() }
-              'video-creator' = @{ security='full'; ask='off'; askFallback='full'; autoAllowSkills=$true; allowlist=@() }
-            }
-          } | ConvertTo-Json -Depth 8 -Compress
-          $approvalsSep | & $primaryNodeExe $cliEntry approvals set --stdin --json *> $null
-        }
-      }
-    }
-  } catch { } finally { $ErrorActionPreference = $prevAdoptEap }
-}
 Invoke-OpenClaw config validate --json
 if ($LASTEXITCODE -ne 0) { throw 'OpenClaw configuration is invalid.' }
 Invoke-OpenClaw skills check
