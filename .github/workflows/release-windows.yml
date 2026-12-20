@@ -361,10 +361,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --latest=false \
-            --title "installer_emtroly ${{ steps.version.outputs.version }}" \
-            --generate-notes 2>/dev/null || true
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; keeping it and uploading assets."
+            gh release edit "$GITHUB_REF_NAME" --title "installer_emtroly ${{ steps.version.outputs.version }}"
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --latest=false \
+              --title "installer_emtroly ${{ steps.version.outputs.version }}" \
+              --generate-notes
+          fi
           gh release upload "$GITHUB_REF_NAME" --clobber \
             emtroly.exe \
             emtroly.exe.sha256 \
@@ -377,7 +382,10 @@ jobs:
             release-assets/codex-extension-*.vsix \
             release-assets/codex-extension-*.vsix.sha256 \
             MANIFEST.txt
-          gh release edit "$GITHUB_REF_NAME" --latest
+          if ! gh release edit "$GITHUB_REF_NAME" --latest; then
+            release_id="$(gh release view "$GITHUB_REF_NAME" --json databaseId --jq .databaseId)"
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" -f make_latest=true
+          fi
 
       - name: Attach immutable EmTroLy-Setup.exe to latest release if missing
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
