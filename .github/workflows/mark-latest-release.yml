@@ -1,0 +1,42 @@
+name: Mark Latest Installer Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mark-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Mark the manifest release as latest when its installer is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '\r' < MANIFEST.txt | sed -n 's/^installer_version=//p' | head -n 1)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "Invalid installer_version in MANIFEST.txt: $version" >&2
+            exit 1
+          fi
+          tag="v$version"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag is not published yet."
+            exit 0
+          fi
+          assets="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if ! grep -qx 'emtroly.exe' <<< "$assets" || ! grep -qx 'EmTroLy-Setup.exe' <<< "$assets"; then
+            echo "Release $tag is missing emtroly.exe or EmTroLy-Setup.exe."
+            exit 0
+          fi
+          if ! gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --latest; then
+            release_id="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)"
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" -f make_latest=true
+          fi
+          echo "Marked $tag as the latest release."
