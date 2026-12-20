@@ -165,25 +165,6 @@
     "schedule-task-cron",
     "shared-watchdog-center"
   ],
-  "video-factory-member": [
-    "core-video-production",
-    "xuong-video-ai-pro",
-    "video-clone-ytb",
-    "tao-video-chia-se-loi-ich-alt",
-    "video-transcript-facebook",
-    "video-to-website",
-    "video-to-fanpage-alt-sheet",
-    "transcript-centered-video-render"
-  ],
-  "mc-video": [
-    "mc-video"
-  ],
-  "openmontage-video": [
-    "openmontage-video"
-  ],
-  "higgsfield-video-mcp": [
-    "higgsfield-video-mcp"
-  ],
   "beatapi-video-mcp": [
     "beatapi-video-mcp"
   ],

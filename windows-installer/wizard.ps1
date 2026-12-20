@@ -2047,7 +2047,7 @@ $xamlText = @'
                     <PasswordBox x:Name="StoreVideoApiKeyBox" Style="{StaticResource ModernPassword}" ToolTip="Có thể nhập lại để thay khóa đang dùng"/>
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
-                    <CheckBox x:Name="StoreVideoCoreCheck" Content="Cài lõi Xưởng Video AI" IsChecked="True" IsEnabled="False" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A"/>
+                    <CheckBox x:Name="StoreVideoCoreCheck" Content="Cài lõi Muse Video AI" IsChecked="True" IsEnabled="False" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A"/>
                     <TextBlock Text="Bắt buộc để dùng tính năng sản xuất video." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
                   </StackPanel>
                 </Grid>
@@ -2085,9 +2085,9 @@ $xamlText = @'
                   </StackPanel>
                 </Expander>
                 <DockPanel Margin="0,14,0,0">
-                  <Button x:Name="StoreAppConfigInstallBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Cài Xưởng Video AI" Height="38" Padding="18,0" FontSize="12.5"/>
+                  <Button x:Name="StoreAppConfigInstallBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Cài Muse Video AI" Height="38" Padding="18,0" FontSize="12.5"/>
                   <Button x:Name="StoreVideoEnvKeysBtn" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="API Key &amp; URL (.env)" Height="38" Padding="14,0" FontSize="12" Margin="0,0,8,0"/>
-                  <Button x:Name="StoreVideoViewLogBtn" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Xem log" Height="38" Padding="14,0" FontSize="12" Margin="0,0,8,0" ToolTip="Mở nhanh nhật ký cài đặt &amp; chẩn đoán lỗi Xưởng Video AI"/>
+                  <Button x:Name="StoreVideoViewLogBtn" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Xem log" Height="38" Padding="14,0" FontSize="12" Margin="0,0,8,0" ToolTip="Mở nhanh nhật ký cài đặt &amp; chẩn đoán lỗi Muse Video AI"/>
                   <Button x:Name="StoreVideoOpenStudioBtn" DockPanel.Dock="Right" Style="{StaticResource SoftAccentBtn}" Content="Mở Xưởng Video" Height="38" Padding="14,0" FontSize="12" Margin="0,0,8,0" Visibility="Collapsed"/>
                   <TextBlock Text="Thông tin nhạy cảm chỉ được truyền cho bộ cài cục bộ và không ghi vào catalog." FontSize="11" Foreground="#64748B" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </DockPanel>
@@ -2099,7 +2099,7 @@ $xamlText = @'
                         <Button x:Name="StoreVideoOpenLogFileBtn" Style="{StaticResource SecondaryBtn}" Content="Mở file .log" Height="26" Padding="10,0" FontSize="11" Margin="0,0,6,0"/>
                         <Button x:Name="StoreVideoHideLogBtn" Style="{StaticResource SecondaryBtn}" Content="Ẩn" Height="26" Padding="8,0" FontSize="11"/>
                       </StackPanel>
-                      <TextBlock Text="Nhật ký cài đặt Xưởng Video AI (đã tự động ẩn Token &amp; API Key)" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      <TextBlock Text="Nhật ký cài đặt Muse Video AI (đã tự động ẩn Token &amp; API Key)" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </DockPanel>
                     <TextBox x:Name="StoreVideoLogBox" Height="185" TextWrapping="Wrap" FontSize="11.5" Background="#020617" Foreground="#E2E8F0" BorderBrush="#1E293B" BorderThickness="1" Padding="10,8"/>
                   </StackPanel>
@@ -3459,40 +3459,7 @@ function Update-StoreVideoModeState {
 }
 
 function Open-StoreVideoStudio([string]$AppIdOverride = '') {
-  $activeId = if ($AppIdOverride) { $AppIdOverride } elseif ($script:storeConfigApp -and $script:storeConfigApp.Id) { [string]$script:storeConfigApp.Id } else { 'video-factory-ai' }
-  $psExe = Join-Path $PSHOME 'powershell.exe'
-  if ($activeId -in @('mc-video', 'openmontage-video')) {
-    $relPs1 = if ($activeId -eq 'mc-video') { 'modules\mc-video\installer\install-mc-video.ps1' } else { 'modules\openmontage-video\installer\install-openmontage-video.ps1' }
-    $scriptFile = Join-Path $PayloadRoot $relPs1
-    if (-not (Test-Path -LiteralPath $scriptFile -PathType Leaf)) {
-      Show-Error "Không tìm thấy tệp khởi chạy giao diện: $relPs1"
-      return
-    }
-    $prevPath = $env:Path
-    try {
-      $env:Path = Get-EmTroLyToolchainExpandedPath
-      Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $scriptFile, '-OpenOnly') -WindowStyle Hidden | Out-Null
-    } catch {
-      Show-Error "Không thể mở giao diện ứng dụng: $($_.Exception.Message)"
-    } finally {
-      $env:Path = $prevPath
-    }
-    return
-  }
-  $launcher = Join-Path $PayloadRoot 'modules\video-factory-member\launch-video-factory.ps1'
-  if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
-    Show-Error 'Không tìm thấy trình khởi chạy Xưởng Video AI trong gói ứng dụng.'
-    return
-  }
-  $prevPath = $env:Path
-  try {
-    $env:Path = Get-EmTroLyToolchainExpandedPath
-    Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $launcher, '-Page', 'production') -WindowStyle Hidden | Out-Null
-  } catch {
-    Show-Error "Không thể mở Xưởng Video AI: $($_.Exception.Message)"
-  } finally {
-    $env:Path = $prevPath
-  }
+  Show-Info 'Muse Video AI tạo video qua Bot Telegram riêng, không có xưởng dựng cục bộ.' 'Muse Video AI'
 }
 
 function Clear-StoreVideoConfig {
@@ -3873,13 +3840,13 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
   if (-not $storeAppConfigPanel) { return }
   $script:storeConfigApp = $App
   $script:storeConfigForceUpdate = [bool]$ForceReinstall
-  $appId = if ($App -and $App.Id) { [string]$App.Id } else { 'video-factory-ai' }
-  $appTitle = if ($App -and $App.Name) { [string]$App.Name } else { 'Xưởng Video AI' }
+  $appId = if ($App -and $App.Id) { [string]$App.Id } else { 'beatapi-video-mcp' }
+  $appTitle = if ($App -and $App.Name) { [string]$App.Name } else { 'Muse Video AI' }
   $st = Get-EmTroLyInstalledState
   $vfLoc = Get-EmTroLyVideoFactoryLocations -InstalledState $st
-  $videoInstalled = if ($appId -eq 'video-factory-ai') { [bool]($App.Installed -or $vfLoc.Installed) } else { [bool]$App.Installed }
+  $videoInstalled = [bool]$App.Installed
   Clear-StoreVideoConfig
-  if ($appId -in @('higgsfield-video-mcp', 'beatapi-video-mcp')) { Set-StoreVideoMode 'separate_bot' }
+  if ($appId -eq 'beatapi-video-mcp') { Set-StoreVideoMode 'separate_bot' }
 
   $activeReadDir = if ($vfLoc.InstalledStateDir) { [string]$vfLoc.InstalledStateDir } elseif ($st -and $st.Root) { [string]$st.Root } else { '' }
   $tgCfgRel = switch ($appId) {
@@ -3928,7 +3895,7 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
     $storeVideoCoreCheck.Content = "Cài lõi $appTitle"
   }
   if ($storeVideoChannelsExpander) {
-    $storeVideoChannelsExpander.Visibility = if ($appId -eq 'video-factory-ai') { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $storeVideoChannelsExpander.Visibility = [System.Windows.Visibility]::Collapsed
   }
   if ($storeVideoApiKeyLabel) {
     $storeVideoApiKeyLabel.Text = switch ($appId) {
@@ -3938,7 +3905,7 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
     }
   }
   if ($storeVideoApiKeyBox) {
-    $storeVideoApiKeyBox.IsEnabled = ($appId -ne 'higgsfield-video-mcp')
+    $storeVideoApiKeyBox.IsEnabled = $true
     if ([string]::IsNullOrWhiteSpace($storeVideoApiKeyBox.Password)) {
       if ($appId -eq 'beatapi-video-mcp') {
         try {
@@ -3969,7 +3936,7 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
       'openmontage-video' { 'Mở Studio Web' }
       default             { 'Mở Xưởng Video' }
     }
-    $storeVideoOpenStudioBtn.Visibility = if ($videoInstalled -and $appId -notin @('higgsfield-video-mcp', 'beatapi-video-mcp')) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $storeVideoOpenStudioBtn.Visibility = [System.Windows.Visibility]::Collapsed
   }
   $storeAppConfigStatusText.Text = if ($videoInstalled) {
     "Đã cài $appTitle. Chỉnh Bot / Owner ID / Group ID bên dưới (hoặc để trống để mặc định theo Em Trợ Lý) rồi bấm 'Lưu cấu hình & cập nhật'."
@@ -3987,7 +3954,7 @@ function Show-StoreVideoConfig($App, [switch]$ForceReinstall) {
 }
 
 function Get-StoreVideoInstallConfig {
-  $appId = if ($script:storeConfigApp -and $script:storeConfigApp.Id) { [string]$script:storeConfigApp.Id } else { 'video-factory-ai' }
+  $appId = if ($script:storeConfigApp -and $script:storeConfigApp.Id) { [string]$script:storeConfigApp.Id } else { 'beatapi-video-mcp' }
   $mode = Get-StoreVideoComboTag $storeVideoModeBox
   $token = if ($storeVideoTokenBox) { $storeVideoTokenBox.Password.Trim() } else { '' }
   $stNow = Get-EmTroLyInstalledState
@@ -4027,7 +3994,7 @@ function Get-StoreVideoInstallConfig {
     default                { 'telegram-video.token' }
   }
   $hasExistingSepTok = ($targetStateDir -and (Test-Path -LiteralPath (Join-Path $targetStateDir $tokFileName) -PathType Leaf))
-  if ($ocReady -and $mode -eq 'separate_bot' -and [string]::IsNullOrWhiteSpace($token) -and -not $hasExistingSepTok -and $appId -notin @('higgsfield-video-mcp', 'beatapi-video-mcp')) {
+  if ($ocReady -and $mode -eq 'separate_bot' -and [string]::IsNullOrWhiteSpace($token) -and -not $hasExistingSepTok -and $appId -ne 'beatapi-video-mcp') {
     # Automatically fall back to Em Trợ Lý's bot when Bot Token is omitted
     $mode = 'existing_bot'
   }
@@ -4170,7 +4137,7 @@ function Get-StoreVideoBestLogText {
       }
     }
   } catch { }
-  return "Chưa có nhật ký cài đặt nào được ghi nhận trên máy này.`r`nKhi anh/chị bấm 'Cài Xưởng Video AI' hoặc 'Lưu cấu hình & cập nhật', toàn bộ tiến trình và chi tiết lỗi sẽ tự động hiển thị trực tiếp tại đây."
+  return "Chưa có nhật ký cài đặt nào được ghi nhận trên máy này.`r`nKhi anh/chị bấm 'Cài Muse Video AI' hoặc 'Lưu cấu hình & cập nhật', toàn bộ tiến trình và chi tiết lỗi sẽ tự động hiển thị trực tiếp tại đây."
 }
 
 function Show-StoreVideoLogPanel([switch]$ForceShow) {
@@ -4267,7 +4234,7 @@ function Complete-StoreVideoInstall([bool]$Ok, [string]$ErrorMessage = '', [bool
   if ($storeAppConfigCloseBtn) { $storeAppConfigCloseBtn.IsEnabled = $true }
   $storeAppConfigProgressBar.Visibility = [System.Windows.Visibility]::Collapsed
   if ($Ok) {
-    $doneAppTitle = if ($script:storeConfigApp -and $script:storeConfigApp.Name) { [string]$script:storeConfigApp.Name } else { 'Xưởng Video AI' }
+    $doneAppTitle = if ($script:storeConfigApp -and $script:storeConfigApp.Name) { [string]$script:storeConfigApp.Name } else { 'Muse Video AI' }
     Append-StoreVideoInstallLog "[$(Get-Date -Format 'HH:mm:ss')] ✓ Hoàn tất cài đặt / cập nhật $doneAppTitle."
     $storeAppConfigStatusText.Foreground = New-Brush '#047857'
     if ($Standalone) {
@@ -4365,7 +4332,7 @@ function Read-StoreVideoInstallOutput {
     if ($proc.HasExited -and $script:storeInstallStdoutClosed -and $script:storeInstallStderrClosed) {
       $result = $script:storeInstallResult
       $script:storeInstallResult = $null
-      $isScriptVideoApp = ($script:storeConfigApp -and ([string]$script:storeConfigApp.Id -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp')))
+      $isScriptVideoApp = ($script:storeConfigApp -and ([string]$script:storeConfigApp.Id -eq 'beatapi-video-mcp'))
       $ok = if ($isScriptVideoApp) { ($proc.ExitCode -eq 0) } else { ($result -and [bool]$result.ok -and $proc.ExitCode -eq 0) }
       $isStandalone = [bool]($result -and $result.PSObject.Properties['standalone'] -and $result.standalone)
       $errText = if ($result -and $result.PSObject.Properties['error'] -and $result.error) {
@@ -4391,8 +4358,8 @@ function Start-StoreVideoInstall {
   try { $cfg = Get-StoreVideoInstallConfig } catch { Show-Error $_.Exception.Message; return }
   $cfgPath = ''
   try {
-    $appId = if ($cfg.app_id) { [string]$cfg.app_id } else { 'video-factory-ai' }
-    $appTitle = if ($script:storeConfigApp -and $script:storeConfigApp.Name) { [string]$script:storeConfigApp.Name } else { 'Xưởng Video AI' }
+    $appId = if ($cfg.app_id) { [string]$cfg.app_id } else { 'beatapi-video-mcp' }
+    $appTitle = if ($script:storeConfigApp -and $script:storeConfigApp.Name) { [string]$script:storeConfigApp.Name } else { 'Muse Video AI' }
     $st = Get-EmTroLyInstalledState
     $vfLoc = Get-EmTroLyVideoFactoryLocations -InstalledState $st
     $targetStateDir = [string]$vfLoc.TargetStateDir
@@ -4413,14 +4380,8 @@ function Start-StoreVideoInstall {
     $quote = { param([string]$v) '"' + $v.Replace('"', '\"') + '"' }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
 
-    if ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp', 'blender-video')) {
-      $relPs1 = switch ($appId) {
-        'mc-video' { 'modules\mc-video\installer\install-mc-video.ps1' }
-        'openmontage-video' { 'modules\openmontage-video\installer\install-openmontage-video.ps1' }
-        'higgsfield-video-mcp' { 'modules\higgsfield-video-mcp\installer\install-higgsfield-mcp.ps1' }
-        'beatapi-video-mcp' { 'modules\beatapi-video-mcp\installer\install-beatapi-mcp.ps1' }
-        'blender-video' { 'modules\blender-video\installer\install-blender-video.ps1' }
-      }
+    if ($appId -eq 'beatapi-video-mcp') {
+      $relPs1 = 'modules\beatapi-video-mcp\installer\install-beatapi-mcp.ps1'
       $scriptPs1 = Join-Path $PayloadRoot $relPs1
       if (-not (Test-Path -LiteralPath $scriptPs1 -PathType Leaf)) { throw "Không tìm thấy bộ cài $appTitle ($relPs1)." }
       $psi.FileName = (Join-Path $PSHOME 'powershell.exe')
@@ -4437,23 +4398,7 @@ function Start-StoreVideoInstall {
       $psi.Arguments = $psArgs
       $psi.WorkingDirectory = (Split-Path -Parent $scriptPs1)
     } else {
-      $installerDir = Join-Path $PayloadRoot 'modules\video-factory-member\installer'
-      $cliPath = Join-Path $installerDir 'install_cli.py'
-      $wrapperPs1 = Join-Path $installerDir 'run-store-install.ps1'
-      if (-not (Test-Path -LiteralPath $cliPath -PathType Leaf)) { throw 'Không tìm thấy bộ cài Xưởng Video AI trong gói ứng dụng.' }
-      $python = Resolve-StoreVideoPython
-      if ($python) {
-        $psi.FileName = [string]$python.File
-        $psi.Arguments = [string]$python.Prefix + '-X utf8 ' + (& $quote $cliPath) + ' --config ' + (& $quote $cfgPath) + ' --state-dir ' + (& $quote $targetStateDir) + ' --log-file ' + (& $quote $logFilePath)
-        Append-StoreVideoInstallLog "Python sử dụng: $($python.File)" -WriteDisk
-      } elseif (Test-Path -LiteralPath $wrapperPs1 -PathType Leaf) {
-        $psi.FileName = (Join-Path $PSHOME 'powershell.exe')
-        $psi.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + (& $quote $wrapperPs1) + ' -ConfigPath ' + (& $quote $cfgPath) + ' -StateDir ' + (& $quote $targetStateDir) + ' -PayloadRoot ' + (& $quote $PayloadRoot) + ' -LogFile ' + (& $quote $logFilePath)
-        Append-StoreVideoInstallLog 'Đang khởi chạy trình nạp Python tự động (run-store-install.ps1)...' -WriteDisk
-      } else {
-        throw 'Không tìm thấy Python trên máy. Hãy cài Python 3.12 rồi thử lại.'
-      }
-      $psi.WorkingDirectory = $installerDir
+      throw "Ứng dụng video '$appId' không còn trong Kho. Hãy dùng Muse Video AI."
     }
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
@@ -4483,7 +4428,7 @@ function Start-StoreVideoInstall {
       $script:storeInstallTimer.Add_Tick({ Read-StoreVideoInstallOutput })
     }
     $storeAppConfigProgressBar.Visibility = [System.Windows.Visibility]::Visible
-    $storeAppConfigProgressBar.IsIndeterminate = ($appId -in @('mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp', 'blender-video'))
+    $storeAppConfigProgressBar.IsIndeterminate = ($appId -eq 'beatapi-video-mcp')
     $storeAppConfigProgressBar.Value = 5
     $storeAppConfigStatusText.Foreground = New-Brush '#2563EB'
     $storeAppConfigStatusText.Text = "Đang khởi động cài đặt / cấu hình $appTitle..."
@@ -6455,7 +6400,7 @@ function Invoke-StoreAppAction($App, [switch]$ForceReinstall) {
     return
   }
 
-  if ([string]$App.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp')) {
+  if ([string]$App.Id -eq 'beatapi-video-mcp') {
     Show-StoreVideoConfig $App -ForceReinstall:$ForceReinstall
     return
   }
@@ -6531,12 +6476,12 @@ function Invoke-StoreAppAction($App, [switch]$ForceReinstall) {
       Show-Info 'Một ứng dụng mở rộng đang được cài đặt/cập nhật. Vui lòng đợi ít giây rồi thử lại.' 'Đang xử lý'
       return
     }
-    $supportsGitHubUpdate = ([string]$App.Id -in @('mc-video', 'openmontage-video', 'social-auto-publisher', 'fanpage-auto-reply')) -or (-not [string]::IsNullOrWhiteSpace([string]$App.UpdateSourceRepo))
+    $supportsGitHubUpdate = ([string]$App.Id -in @('social-auto-publisher', 'fanpage-auto-reply')) -or (-not [string]::IsNullOrWhiteSpace([string]$App.UpdateSourceRepo))
     if ([string]$App.Id -eq 'fanpage-auto-reply' -and $App.Installed -and -not $ForceReinstall) {
       Show-StoreAppEnvEditor $App
       return
     }
-    $isOpenOnly = ([string]$App.Id -in @('openmontage-video') -and $App.Installed -and -not $ForceReinstall)
+    $isOpenOnly = $false
     $psExe = Join-Path $PSHOME 'powershell.exe'
     $scriptArgs = @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $scriptPath)
     if ($supportsGitHubUpdate -and $ForceReinstall) {
@@ -6565,11 +6510,7 @@ function Invoke-StoreAppAction($App, [switch]$ForceReinstall) {
     $appIdSnap = [string]$App.Id
     $appObjSnap = $App
     $script:storeScriptRunning = $true
-    $footerHintText.Text = if ($appIdSnap -eq 'mc-video') {
-      "⟳ Đang $actionText $appNameSnap & bộ khẩu hình Ditto (lần đầu tải ~2.2 GB model khẩu hình, vui lòng giữ kết nối mạng)..."
-    } else {
-      "⟳ Đang $actionText $appNameSnap (tự động cấu hình môi trường & nạp Gateway)..."
-    }
+    $footerHintText.Text = "⟳ Đang $actionText $appNameSnap (tự động cấu hình môi trường & nạp Gateway)..."
     Start-AsyncUiTask -Params @{
       PsExe        = $psExe
       ScriptArgs   = $scriptArgs
@@ -6855,26 +6796,9 @@ function Update-StoreView([switch]$SkipReload) {
     $actPanel.Margin = New-Object System.Windows.Thickness(0, 10, 0, 0)
 
     if ($app.Installed) {
-      if ([string]$app.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video')) {
-        $studioBtn = New-Object System.Windows.Controls.Button
-        $studioBtn.Style = $window.FindResource('SecondaryBtn')
-        $studioBtn.Content = switch ([string]$app.Id) {
-          'mc-video'          { 'Mở Bàn Dựng' }
-          'openmontage-video' { 'Mở Studio' }
-          default             { 'Mở Xưởng' }
-        }
-        $studioBtn.Height = 30
-        $studioBtn.Padding = New-Object System.Windows.Thickness(12, 0, 12, 0)
-        $studioBtn.FontSize = 12
-        $studioBtn.Margin = New-Object System.Windows.Thickness(0, 0, 6, 4)
-        $studioBtn.ToolTip = 'Mở giao diện dựng video trực tiếp trên máy'
-        $studioBtn.Tag = [string]$app.Id
-        $studioBtn.Add_Click({ param($s, $e) Open-StoreVideoStudio ([string]$s.Tag) })
-        [void]$actPanel.Children.Add($studioBtn)
-      }
       $openBtn = New-Object System.Windows.Controls.Button
       $openBtn.Style = $window.FindResource('SecondaryBtn')
-      $openBtn.Content = if ([string]$app.Id -in @('video-factory-ai', 'mc-video', 'openmontage-video', 'higgsfield-video-mcp', 'beatapi-video-mcp')) { 'Cấu hình' } elseif ($app.ActionType -eq 'skill-pack') { 'Xem kỹ năng' } else { 'Mở' }
+      $openBtn.Content = if ([string]$app.Id -eq 'beatapi-video-mcp') { 'Cấu hình' } elseif ($app.ActionType -eq 'skill-pack') { 'Xem kỹ năng' } else { 'Mở' }
       $openBtn.Height = 30
       $openBtn.Padding = New-Object System.Windows.Thickness(12, 0, 12, 0)
       $openBtn.FontSize = 12
@@ -6885,7 +6809,7 @@ function Update-StoreView([switch]$SkipReload) {
 
       $reBtn = New-Object System.Windows.Controls.Button
       $reBtn.Style = $window.FindResource('SoftAccentBtn')
-      $hasGitHubUpdate = ([string]$app.Id -in @('mc-video', 'openmontage-video')) -or (-not [string]::IsNullOrWhiteSpace([string]$app.UpdateSourceRepo))
+      $hasGitHubUpdate = -not [string]::IsNullOrWhiteSpace([string]$app.UpdateSourceRepo)
       $reBtn.Content = if ($app.ActionType -eq 'skill-pack') { '↻ Đồng bộ lại' } elseif ($hasGitHubUpdate) { 'Cập nhật từ GitHub' } else { 'Cập nhật' }
       $reBtn.Height = 30
       $reBtn.Padding = New-Object System.Windows.Thickness(10, 0, 10, 0)
@@ -8040,10 +7964,10 @@ if ($storeVideoEnvKeysBtn) {
   $storeVideoEnvKeysBtn.Add_Click({
     $targetApp = $script:storeConfigApp
     if (-not $targetApp -and $script:storeCatalogCache -and $script:storeCatalogCache.Apps) {
-      $targetApp = @($script:storeCatalogCache.Apps | Where-Object { [string]$_.Id -eq 'video-factory-ai' } | Select-Object -First 1)[0]
+      $targetApp = @($script:storeCatalogCache.Apps | Where-Object { [string]$_.Id -eq 'beatapi-video-mcp' } | Select-Object -First 1)[0]
     }
     if (-not $targetApp) {
-      $targetApp = [pscustomobject]@{ Id = 'video-factory-ai'; Name = 'Xưởng Video AI' }
+      $targetApp = [pscustomobject]@{ Id = 'beatapi-video-mcp'; Name = 'Muse Video AI' }
     }
     Show-StoreAppEnvEditor $targetApp
   })
@@ -8737,7 +8661,7 @@ $zaloSkillCatalogBtn.Add_Click({
   $syncGhZaloItem.Add_Click({ Sync-EmTroLySkillsFromGitHubUi })
   [void]$menu.Items.Add($syncGhZaloItem)
   $openSkillStoreItem = New-Object System.Windows.Controls.MenuItem
-  $openSkillStoreItem.Header = 'Mở Kho Skill Khách Hàng (93 kỹ năng)...'
+  $openSkillStoreItem.Header = 'Mở Kho Skill Khách Hàng (98 kỹ năng)...'
   $openSkillStoreItem.Add_Click({ Set-NavActive 'skills' })
   [void]$menu.Items.Add($openSkillStoreItem)
   [void]$menu.Items.Add((New-Object System.Windows.Controls.Separator))
