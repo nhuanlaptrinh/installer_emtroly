@@ -217,6 +217,15 @@ class RunnerTests(unittest.TestCase):
                 existing = user_home / "openclaw"
                 existing.mkdir()
                 (existing / "user-data.txt").write_text("do-not-overwrite", encoding="utf-8")
+            if mode == "incomplete-foreign":
+                existing = user_home / "openclaw"
+                existing.mkdir()
+                (existing / "openclaw.json").write_text("{}", encoding="utf-8")
+                (existing / "user-data.txt").write_text("do-not-overwrite", encoding="utf-8")
+            if mode == "external-dot-openclaw":
+                foreign = user_home / ".openclaw"
+                foreign.mkdir()
+                (foreign / "openclaw.json").write_text("{}", encoding="utf-8")
             clean_path = os.pathsep.join(
                 p
                 for p in os.environ.get("PATH", "").split(os.pathsep)
@@ -249,7 +258,7 @@ class RunnerTests(unittest.TestCase):
             self.assertNotIn(TOKEN, text)
             self.assertNotIn(API_KEY, text)
             self.assertFalse(secret_file.exists())
-            if mode == "existing-root":
+            if mode in {"existing-root", "incomplete-foreign"}:
                 self.assertEqual((user_home / "openclaw" / "user-data.txt").read_text(), "do-not-overwrite")
             notices_file = user_home / "telegram-notices.jsonl"
             notices = (
@@ -290,6 +299,18 @@ class RunnerTests(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertTrue(created)
         self.assertNotIn("Hoàn tất", text)
+
+    def test_incomplete_openclaw_with_foreign_file_never_reports_success(self):
+        code, text, created = self.execute("incomplete-foreign")
+        self.assertNotEqual(code, 0)
+        self.assertTrue(created)
+        self.assertNotIn("Hoàn tất", text)
+
+    def test_foreign_dot_openclaw_does_not_skip_emtroly_install(self):
+        code, text, created = self.execute("external-dot-openclaw")
+        self.assertEqual(code, 0, text)
+        self.assertTrue(created)
+        self.assertIn("Hoàn tất", text)
 
     def test_command_probe_failures_never_report_success(self):
         for mode in ("cli-conflict", "cli-path", "cli-version", "cli-status"):

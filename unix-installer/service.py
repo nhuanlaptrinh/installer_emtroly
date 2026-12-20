@@ -75,7 +75,8 @@ def _json(node, entry, env, arguments):
 def install_and_verify(node, entry, env, port, wait_seconds=90, enable_zalo=True, force_reinstall=False, has_telegram=True):
     if platform.system() == "Linux" and isinstance(env, dict):
         _populate_linux_user_bus_env(env)
-        ensure_linux_linger()
+        if not ensure_linux_linger():
+            raise RuntimeError("linux-linger-required")
     install_cmd = [node, entry, "gateway", "install"]
     if force_reinstall:
         install_cmd.append("--force")

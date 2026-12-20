@@ -16,8 +16,10 @@ class InstanceTests(unittest.TestCase):
             with patch.dict(os.environ, {"HOME": str(home)}):
                 root = instance.initialize(sample(), home, 18789)
                 self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o700)
-                for name in ("telegram.token", "member-provider.secret", "openclaw.json"):
-                    self.assertEqual(stat.S_IMODE((root / name).stat().st_mode), 0o600)
+                for name in ("telegram.token", "member-provider.secret", "openclaw.json", ".emtroly-installing.json"):
+                    self.assertTrue((root / name).is_file())
+                    if os.name != "nt":
+                        self.assertEqual(stat.S_IMODE((root / name).stat().st_mode), 0o600)
                 original = (root / "openclaw.json").read_bytes()
                 with self.assertRaises(FileExistsError):
                     instance.initialize(sample(), home, 18789)

@@ -735,7 +735,7 @@ requires_openai_auth = true
             (Test-Path -LiteralPath (Join-Path $root 'installer-instance.json') -PathType Leaf)
           if ($ocVerCheck -and $ocVerCheck.NeedsUpgrade -and $hasCompleteInstance) {
             $openClawUpgradeMode = $true
-          } elseif ($ocVerCheck -and $ocVerCheck.PSObject.Properties['IsHigherVersion'] -and $ocVerCheck.IsHigherVersion) {
+          } elseif ($ocVerCheck -and $ocVerCheck.PSObject.Properties['IsHigherVersion'] -and $ocVerCheck.IsHigherVersion -and $hasCompleteInstance) {
             $openClawSkipUpToDate = $true
           } elseif ($ocVerCheck -and $ocVerCheck.IsUpToDate -and $hasCompleteInstance) {
             if ($isModularRun) {
@@ -746,20 +746,11 @@ requires_openai_auth = true
           } elseif ($hasCompleteInstance) {
             $openClawSkipUpToDate = $true
           } else {
-            # Existing openclaw.json without EmTroLy instance metadata: keep intact rather than failing or overwriting
-            $openClawSkipUpToDate = $true
+            # openclaw.json without Em Tro Ly launchers is an incomplete install, never a successful skip.
+            throw 'incomplete-openclaw-state'
           }
         } elseif ((Test-Path -LiteralPath $root) -and @(Get-ChildItem -LiteralPath $root -Force -ErrorAction SilentlyContinue).Count -gt 0) {
           throw 'instance-exists'
-        }
-      } elseif ($ocVerCheck -and $ocVerCheck.PSObject.Properties['ExternalInstalled'] -and $ocVerCheck.ExternalInstalled) {
-        $hasForeignConfiguredState = (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.openclaw\openclaw.json') -PathType Leaf)
-        if ($hasForeignConfiguredState -or ($isModularRun -and [string]::IsNullOrWhiteSpace([string]$settings.telegram_token))) {
-          if ($ocVerCheck.NeedsUpgrade) {
-            $openClawUpgradeMode = $true
-          } else {
-            $openClawSkipUpToDate = $true
-          }
         }
       }
       if (-not $openClawUpgradeMode -and -not $openClawSkipUpToDate -and -not $openClawSyncExistingMode) {
@@ -1409,7 +1400,7 @@ requires_openai_auth = true
       $script:stage = 'zalo-verify'
       $verifyGatewayMsg = if ($zaloEnabled) { 'Đang kiểm tra Gateway và lệnh Zalo...' } else { 'Đang kiểm tra kết nối Gateway...' }
       Write-SafeStatus $verifyGatewayMsg
-      $maxVerifyTries = if ([string]::IsNullOrEmpty($env:TEST_MODE)) { 6 } else { 1 }
+      $maxVerifyTries = if ([string]::IsNullOrEmpty($env:TEST_MODE)) { 30 } else { 1 }
       $health = $null
       for ($hvTry = 1; $hvTry -le $maxVerifyTries; $hvTry++) {
         try {
@@ -1729,6 +1720,7 @@ requires_openai_auth = true
     'codex-cli-install-failed' = 'Chưa tải hoặc giải nén được công cụ Codex CLI. Hãy kiểm tra kết nối Internet và thử lại.'
     'invalid-component-selection' = 'Danh sách thành phần chọn cài đặt không hợp lệ.'
     'instance-exists' = 'Thư mục OpenClaw đã tồn tại; dữ liệu cũ được giữ nguyên.'
+    'incomplete-openclaw-state' = 'Thư mục OpenClaw đang cài dở hoặc lẫn dữ liệu khác. Bộ cài không báo thành công và không ghi đè. Hãy sao lưu dữ liệu cần giữ, dùng Reset cài lại từ đầu, rồi cài lại.'
     'insufficient-disk-space' = 'Ổ đĩa không đủ dung lượng trống để cài đặt an toàn (cần tối thiểu 2.5 GB cho trọn gói hoặc 1.2 GB nếu bỏ qua Antigravity). Hãy dọn bớt ổ cứng rồi thử lại.'
     'provider-unavailable' = 'Không kết nối được API. Hãy kiểm tra URL, khóa API và kết nối Internet.'
     'provider-model-unavailable' = 'Nhà cung cấp không công bố mô hình đã chọn tại /models.'

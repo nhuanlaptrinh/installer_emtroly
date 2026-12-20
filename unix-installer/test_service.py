@@ -26,7 +26,8 @@ class ServiceTests(unittest.TestCase):
             if "inspect" in command:
                 return json.dumps({"plugin": {"status": "loaded", "enabled": True, "toolNames": ["telegram_zalo_login_qr"]}, "commands": ["zaloqr", "zalostatus"]})
             return "{}"
-        with patch.object(service, "_run", side_effect=run):
+        with patch.object(service, "ensure_linux_linger", return_value=True), \
+                patch.object(service, "_run", side_effect=run):
             self.assertTrue(service.install_and_verify("node", "cli", {}, 18789)["ok"])
         self.assertEqual(calls[0][2:5], ["gateway", "install", "--port"])
         self.assertNotIn("--force", calls[0])
@@ -38,12 +39,20 @@ class ServiceTests(unittest.TestCase):
             if "inspect" in command:
                 return json.dumps({"plugin": {"status": "loaded"}, "commands": ["zaloqr"]})
             return "{}"
-        with patch.object(service, "_run", side_effect=run), self.assertRaises(RuntimeError):
+        with patch.object(service, "ensure_linux_linger", return_value=True), \
+                patch.object(service, "_run", side_effect=run), self.assertRaises(RuntimeError):
             service.install_and_verify("node", "cli", {}, 18789)
 
     def test_unhealthy_gateway_fails_without_reporting_success(self):
-        with patch.object(service, "_run", return_value="{}"), self.assertRaises(RuntimeError):
+        with patch.object(service, "ensure_linux_linger", return_value=True), \
+                patch.object(service, "_run", return_value="{}"), self.assertRaises(RuntimeError):
             service.install_and_verify("node", "cli", {}, 18789, wait_seconds=0)
+
+    def test_linux_linger_failure_blocks_gateway_install(self):
+        with patch.object(service.platform, "system", return_value="Linux"), \
+                patch.object(service, "ensure_linux_linger", return_value=False), \
+                self.assertRaisesRegex(RuntimeError, "linux-linger-required"):
+            service.install_and_verify("node", "cli", {}, 18789)
 
     def test_gateway_success_without_telegram_checks_zalouser_only(self):
         calls = []
@@ -54,7 +63,8 @@ class ServiceTests(unittest.TestCase):
             if "inspect" in command:
                 raise AssertionError("telegram-zalo-owner-login should not be inspected when Telegram is omitted")
             return "{}"
-        with patch.object(service, "_run", side_effect=run):
+        with patch.object(service, "ensure_linux_linger", return_value=True), \
+                patch.object(service, "_run", side_effect=run):
             self.assertTrue(service.install_and_verify("node", "cli", {}, 18789, enable_zalo=True, has_telegram=False)["ok"])
 
 

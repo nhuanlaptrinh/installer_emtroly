@@ -316,6 +316,9 @@ if ($UserInstall) {
   Optimize-NativeProcessPath
 }
 if (-not (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+  if ($UserInstall) {
+    throw 'Node.js download failed.'
+  }
   if (Get-Command winget -ErrorAction SilentlyContinue) {
     & winget install --id OpenJS.NodeJS.LTS --exact --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
     Optimize-NativeProcessPath

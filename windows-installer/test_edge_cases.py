@@ -2144,6 +2144,14 @@ class Step3CleanPcAndFailureUiTests(unittest.TestCase):
         heal_src = (ROOT / "windows-installer" / "auto-heal-codex.ps1").read_text(encoding="utf-8-sig")
         self.assertIn("$stdinPipeFailed", heal_src)
         self.assertIn("$stage = 'dependencies'", runner_src)
+        self.assertIn("incomplete-openclaw-state", runner_src)
+        self.assertIn("$maxVerifyTries = if ([string]::IsNullOrEmpty($env:TEST_MODE)) { 30 } else { 1 }", runner_src)
+        self.assertNotIn("Existing openclaw.json without EmTroLy instance metadata", runner_src)
+        native_user_node = (ROOT / "install-native-windows.ps1").read_text(encoding="utf-8-sig")
+        self.assertIn("if ($UserInstall) {\n    throw 'Node.js download failed.'", native_user_node.replace("\r\n", "\n"))
+        zalo_onboard = (ROOT / "zalo/onboard-zalouser-windows.ps1").read_text(encoding="utf-8-sig")
+        self.assertIn("Zalo mention patch failed.", zalo_onboard)
+        self.assertIn("Zalo addons installation failed.", zalo_onboard)
 
         if not sys.platform.startswith("win"):
             return

@@ -324,23 +324,29 @@ try {
   Set-ZaloInstallStage 'typing-check'
   & $pythonExe -X utf8 $typingCheck $pluginInfo.plugin.source $Root
   if ($LASTEXITCODE -ne 0) { throw 'Zalo typing check failed.' }
-  if (-not $Quick) {
-    $mentionInstaller = Join-Path $PSScriptRoot 'install-windows-reply-mention.py'
+  $mentionInstaller = Join-Path $PSScriptRoot 'install-windows-reply-mention.py'
+  if (Test-Path -LiteralPath $mentionInstaller -PathType Leaf) {
     Set-ZaloInstallStage 'mention-patch'
     $prevMentionEap = $ErrorActionPreference
+    $mentionExit = 1
     try {
       $ErrorActionPreference = 'Continue'
-      & $pythonExe -X utf8 $mentionInstaller --plugin-source $pluginInfo.plugin.source --root $Root --node $node --cli-entry $env:OPENCLAW_CLI_ENTRY 2>$null
-    } catch { } finally { $ErrorActionPreference = $prevMentionEap }
+      & $pythonExe -X utf8 $mentionInstaller --plugin-source $pluginInfo.plugin.source --root $Root --node $node --cli-entry $env:OPENCLAW_CLI_ENTRY
+      $mentionExit = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prevMentionEap }
+    if ($mentionExit -ne 0) { throw 'Zalo mention patch failed.' }
   }
   $addonsRunner = Join-Path $PSScriptRoot 'run_zalo_addons.py'
   if (Test-Path -LiteralPath $addonsRunner -PathType Leaf) {
     Set-ZaloInstallStage 'zalo-addons'
     $prevAddonsEap = $ErrorActionPreference
+    $addonsExit = 1
     try {
       $ErrorActionPreference = 'Continue'
-      & $pythonExe -X utf8 $addonsRunner --root $Root --home $env:USERPROFILE --plugin-source $pluginInfo.plugin.source --node $node --cli-entry $env:OPENCLAW_CLI_ENTRY --apply 2>$null | Out-Null
-    } catch { } finally { $ErrorActionPreference = $prevAddonsEap }
+      & $pythonExe -X utf8 $addonsRunner --root $Root --home $env:USERPROFILE --plugin-source $pluginInfo.plugin.source --node $node --cli-entry $env:OPENCLAW_CLI_ENTRY --apply
+      $addonsExit = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prevAddonsEap }
+    if ($addonsExit -ne 0) { throw 'Zalo addons installation failed.' }
   }
 } catch {
   if (-not $PreGateway) {

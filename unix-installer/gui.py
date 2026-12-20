@@ -3872,6 +3872,7 @@ def main():
                     "full-access-consent-required": "Cần tích xác nhận quyền Full Exec trước khi cài đặt.",
                     "invalid-qr-owner": "Owner nhận QR phải nằm trong danh sách Owner ID.",
                     "linux-user-service-unavailable": "Không kết nối được dịch vụ systemd của người dùng (systemd --user). Hãy đăng nhập bằng tài khoản Ubuntu thường và không chạy bằng sudo.",
+                    "linux-linger-required": "Ubuntu chưa bật linger cho tài khoản này. Hãy chạy: sudo loginctl enable-linger $USER rồi cài lại, nếu không bot sẽ tắt khi thoát SSH.",
                 }
                 raw_msg = str(error)
                 message = messages.get(raw_msg, raw_msg) if raw_msg else type(error).__name__
