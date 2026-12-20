@@ -1555,7 +1555,7 @@ function Get-PrebuiltOpenClawRuntimeTarget {
   $url = if ($customUrl) {
     $customUrl
   } else {
-    "https://github.com/workanhlaptrinh123/installer_emtroly/releases/latest/download/$archiveName"
+    "https://github.com/nhuanlaptrinh/installer_emtroly/releases/latest/download/$archiveName"
   }
   $shaUrl = if ($env:EMTROLY_PREBUILT_RUNTIME_SHA256_URL) {
     $env:EMTROLY_PREBUILT_RUNTIME_SHA256_URL.Trim()

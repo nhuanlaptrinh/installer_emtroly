@@ -39,7 +39,7 @@ namespace AnhLapTrinh.EmTroLy.Setup
 
     internal static class Program
     {
-        private const string OfficialReleaseRoot = "https://github.com/workanhlaptrinh123/installer_emtroly/releases";
+        private const string OfficialReleaseRoot = "https://github.com/nhuanlaptrinh/installer_emtroly/releases";
         private const string UserAgentValue = "AnhLapTrinh-EmTroLy-Setup/1.1";
 
         [STAThread]

@@ -3907,7 +3907,7 @@ function Get-EmTroLyAppUpdateInfo {
   param(
     [string]$PayloadRoot = '',
     [string]$CurrentVersion = '',
-    [string]$Repo = 'workanhlaptrinh123/installer_emtroly',
+    [string]$Repo = 'nhuanlaptrinh/installer_emtroly',
     [string]$ApiBaseUrl = ''
   )
   Set-EmTroLyTlsSecurityProtocol

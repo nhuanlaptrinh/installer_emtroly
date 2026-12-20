@@ -5,11 +5,11 @@
 GitHub Releases build Windows and Linux installers automatically. macOS installers are built on request through the manual Unix release workflow with `build_macos` enabled.
 
 - **Windows x64**:
-  - **Immutable Direct-Click Setup (`EmTroLy-Setup.exe` + `EmTroLy-Setup.exe.sha256`)**: Fixed-hash lightweight GUI bootstrapper (`releases/latest/download/EmTroLy-Setup.exe`) that verifies `emtroly.exe.sha256`, downloads the latest `emtroly.exe` without browser Mark-of-the-Web, and launches the full installer UI directly. Because `EmTroLy-Setup.exe` keeps an identical SHA-256 across all future releases, Microsoft SmartScreen reputation submission is required only once.
+  - **Direct-Click Setup (`EmTroLy-Setup.exe` + `EmTroLy-Setup.exe.sha256`)**: Lightweight GUI bootstrapper (`https://github.com/nhuanlaptrinh/installer_emtroly/releases/latest/download/EmTroLy-Setup.exe`) that verifies `emtroly.exe.sha256`, downloads the latest `emtroly.exe` from this repository without browser Mark-of-the-Web, and launches the full installer UI directly. After this source change, keep the new `EmTroLy-Setup.exe` SHA-256 identical across later releases so Microsoft SmartScreen reputation can be submitted once.
   - **Full Standalone Offline/Bundled Installer (`emtroly.exe` + `emtroly.exe.sha256`)**
   - **1-Line SmartScreen-Free Windows PowerShell Launcher** (auto-verifies SHA-256 and opens `emtroly.exe` without browser Mark-of-the-Web SmartScreen prompt):
     ```powershell
-    irm https://raw.githubusercontent.com/workanhlaptrinh123/installer_emtroly/main/install-windows.ps1 | iex
+    irm https://raw.githubusercontent.com/nhuanlaptrinh/installer_emtroly/main/install-windows.ps1 | iex
     ```
   - *(If launching `emtroly.exe` directly from browser Downloads before Authenticode EV/Azure signing secrets are configured, click **More info** → **Run anyway** once; subsequent launches via the Desktop shortcut `Em Tro Ly - Anh Lap Trinh` never prompt).*
 - **macOS Apple Silicon (M1/M2/M3/M4)**: `emtroly-macos-arm64.zip` (+ `emtroly-macos-arm64.zip.sha256`, containing `EmTroLy.app`)

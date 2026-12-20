@@ -449,7 +449,7 @@ function Resolve-EmTroLyCodexVsixTarget {
   $pinnedVersion = '26.51215.41732'
   $pinnedUrl = 'https://open-vsx.org/api/openai/chatgpt/win32-x64/26.51215.41732/file/openai.chatgpt-26.51215.41732@win32-x64.vsix'
   $pinnedHash = 'f1f0e623f92a3af7486959d50e6f9e93b753209fc78f8e9dfcb022f3dc770473'
-  $prebuiltUrl = if ($env:EMTROLY_CODEX_PREBUILT_VSIX_URL) { $env:EMTROLY_CODEX_PREBUILT_VSIX_URL.Trim() } else { "https://github.com/workanhlaptrinh123/installer_emtroly/releases/latest/download/codex-extension-$pinnedVersion-win32-x64.vsix" }
+  $prebuiltUrl = if ($env:EMTROLY_CODEX_PREBUILT_VSIX_URL) { $env:EMTROLY_CODEX_PREBUILT_VSIX_URL.Trim() } else { "https://github.com/nhuanlaptrinh/installer_emtroly/releases/latest/download/codex-extension-$pinnedVersion-win32-x64.vsix" }
 
   $iwrCmd = Get-Command Invoke-WebRequest -ErrorAction SilentlyContinue
   $irmCmd = Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue
