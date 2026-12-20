@@ -95,11 +95,17 @@ function Optimize-UserDependencyPath {
 function Test-PythonCandidate {
   param([Parameter(Mandatory=$true)][string]$Executable)
   if ($Executable -like '*\WindowsApps\*') { return $false }
+  $prevEap = $ErrorActionPreference
   try {
-    & $Executable -c 'import json,sqlite3,struct,sys; sys.exit(0 if sys.version_info >= (3,11) and struct.calcsize("P") == 8 else 1)' 2>$null
+    # Windows PowerShell 5.1 strips embedded double quotes from native arguments,
+    # so the probe must stay quote-free. sys.maxsize > 2**32 means 64-bit.
+    $ErrorActionPreference = 'Continue'
+    & $Executable -c 'import json,sqlite3,sys; sys.exit(0 if sys.version_info >= (3,11) and sys.maxsize > 2**32 else 1)' 2>$null | Out-Null
     return $LASTEXITCODE -eq 0
   } catch {
     return $false
+  } finally {
+    $ErrorActionPreference = $prevEap
   }
 }
 
@@ -310,8 +316,11 @@ function Initialize-UserDependencies {
       if ($pyCmd.Source -and $pyCmd.Source -notlike '*\WindowsApps\*') { $pythonCandidates += $pyCmd.Source }
     }
   }
-  $pythonCandidates += @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\Python\*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
-  if ($env:ProgramFiles) {
+  $localPythonRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Programs\Python' } else { '' }
+  if ($localPythonRoot -and (Test-Path -LiteralPath $localPythonRoot -PathType Container)) {
+    $pythonCandidates += @(Get-ChildItem (Join-Path $localPythonRoot '*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
+  }
+  if ($env:ProgramFiles -and (Test-Path -LiteralPath $env:ProgramFiles -PathType Container)) {
     $pythonCandidates += @(Get-ChildItem (Join-Path $env:ProgramFiles 'Python*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
   }
   $pythonCandidates += Join-Path $dependencies 'python313\python.exe'

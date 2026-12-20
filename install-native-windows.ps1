@@ -126,10 +126,11 @@ function Resolve-VerifiedPythonExe {
   foreach ($cmd in @(Get-Command python.exe -All -CommandType Application -ErrorAction SilentlyContinue)) {
     if ($cmd.Source -and $cmd.Source -notlike '*\WindowsApps\*') { $candidates += $cmd.Source }
   }
-  if ($env:LOCALAPPDATA) {
-    $candidates += @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\Python\*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
+  $localPythonRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Programs\Python' } else { '' }
+  if ($localPythonRoot -and (Test-Path -LiteralPath $localPythonRoot -PathType Container)) {
+    $candidates += @(Get-ChildItem (Join-Path $localPythonRoot '*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
   }
-  if ($env:ProgramFiles) {
+  if ($env:ProgramFiles -and (Test-Path -LiteralPath $env:ProgramFiles -PathType Container)) {
     $candidates += @(Get-ChildItem (Join-Path $env:ProgramFiles 'Python*\python.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
   }
   foreach ($exe in @($candidates | Where-Object { $_ } | Select-Object -Unique)) {
