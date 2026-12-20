@@ -47,6 +47,13 @@ class GuiDiagnosticsTests(unittest.TestCase):
         self.assertEqual((s1, h1), (1, False))
         self.assertGreaterEqual(p1, 10)
 
+        s_sys, stage_sys, _, _ = gui.infer_install_stage(
+            "Không kết nối được dịch vụ systemd của người dùng (systemd --user).",
+            1,
+        )
+        self.assertEqual(s_sys, 1)
+        self.assertIn("Kiểm tra máy", stage_sys)
+
         s2, _, _, h2 = gui.infer_install_stage("Đang cài đặt Codex CLI...", 1)
         self.assertEqual((s2, h2), (2, False))
 

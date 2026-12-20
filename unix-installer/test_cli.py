@@ -63,7 +63,7 @@ class TerminalInstallerTests(unittest.TestCase):
         with patch.object(cli, "preflight") as preflight, patch.object(cli, "bootstrap_python") as bootstrap, \
                 patch.object(cli.runner, "install") as install, redirect_stdout(io.StringIO()):
             self.assertEqual(cli.main(["--check"]), 0)
-        preflight.assert_called_once_with(interactive=False)
+        preflight.assert_called_once_with(interactive=False, require_user_service=True)
         bootstrap.assert_not_called()
         install.assert_not_called()
 
@@ -79,6 +79,19 @@ class TerminalInstallerTests(unittest.TestCase):
                 patch.object(cli.service, "check_linux_user_service", side_effect=RuntimeError()), \
                 redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(["--check"]), 1)
+
+    def test_codex_only_components_do_not_require_systemd(self):
+        with patch.object(cli.platform, "system", return_value="Linux"), \
+                patch.object(cli.os, "geteuid", return_value=1000, create=True), \
+                patch.object(cli.service, "check_linux_user_service") as check_service:
+            cli.preflight(interactive=False, require_user_service=False)
+        check_service.assert_not_called()
+
+        with patch.object(cli.platform, "system", return_value="Linux"), \
+                patch.object(cli.os, "geteuid", return_value=1000, create=True), \
+                patch.object(cli.service, "check_linux_user_service") as check_service:
+            cli.preflight(interactive=False, require_user_service=True)
+        check_service.assert_called_once()
 
     def test_error_redacts_both_credentials(self):
         values = sample()

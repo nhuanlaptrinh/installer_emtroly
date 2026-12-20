@@ -36,7 +36,7 @@ ERROR_MESSAGES = {
 }
 
 
-def preflight(interactive):
+def preflight(interactive, *, require_user_service=True):
     sys_name = platform.system()
     if sys_name not in {"Linux", "Darwin"}:
         raise RuntimeError("Bộ cài terminal chỉ hỗ trợ macOS và Linux.")
@@ -44,7 +44,7 @@ def preflight(interactive):
         raise RuntimeError("Không chạy bằng root hoặc sudo; hãy đăng nhập bằng tài khoản người dùng thường.")
     if interactive and (not sys.stdin.isatty() or not sys.stdout.isatty()):
         raise RuntimeError("Cần terminal tương tác để nhập thông tin an toàn.")
-    if sys_name == "Linux":
+    if sys_name == "Linux" and require_user_service:
         try:
             service.check_linux_user_service()
         except RuntimeError:
@@ -154,7 +154,12 @@ def main(argv=None):
             res = uninstaller.factory_reset_emtroly()
             print(f"Đã reset toàn bộ Em Trợ Lý về trạng thái ban đầu như máy mới ({res['home']}).")
             return 0
-        preflight(interactive=not (args.check or args.uninstall))
+        component_list = [c.strip().lower() for c in (args.components or "").split(",") if c.strip()]
+        require_user_service = (not args.components) or ("openclaw" in component_list)
+        preflight(
+            interactive=not (args.check or args.uninstall),
+            require_user_service=require_user_service,
+        )
         if args.check:
             print("Điều kiện user/systemd đạt. Chưa tải môi trường hoặc kiểm tra Telegram/provider.")
             if platform.system() == "Linux" and not service.ensure_linux_linger():
